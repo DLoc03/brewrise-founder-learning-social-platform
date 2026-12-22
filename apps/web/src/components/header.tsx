@@ -8,7 +8,7 @@ export function Header() {
   const items = [
     { label: t("showcase"), href: "/" },
     { label: t("learning"), href: "/learning" },
-    { label: t("projects"), href: null },
+    { label: t("projects"), href: "/projects" },
     { label: t("connect"), href: null },
     { label: t("profile"), href: null },
   ];

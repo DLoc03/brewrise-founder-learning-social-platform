@@ -82,5 +82,6 @@ Seed data creates sample accounts for acceptance checks. Every sample account us
 | Investor | investor@brewrise.test |
 | Second Organization Admin | org2-admin@brewrise.test |
 | Second Learner | learner2@brewrise.test |
+| Founder-ready sample founder | founder-ready@brewrise.test |
 
 Run `php artisan migrate --seed` inside `apps/api` after configuring the database connection.

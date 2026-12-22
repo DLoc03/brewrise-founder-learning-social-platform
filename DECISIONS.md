@@ -59,3 +59,7 @@ One global identity holds separate role profiles and organization memberships. L
 ## DEC-015 — Session-cookie authentication
 
 Web authentication uses an httpOnly session cookie through the Next.js proxy to Laravel Sanctum stateful SPA authentication, with standard CSRF protection. No bearer token is exposed to the browser. The client may request an acting context, and the server validates the request against stored role profiles, organization memberships, and platform-admin records before accepting the context. Tenant scope fails closed when the acting context does not match the requested organization. Platform administration requires a separate platform context.
+
+## DEC-016 — Founder-ready gate conditions
+
+The Founder-ready gate opens only when all five conditions pass: foundation learning path completed with system-recorded evidence; project profile complete across problem, target customer, solution, business model, and funding ask; at least one problem evidence item confirmed by an Instructor or Mentor rather than self-declared; a verified Mentor confirms pitch readiness; and no mandatory revision request remains open. Evaluation runs from stored evidence after each related change, records history, and names the next missing condition. Manual checkbox completion does not open the gate.

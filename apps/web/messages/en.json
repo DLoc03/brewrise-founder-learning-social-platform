@@ -79,5 +79,75 @@
       "revision_requested": "Revision requested",
       "notSubmitted": "Not submitted"
     }
+  },
+  "projects": {
+    "title": "Projects & Pitch",
+    "subtitle": "Project evidence, mentor feedback, and the Founder-ready gate.",
+    "loading": "Loading…",
+    "loginPrompt": "Log in to build a project and track the Founder-ready gate.",
+    "login": "Log in",
+    "mine": "My projects",
+    "pitching": "Pitching",
+    "invited": "Invited to mentor",
+    "publicReady": "Founder-ready projects",
+    "empty": "No projects in this list yet.",
+    "create": "Create project",
+    "projectName": "Project name",
+    "created": "Project created.",
+    "gate": "Founder-ready gate",
+    "gatePassed": "Founder-ready — gate open",
+    "gateClosed": "Gate not open yet",
+    "nextMissing": "Next missing condition",
+    "evidence": "Evidence",
+    "feedback": "Mentor feedback",
+    "addEvidence": "Add problem evidence",
+    "evidenceTitle": "Evidence title",
+    "evidenceAdded": "Evidence added as self-declared.",
+    "confirmEvidence": "Confirm evidence",
+    "confirmed": "Confirmed",
+    "resolve": "Mark resolved",
+    "pitchReady": "Confirm pitch readiness",
+    "requestRevision": "Request revision",
+    "feedbackPlaceholder": "Feedback for the founding team…",
+    "feedbackSent": "Feedback recorded.",
+    "brewbaseTitle": "Operate with Brewbase (optional)",
+    "brewbaseBody": "After funding, a Brewbase workspace can run operations. Linking is optional and never affects the gate.",
+    "trust": {
+      "self_declared": "Self-declared",
+      "document_checked": "Document checked",
+      "confirmed_by_related_party": "Confirmed by related party",
+      "system_recorded": "Recorded by system"
+    },
+    "criteria": {
+      "learning_path_completed": "Foundation learning path completed",
+      "project_profile_complete": "Project profile complete",
+      "problem_evidence_confirmed": "Problem evidence confirmed by Instructor or Mentor",
+      "mentor_pitch_ready": "Verified Mentor confirmed pitch readiness",
+      "no_open_revisions": "No mandatory revision request open"
+    },
+    "nextAction": {
+      "complete_learning_path_completed": "Finish the foundation learning path.",
+      "complete_project_profile_complete": "Complete problem, target customer, solution, business model, and funding ask.",
+      "complete_problem_evidence_confirmed": "Add problem evidence and have an Instructor or Mentor confirm it.",
+      "complete_mentor_pitch_ready": "Ask the assigned verified Mentor to review pitch readiness.",
+      "complete_no_open_revisions": "Resolve every open mandatory revision request."
+    },
+    "fields": {
+      "problem": "Problem",
+      "target_customer": "Target customer",
+      "solution": "Solution",
+      "business_model": "Business model",
+      "funding_ask": "Funding ask"
+    },
+    "saveProfile": "Save project profile",
+    "saved": "Project profile saved.",
+    "error": "The request could not be completed. Check the details and try again.",
+    "stage": {
+      "building": "Building",
+      "founder_ready": "Founder-ready",
+      "funded": "Funded"
+    },
+    "acceptMentor": "Accept mentor invitation",
+    "accepted": "Mentor role accepted."
   }
 }

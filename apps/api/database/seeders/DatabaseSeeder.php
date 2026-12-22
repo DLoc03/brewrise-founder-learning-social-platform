@@ -5,7 +5,10 @@ namespace Database\Seeders;
 use App\Models\Cohort;
 use App\Models\Enrollment;
 use App\Models\LearningPath;
+use App\Models\EvidenceItem;
 use App\Models\Organization;
+use App\Models\Project;
+use App\Services\FounderReadyGate;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -54,6 +57,7 @@ class DatabaseSeeder extends Seeder
 
         $this->seedLearning($anchor, $instructor, $learner, true);
         $this->seedLearning($second, $instructor, $secondLearner, false);
+        $this->seedProjects($anchor, $second, $instructor, $learner, $mentor, $secondLearner);
     }
 
     private function seedLearning(Organization $organization, User $instructor, User $learner, bool $isAnchor): void
@@ -139,6 +143,79 @@ class DatabaseSeeder extends Seeder
                 'submitted_at' => now()->subDays(4),
             ]
         );
+    }
+
+    private function seedProjects(Organization $anchor, Organization $second, User $instructor, User $learner, User $mentor, User $secondLearner): void
+    {
+        $gate = app(FounderReadyGate::class);
+        $gate->definition();
+
+        $building = Project::updateOrCreate(['slug' => 'cafe-queue'], [
+            'organization_id' => $anchor->id, 'name' => 'Cafe Queue',
+            'summary' => 'Pre-order pickup for small coffee shops.',
+            'problem' => 'Morning queues lose repeat customers at small coffee shops.',
+            'target_customer' => 'Independent coffee shops with a morning rush.',
+            'solution' => 'QR pre-order with a pickup time slot.',
+            'business_model' => 'Monthly subscription per shop.',
+            'funding_ask' => null, 'visibility' => 'private',
+        ]);
+        $building->members()->updateOrCreate(['user_id' => $learner->id], ['role' => 'founder', 'status' => 'active']);
+        $building->mentors()->updateOrCreate(['mentor_user_id' => $mentor->id],
+            ['status' => 'active', 'scope' => 'Problem evidence and pitch readiness.']);
+        $building->evidence()->updateOrCreate(
+            ['user_id' => $learner->id, 'kind' => 'problem_evidence', 'title' => 'Five customer conversations'],
+            ['organization_id' => $anchor->id, 'subject_type' => 'project', 'subject_id' => $building->id,
+             'description' => 'Quotes and workaround notes from five coffee shop customers.',
+             'trust_label' => 'self_declared', 'status' => 'recorded', 'occurred_at' => now()->subDays(3)]
+        );
+        $building->feedback()->firstOrCreate(
+            ['author_user_id' => $mentor->id, 'kind' => 'comment'],
+            ['author_role' => 'mentor', 'body' => 'Strong problem signal. Confirm the evidence and complete the funding ask before pitching.', 'status' => 'open']
+        );
+        $gate->evaluate($building->fresh());
+
+        $readyFounder = $this->user('Ready Founder', 'founder-ready@brewrise.test');
+        $readyFounder->roleProfiles()->updateOrCreate(['role' => 'learner'], ['status' => 'active', 'current_gate' => 'founder_ready']);
+        $this->membership($readyFounder, $anchor, 'learner');
+        EvidenceItem::updateOrCreate(
+            ['user_id' => $readyFounder->id, 'kind' => 'learning_path_completed', 'subject_type' => 'learning_path', 'subject_id' => 1],
+            ['organization_id' => $anchor->id, 'title' => 'Learning path completed: Founder Foundations',
+             'trust_label' => 'system_recorded', 'status' => 'recorded', 'occurred_at' => now()->subDays(10)]
+        );
+        $ready = Project::updateOrCreate(['slug' => 'studio-ledger'], [
+            'organization_id' => $anchor->id, 'name' => 'Studio Ledger',
+            'summary' => 'Simple billing and delivery tracking for small studios.',
+            'problem' => 'Small studios lose track of billable work across chat threads.',
+            'target_customer' => 'Design and content studios with two to ten people.',
+            'solution' => 'One ledger for work, approvals, and invoices.',
+            'business_model' => 'Monthly subscription per studio.',
+            'funding_ask' => 'USD 25,000 pre-seed for product build and pilot onboarding.',
+            'visibility' => 'public',
+        ]);
+        $ready->members()->updateOrCreate(['user_id' => $readyFounder->id], ['role' => 'founder', 'status' => 'active']);
+        $ready->mentors()->updateOrCreate(['mentor_user_id' => $mentor->id],
+            ['status' => 'active', 'scope' => 'Pitch readiness review.']);
+        $ready->evidence()->updateOrCreate(
+            ['user_id' => $readyFounder->id, 'kind' => 'problem_evidence', 'title' => 'Eight studio interviews'],
+            ['organization_id' => $anchor->id, 'subject_type' => 'project', 'subject_id' => $ready->id,
+             'description' => 'Interview notes confirmed during cohort review.',
+             'trust_label' => 'confirmed_by_related_party', 'status' => 'recorded',
+             'confirmed_by_user_id' => $instructor->id, 'occurred_at' => now()->subDays(8)]
+        );
+        $ready->feedback()->firstOrCreate(
+            ['author_user_id' => $mentor->id, 'kind' => 'pitch_ready'],
+            ['author_role' => 'mentor', 'body' => 'Evidence story is clear and the funding ask matches the pilot plan. Ready to pitch.', 'status' => 'open']
+        );
+        $gate->evaluate($ready->fresh());
+
+        $secondProject = Project::updateOrCreate(['slug' => 'second-center-project'], [
+            'organization_id' => $second->id, 'name' => 'Second Center Project',
+            'summary' => 'Project kept inside the second organization scope.',
+            'problem' => 'Local services need a shared booking board.',
+            'visibility' => 'private',
+        ]);
+        $secondProject->members()->updateOrCreate(['user_id' => $secondLearner->id], ['role' => 'founder', 'status' => 'active']);
+        $gate->evaluate($secondProject->fresh());
     }
 
     private function user(string $name, string $email): User

@@ -79,5 +79,75 @@
       "revision_requested": "Cần sửa lại",
       "notSubmitted": "Chưa nộp"
     }
+  },
+  "projects": {
+    "title": "Dự án & Pitch",
+    "subtitle": "Bằng chứng dự án, phản hồi Mentor và cổng Founder-ready.",
+    "loading": "Đang tải…",
+    "loginPrompt": "Đăng nhập để xây dựng dự án và theo dõi cổng Founder-ready.",
+    "login": "Đăng nhập",
+    "mine": "Dự án của tôi",
+    "pitching": "Đang pitch",
+    "invited": "Được mời góp ý",
+    "publicReady": "Dự án Founder-ready",
+    "empty": "Chưa có dự án trong danh sách này.",
+    "create": "Tạo dự án",
+    "projectName": "Tên dự án",
+    "created": "Đã tạo dự án.",
+    "gate": "Cổng Founder-ready",
+    "gatePassed": "Founder-ready — cổng đã mở",
+    "gateClosed": "Cổng chưa mở",
+    "nextMissing": "Điều kiện còn thiếu tiếp theo",
+    "evidence": "Bằng chứng",
+    "feedback": "Phản hồi Mentor",
+    "addEvidence": "Thêm bằng chứng vấn đề",
+    "evidenceTitle": "Tiêu đề bằng chứng",
+    "evidenceAdded": "Đã thêm bằng chứng ở nhãn tự khai.",
+    "confirmEvidence": "Xác nhận bằng chứng",
+    "confirmed": "Đã xác nhận",
+    "resolve": "Đánh dấu đã xử lý",
+    "pitchReady": "Xác nhận sẵn sàng pitch",
+    "requestRevision": "Yêu cầu sửa",
+    "feedbackPlaceholder": "Phản hồi cho nhóm sáng lập…",
+    "feedbackSent": "Đã ghi nhận phản hồi.",
+    "brewbaseTitle": "Vận hành với Brewbase (tùy chọn)",
+    "brewbaseBody": "Sau khi được tài trợ, workspace Brewbase có thể hỗ trợ vận hành. Liên kết là tùy chọn và không ảnh hưởng cổng.",
+    "trust": {
+      "self_declared": "Tự khai",
+      "document_checked": "Đã kiểm tra tài liệu",
+      "confirmed_by_related_party": "Được bên liên quan xác nhận",
+      "system_recorded": "Hệ thống ghi nhận"
+    },
+    "criteria": {
+      "learning_path_completed": "Hoàn thành lộ trình nền tảng",
+      "project_profile_complete": "Hồ sơ dự án đầy đủ",
+      "problem_evidence_confirmed": "Bằng chứng vấn đề được Instructor/Mentor xác nhận",
+      "mentor_pitch_ready": "Mentor đã xác minh xác nhận sẵn sàng pitch",
+      "no_open_revisions": "Không còn yêu cầu sửa bắt buộc đang mở"
+    },
+    "nextAction": {
+      "complete_learning_path_completed": "Hoàn thành lộ trình nền tảng.",
+      "complete_project_profile_complete": "Bổ sung vấn đề, khách hàng mục tiêu, giải pháp, mô hình kinh doanh và nhu cầu gọi vốn.",
+      "complete_problem_evidence_confirmed": "Thêm bằng chứng vấn đề và nhờ Instructor hoặc Mentor xác nhận.",
+      "complete_mentor_pitch_ready": "Nhờ Mentor đã xác minh được phân công đánh giá sẵn sàng pitch.",
+      "complete_no_open_revisions": "Xử lý mọi yêu cầu sửa bắt buộc đang mở."
+    },
+    "fields": {
+      "problem": "Vấn đề",
+      "target_customer": "Khách hàng mục tiêu",
+      "solution": "Giải pháp",
+      "business_model": "Mô hình kinh doanh",
+      "funding_ask": "Nhu cầu gọi vốn"
+    },
+    "saveProfile": "Lưu hồ sơ dự án",
+    "saved": "Đã lưu hồ sơ dự án.",
+    "error": "Không hoàn tất được yêu cầu. Kiểm tra lại thông tin và thử lại.",
+    "stage": {
+      "building": "Đang xây dựng",
+      "founder_ready": "Founder-ready",
+      "funded": "Đã được tài trợ"
+    },
+    "acceptMentor": "Nhận lời mời Mentor",
+    "accepted": "Đã nhận vai trò Mentor."
   }
 }

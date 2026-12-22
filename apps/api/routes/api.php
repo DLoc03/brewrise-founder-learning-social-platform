@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\LearningController;
 use App\Http\Controllers\Api\OrganizationMemberController;
+use App\Http\Controllers\Api\ProjectController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', HealthController::class)->name('health');
@@ -11,6 +12,7 @@ Route::get('/health', HealthController::class)->name('health');
 Route::get('/learning-paths', [LearningController::class, 'paths']);
 Route::get('/learning-paths/{learningPath}', [LearningController::class, 'path']);
 
+Route::get('/projects/{project}', [ProjectController::class, 'show']);
 Route::post('/auth/register', [AuthController::class, 'register']);
 Route::post('/auth/login', [AuthController::class, 'login']);
 
@@ -26,4 +28,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/enrollments/{enrollment}/assignments/{assignment}/submit', [LearningController::class, 'submitAssignment']);
     Route::get('/instructor/submissions', [LearningController::class, 'instructorQueue']);
     Route::post('/instructor/submissions/{submission}/review', [LearningController::class, 'reviewSubmission']);
+    Route::get('/projects', [ProjectController::class, 'index']);
+    Route::post('/projects', [ProjectController::class, 'store']);
+    Route::patch('/projects/{project}', [ProjectController::class, 'update']);
+    Route::post('/projects/{project}/evidence', [ProjectController::class, 'addEvidence']);
+    Route::post('/projects/{project}/evidence/{evidence}/confirm', [ProjectController::class, 'confirmEvidence']);
+    Route::post('/projects/{project}/mentors', [ProjectController::class, 'inviteMentor']);
+    Route::post('/projects/{project}/mentors/accept', [ProjectController::class, 'acceptMentor']);
+    Route::post('/projects/{project}/feedback', [ProjectController::class, 'addFeedback']);
+    Route::post('/projects/{project}/feedback/{feedback}/resolve', [ProjectController::class, 'resolveFeedback']);
+    Route::get('/projects/{project}/gate-evaluations', [ProjectController::class, 'evaluations']);
 });
