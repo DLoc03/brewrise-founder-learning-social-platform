@@ -1,0 +1,53 @@
+# Decisions
+
+## DEC-001 — Equal LMS and social pillars
+
+Brewrise is a real social platform combined with a solid LMS. Neither pillar dominates: learning creates structured evidence, while social identity and connections make that evidence discoverable and useful.
+
+## DEC-002 — Stage-gate milestones
+
+Milestones are stage gates. Each gate requires conditions and evidence, and grants a clear unlock. Badges display achievement; they do not replace evidence.
+
+## DEC-003 — Fluid roles
+
+Learner, Mentor, Instructor, Investor, and Organization membership are capabilities, not mutually exclusive account types. One identity may hold several roles in different contexts, each with its own status, verification, milestones, and reputation.
+
+## DEC-004 — Multi-tenant-ready, one anchor organization
+
+The platform starts with one anchor organization to solve cold start, without special code paths for that tenant. Platform administration is separate from organization administration. Identity, profile, badges, and role reputation follow the person across organizations. Tenant data is scoped and fail-closed.
+
+## DEC-005 — Investor reputation
+
+Investor progression is based on portfolio reputation and professional reliability, not the amount invested and not a single project.
+
+## DEC-006 — Trust cannot be bought
+
+Achievements, certificates, badges, milestones, and reputation cannot be purchased. Paid benefits are limited to bounded presence and tools, and eligibility requirements still apply.
+
+## DEC-007 — Evidence provenance
+
+Evidence carries one of four labels: self-declared, document-checked, confirmed by a related party, or recorded by the system. The label describes provenance, not an absolute quality score.
+
+## DEC-008 — Brewbase is optional
+
+Brewbase may be marketed inside Brewrise and linked per project for operations. It is never mandatory. Investor access to operating reports requires founder consent, and shared data is labelled by source.
+
+## DEC-009 — Slice 1 scope
+
+Slice 1 is one cohort, from Learner to investment commitment. Full feed, realtime messaging, free posting, AI interviews, payments, tenant self-registration, complex course authoring, and live Brewbase integration are out of scope.
+
+## DEC-010 — Stack
+
+PHP 8.3, Laravel 12, MySQL 8, Sanctum, and Scramble form the backend. Next.js, TypeScript strict, Tailwind CSS, TanStack Query, React Hook Form, and Zod form the frontend. The repository is a monorepo. Laravel remains the business core; realtime is integrated gradually around it.
+
+## DEC-011 — Internationalization
+
+English is the default locale and Vietnamese is supported from the start. The frontend uses next-intl; the backend uses Laravel localization. APIs return stable codes and enums for the frontend to translate.
+
+## DEC-012 — Zoned layout
+
+The Brewrise showcase page is the entry. Home/feed stays closed until a real feed exists. The social zone uses a LinkedIn-style three-column layout; learning uses a wide two-column workspace; project and pitch use a wide evidence layout; administration keeps its own sidebar.
+
+## DEC-013 — Multiple projects
+
+The project screen is the evidence detail of one project. Above it sits a relationship-based list: my projects, pitching, invited to mentor, and investment portfolio. Ownership belongs to the founding team, and each project has its own visibility, journey, and gates.
