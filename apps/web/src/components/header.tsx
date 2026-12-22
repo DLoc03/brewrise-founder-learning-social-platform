@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { AccountMenu } from "./account-menu";
 
 export function Header() {
   const t = useTranslations("nav");
@@ -42,6 +43,7 @@ export function Header() {
             </div>
           </div>
         </details>
+        <AccountMenu />
       </div>
     </header>
   );

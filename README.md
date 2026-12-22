@@ -67,3 +67,19 @@ npm test
 npm run build:web
 cd apps/api && ./vendor/bin/pest
 ```
+
+## Sample accounts
+
+Seed data creates sample accounts for acceptance checks. Every sample account uses the password `password`.
+
+| Account | Email |
+| --- | --- |
+| Platform Admin | platform@brewrise.test |
+| Organization Admin | org-admin@brewrise.test |
+| Instructor | instructor@brewrise.test |
+| Learner | learner@brewrise.test |
+| Mentor | mentor@brewrise.test |
+| Investor | investor@brewrise.test |
+| Second Organization Admin | org2-admin@brewrise.test |
+
+Run `php artisan migrate --seed` inside `apps/api` after configuring the database connection.

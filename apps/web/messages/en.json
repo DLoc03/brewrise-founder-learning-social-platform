@@ -1,6 +1,18 @@
 {
-  "brand": { "name": "Brewrise", "tagline": "Learn, build evidence, earn trust." },
-  "nav": { "showcase": "Brewrise", "learning": "Learning", "projects": "Projects & Pitch", "connect": "Connect", "profile": "Profile", "menu": "Menu", "create": "Create" },
+  "brand": {
+    "name": "Brewrise",
+    "tagline": "Learn, build evidence, earn trust."
+  },
+  "nav": {
+    "showcase": "Brewrise",
+    "learning": "Learning",
+    "projects": "Projects & Pitch",
+    "connect": "Connect",
+    "profile": "Profile",
+    "menu": "Menu",
+    "create": "Create",
+    "login": "Log in"
+  },
   "home": {
     "title": "Founder learning, backed by evidence",
     "subtitle": "Learning paths, mentor feedback, stage gates, and investor connection in one platform.",
@@ -10,5 +22,26 @@
     "projectsBody": "Project evidence reviewed before investor connection.",
     "trustTitle": "Evidence-based trust",
     "trustBody": "Badges link back to evidence and provenance labels."
+  },
+  "auth": {
+    "login": "Log in",
+    "register": "Create account",
+    "logout": "Log out",
+    "name": "Full name",
+    "email": "Email",
+    "password": "Password",
+    "passwordConfirmation": "Confirm password",
+    "loginTitle": "Welcome back",
+    "loginSubtitle": "Log in to continue the founder journey.",
+    "registerTitle": "Start the founder journey",
+    "registerSubtitle": "Create one identity for learning, mentoring, and investing.",
+    "noAccount": "No account yet?",
+    "hasAccount": "Already have an account?",
+    "error": "The request could not be completed. Check the details and try again.",
+    "context": "Acting context",
+    "personal": "Personal",
+    "platform": "Platform administration",
+    "switchContext": "Switch context",
+    "account": "Account"
   }
 }

@@ -55,3 +55,7 @@ The project screen is the evidence detail of one project. Above it sits a relati
 ## DEC-014 — Data model shape
 
 One global identity holds separate role profiles and organization memberships. Learning progress and project gates remain separate and connect through evidence. Trust labels attach to evidence. Badge awards link back to supporting evidence, reviews require real interactions, journey events are system-generated, and reputation derives per role from recorded activity rather than one global score.
+
+## DEC-015 — Session-cookie authentication
+
+Web authentication uses an httpOnly session cookie through the Next.js proxy to Laravel Sanctum stateful SPA authentication, with standard CSRF protection. No bearer token is exposed to the browser. The client may request an acting context, and the server validates the request against stored role profiles, organization memberships, and platform-admin records before accepting the context. Tenant scope fails closed when the acting context does not match the requested organization. Platform administration requires a separate platform context.
