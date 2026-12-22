@@ -43,5 +43,41 @@
     "platform": "Platform administration",
     "switchContext": "Switch context",
     "account": "Account"
+  },
+  "learning": {
+    "title": "Learning",
+    "subtitle": "Structured paths, assignments, and evidence-backed progress.",
+    "loading": "Loading…",
+    "loginPrompt": "Log in to join a cohort and track progress.",
+    "login": "Log in",
+    "availablePaths": "Available learning paths",
+    "attainableGate": "Attainable gate",
+    "enroll": "Enroll",
+    "enrolled": "Enrollment confirmed.",
+    "progress": "Learning progress",
+    "lessons": "Lessons",
+    "assignments": "Assignments",
+    "nextMissing": "Next missing condition",
+    "pathCompleted": "Learning path completed. Foundation evidence recorded.",
+    "completeLesson": "Mark lesson complete",
+    "lessonCompleted": "Lesson completed.",
+    "latestSubmission": "Latest submission",
+    "instructorFeedback": "Instructor feedback",
+    "submissionPlaceholder": "Write the assignment submission with evidence…",
+    "submitAssignment": "Submit assignment",
+    "submitted": "Assignment submitted.",
+    "instructorQueue": "Instructor review queue",
+    "queueEmpty": "No submissions waiting for review.",
+    "feedbackPlaceholder": "Feedback for the learner…",
+    "approve": "Approve",
+    "requestRevision": "Request revision",
+    "reviewed": "Review recorded.",
+    "error": "The request could not be completed. Check the details and try again.",
+    "status": {
+      "submitted": "Submitted",
+      "approved": "Approved",
+      "revision_requested": "Revision requested",
+      "notSubmitted": "Not submitted"
+    }
   }
 }

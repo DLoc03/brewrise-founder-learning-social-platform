@@ -43,5 +43,41 @@
     "platform": "Quản trị nền tảng",
     "switchContext": "Chuyển ngữ cảnh",
     "account": "Tài khoản"
+  },
+  "learning": {
+    "title": "Học tập",
+    "subtitle": "Lộ trình có cấu trúc, bài tập và tiến độ dựa trên bằng chứng.",
+    "loading": "Đang tải…",
+    "loginPrompt": "Đăng nhập để tham gia cohort và theo dõi tiến độ.",
+    "login": "Đăng nhập",
+    "availablePaths": "Lộ trình học hiện có",
+    "attainableGate": "Cổng đạt được",
+    "enroll": "Ghi danh",
+    "enrolled": "Đã ghi danh.",
+    "progress": "Tiến độ học",
+    "lessons": "Bài học",
+    "assignments": "Bài tập",
+    "nextMissing": "Điều kiện còn thiếu tiếp theo",
+    "pathCompleted": "Đã hoàn thành lộ trình. Bằng chứng nền tảng đã được ghi nhận.",
+    "completeLesson": "Đánh dấu hoàn thành bài học",
+    "lessonCompleted": "Đã hoàn thành bài học.",
+    "latestSubmission": "Bài nộp mới nhất",
+    "instructorFeedback": "Phản hồi của Instructor",
+    "submissionPlaceholder": "Viết bài nộp kèm bằng chứng…",
+    "submitAssignment": "Nộp bài tập",
+    "submitted": "Đã nộp bài tập.",
+    "instructorQueue": "Hàng đợi duyệt bài của Instructor",
+    "queueEmpty": "Không có bài nộp đang chờ duyệt.",
+    "feedbackPlaceholder": "Phản hồi cho Learner…",
+    "approve": "Xác nhận đạt",
+    "requestRevision": "Yêu cầu sửa",
+    "reviewed": "Đã ghi nhận đánh giá.",
+    "error": "Không hoàn tất được yêu cầu. Kiểm tra lại thông tin và thử lại.",
+    "status": {
+      "submitted": "Đã nộp",
+      "approved": "Đã đạt",
+      "revision_requested": "Cần sửa lại",
+      "notSubmitted": "Chưa nộp"
+    }
   }
 }

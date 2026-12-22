@@ -55,5 +55,7 @@ class User extends Authenticatable
     public function roleProfiles(): HasMany { return $this->hasMany(RoleProfile::class); }
     public function organizationMemberships(): HasMany { return $this->hasMany(OrganizationMember::class); }
     public function platformAdmin(): HasOne { return $this->hasOne(PlatformAdmin::class); }
+    public function enrollments(): HasMany { return $this->hasMany(Enrollment::class); }
+    public function submissions(): HasMany { return $this->hasMany(Submission::class); }
     public function isPlatformAdmin(): bool { return $this->platformAdmin()->where('status', 'active')->exists(); }
 }
