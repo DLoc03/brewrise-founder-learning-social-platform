@@ -51,3 +51,7 @@ The Brewrise showcase page is the entry. Home/feed stays closed until a real fee
 ## DEC-013 — Multiple projects
 
 The project screen is the evidence detail of one project. Above it sits a relationship-based list: my projects, pitching, invited to mentor, and investment portfolio. Ownership belongs to the founding team, and each project has its own visibility, journey, and gates.
+
+## DEC-014 — Data model shape
+
+One global identity holds separate role profiles and organization memberships. Learning progress and project gates remain separate and connect through evidence. Trust labels attach to evidence. Badge awards link back to supporting evidence, reviews require real interactions, journey events are system-generated, and reputation derives per role from recorded activity rather than one global score.

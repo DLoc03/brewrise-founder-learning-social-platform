@@ -1,12 +1,11 @@
 # Tasks
 
-## In progress
+## Done
 
 - BR-001 — Repository foundation: product scope, decisions, stack, layout architecture, and UI guidelines.
+- BR-002 — Data model and domain contracts for identity, organizations, learning, projects, trust, connections, and audit.
 
 ## Todo
-
-- BR-002 — Data model and domain contracts for identity, organizations, learning, projects, trust, connections, and audit.
 - BR-003 — Monorepo scaffolding: Laravel API, Next.js web, shared contracts, Docker Compose, and CI.
 - BR-004 — Authentication, role capabilities, organization scoping, and tenant-isolation tests.
 - BR-005 — Slice 1 learning path, cohort, assignments, and learner progress.
