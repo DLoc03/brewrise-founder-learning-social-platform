@@ -1,0 +1,14 @@
+{
+  "brand": { "name": "Brewrise", "tagline": "Học tập, xây bằng chứng, tạo niềm tin." },
+  "nav": { "showcase": "Brewrise", "learning": "Học tập", "projects": "Dự án & Pitch", "connect": "Kết nối", "profile": "Hồ sơ", "menu": "Menu", "create": "Tạo mới" },
+  "home": {
+    "title": "Học làm founder, dựa trên bằng chứng",
+    "subtitle": "Lộ trình học, phản hồi mentor, cổng giai đoạn và kết nối investor trong một nền tảng.",
+    "learningTitle": "Lộ trình học",
+    "learningBody": "Lộ trình có cấu trúc với cổng giai đoạn đạt được.",
+    "projectsTitle": "Dự án & Pitch",
+    "projectsBody": "Bằng chứng dự án được xem xét trước khi kết nối investor.",
+    "trustTitle": "Niềm tin từ bằng chứng",
+    "trustBody": "Badge liên kết ngược về bằng chứng và nhãn nguồn gốc."
+  }
+}

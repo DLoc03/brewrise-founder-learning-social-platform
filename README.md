@@ -37,4 +37,33 @@ Laravel remains the business core. Realtime capabilities are added gradually aro
 
 ## Status
 
-Repository foundation and product decisions are being established. Application scaffolding has not started yet.
+Repository foundation, data model, and monorepo scaffolding are in place. Slice 1 business features have not started yet.
+
+## Local development
+
+Docker Compose runs MySQL, the Laravel API, and the Next.js web app:
+
+```bash
+docker compose up --build
+```
+
+- Web: http://localhost:3000/en and http://localhost:3000/vi
+- API health: http://localhost:8000/api/health
+- API documentation: http://localhost:8000/docs/api
+
+Without Docker, the API and web app run separately:
+
+```bash
+cd apps/api && composer install && cp .env.example .env && php artisan key:generate && php artisan serve
+npm install && npm run dev:web
+```
+
+Checks:
+
+```bash
+npm run check:i18n
+npm run typecheck
+npm test
+npm run build:web
+cd apps/api && ./vendor/bin/pest
+```

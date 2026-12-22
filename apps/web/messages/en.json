@@ -1,0 +1,14 @@
+{
+  "brand": { "name": "Brewrise", "tagline": "Learn, build evidence, earn trust." },
+  "nav": { "showcase": "Brewrise", "learning": "Learning", "projects": "Projects & Pitch", "connect": "Connect", "profile": "Profile", "menu": "Menu", "create": "Create" },
+  "home": {
+    "title": "Founder learning, backed by evidence",
+    "subtitle": "Learning paths, mentor feedback, stage gates, and investor connection in one platform.",
+    "learningTitle": "Learning paths",
+    "learningBody": "Structured paths with attainable stage gates.",
+    "projectsTitle": "Projects & Pitch",
+    "projectsBody": "Project evidence reviewed before investor connection.",
+    "trustTitle": "Evidence-based trust",
+    "trustBody": "Badges link back to evidence and provenance labels."
+  }
+}

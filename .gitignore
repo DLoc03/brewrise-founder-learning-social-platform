@@ -10,3 +10,6 @@ playwright-report/
 test-results/
 storage/logs/*.log
 bootstrap/cache/*.php
+apps/api/.env
+apps/web/.env.local
+apps/api/database/*.sqlite

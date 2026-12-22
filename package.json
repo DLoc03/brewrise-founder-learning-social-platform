@@ -1,0 +1,14 @@
+{
+  "name": "brewrise",
+  "private": true,
+  "version": "0.0.0",
+  "workspaces": ["apps/web", "packages/contracts", "tests/e2e"],
+  "scripts": {
+    "dev:web": "npm run dev --workspace=@brewrise/web",
+    "build:web": "npm run build --workspace=@brewrise/web",
+    "test": "npm run test --workspace=@brewrise/contracts && npm run test --workspace=@brewrise/web",
+    "check:i18n": "node scripts/check-i18n.mjs",
+    "typecheck": "npm run typecheck --workspace=@brewrise/contracts && npm run typecheck --workspace=@brewrise/web"
+  },
+  "engines": { "node": ">=20" }
+}
