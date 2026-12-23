@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cookies } from "next/headers";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { notFound } from "next/navigation";
@@ -7,6 +8,7 @@ import { MobileAppBar } from "@/components/mobile-app-bar";
 import { Providers } from "@/components/providers";
 import { routing } from "@/i18n/routing";
 import { rootMetadata } from "@/lib/metadata";
+import { USER_SNAPSHOT_COOKIE, parseUserSnapshot } from "@/lib/auth";
 import type { Metadata, Viewport } from "next";
 import "../globals.css";
 
@@ -28,12 +30,19 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default async function LocaleLayout({ children, params }: { children: ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
+  // Last-known user snapshot (name + acting context) lets the header render
+  // the identical role avatar on first paint; /auth/me revalidates behind
+  // it. The XSRF cookie presence is the session hint for pre-snapshot
+  // sessions. Neither carries sensitive data.
+  const cookieStore = await cookies();
+  const initialSnapshot = parseUserSnapshot(cookieStore.get(USER_SNAPSHOT_COOKIE)?.value);
+  const sessionHint = cookieStore.has("XSRF-TOKEN");
   return (
     <html lang={locale} className={`${jakarta.variable} ${inter.variable}`}>
       <body>
         <NextIntlClientProvider>
           <Providers>
-            <Header />
+            <Header initialSnapshot={initialSnapshot} sessionHint={sessionHint} />
             <div className="pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
             <MobileAppBar />
           </Providers>

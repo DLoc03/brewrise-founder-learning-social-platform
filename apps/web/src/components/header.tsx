@@ -4,10 +4,11 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { AccountMenu } from "./account-menu";
+import type { UserSnapshot } from "@/lib/auth";
 import { useDismiss } from "./ui";
 import { BookIcon, CompassIcon, DashboardIcon, LayersIcon, PlusIcon, RocketIcon, SearchIcon, UserIcon, UsersIcon } from "./icons";
 
-export function Header() {
+export function Header({ initialSnapshot = null, sessionHint = false }: { initialSnapshot?: UserSnapshot | null; sessionHint?: boolean }) {
   const t = useTranslations("nav");
   const brand = useTranslations("brand");
   const [query, setQuery] = useState("");
@@ -42,13 +43,13 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-20 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:px-6 md:h-16 md:gap-6">
-        <Link href="/" className="flex items-center gap-2.5" aria-label={brand("name")}>
-          <span className="relative grid h-10 w-10 place-items-center rounded-xl bg-navy font-heading text-lg font-bold text-white">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-3 sm:gap-3 sm:px-6 md:h-16 md:gap-6">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label={brand("name")}>
+          <span className="relative grid h-9 w-9 place-items-center rounded-xl bg-navy font-heading text-base font-bold text-white sm:h-10 sm:w-10 sm:text-lg">
             Br
             <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-brand" />
           </span>
-          <span className="font-heading text-base font-bold text-ink md:text-lg">{brand("name")}</span>
+          <span className="hidden font-heading text-base font-bold text-ink min-[420px]:block md:text-lg">{brand("name")}</span>
         </Link>
         <nav className="scroll-area hidden flex-1 items-center gap-1 overflow-x-auto md:flex">
           {navItems.map((item) =>
@@ -65,8 +66,8 @@ export function Header() {
             ),
           )}
         </nav>
-        <div ref={menuRef} className="relative ml-auto">
-          <button type="button" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="grid h-11 w-11 cursor-pointer place-items-center rounded-full bg-mist text-navy md:h-10 md:w-10" aria-label={t("menu")}>
+        <div ref={menuRef} className="relative ml-auto shrink-0">
+          <button type="button" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-mist text-navy" aria-label={t("menu")}>
             <span className="grid grid-cols-3 gap-0.5" aria-hidden>
               {Array.from({ length: 9 }).map((_, i) => (
                 <span key={i} className="h-1 w-1 rounded-full bg-current" />
@@ -74,7 +75,7 @@ export function Header() {
             </span>
           </button>
           {menuOpen ? (
-          <div className="absolute right-0 top-12 grid w-[min(44rem,calc(100vw-2rem))] gap-5 rounded-[1.75rem] bg-white p-5 shadow-xl shadow-navy/10 sm:grid-cols-[1fr_15rem]">
+          <div className="fixed inset-x-3 top-[4rem] grid max-h-[calc(100dvh-5.5rem)] gap-5 overflow-y-auto rounded-[1.75rem] bg-white p-4 shadow-xl shadow-navy/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:max-h-none sm:w-[min(44rem,calc(100vw-2rem))] sm:overflow-visible sm:p-5 md:grid-cols-[1fr_15rem]">
             <div>
               <label className="flex items-center gap-2 rounded-full bg-mist px-3.5 py-2.5 text-ink/50">
                 <SearchIcon className="h-4 w-4 shrink-0" />
@@ -133,7 +134,7 @@ export function Header() {
           </div>
           ) : null}
         </div>
-        <AccountMenu />
+        <AccountMenu initialSnapshot={initialSnapshot} sessionHint={sessionHint} />
       </div>
     </header>
   );

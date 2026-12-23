@@ -17,6 +17,7 @@ import { InstructorQueue } from "./instructor-queue";
 import { InvestorPipeline } from "./investor-pipeline";
 import { EnrollmentCard, SectionHeader } from "./learning-cards";
 import { RoleAvatar, RoleIcon, membershipRoleKey, roleDashboardHref, type RoleKey } from "./role-avatar";
+import { DelayedSkeleton } from "./skeletons";
 
 function availableRoles(user: CurrentUser): RoleKey[] {
   const roles = new Set<RoleKey>(["personal"]);
@@ -30,7 +31,7 @@ function availableRoles(user: CurrentUser): RoleKey[] {
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[1.75rem] bg-white p-5">
+    <div className="min-h-[6.25rem] rounded-[1.75rem] bg-white p-5">
       <p className="text-xs font-semibold uppercase tracking-wide text-ink/50">{label}</p>
       <p className="mt-1 text-2xl font-bold text-ink">{value}</p>
     </div>
@@ -41,17 +42,75 @@ function EmptyNote({ text }: { text: string }) {
   return <p className="rounded-[1.75rem] bg-white p-6 text-sm text-ink/70">{text}</p>;
 }
 
+type DashboardData = {
+  user: CurrentUser;
+  enrollments: Enrollment[];
+  paths: LearningPath[];
+  projects: ProjectLists | null;
+};
+
+/**
+ * Last dashboard payload, kept across role switches so switching roles
+ * renders the previous data instantly and revalidates behind it instead
+ * of collapsing to a loading line and pushing content around.
+ */
+let dashboardCache: DashboardData | null = null;
+
+function Bar({ className }: { className: string }) {
+  return <span className={`block rounded-full bg-navy/10 ${className}`} aria-hidden />;
+}
+
+/**
+ * Loading shell with the same reserved dimensions as the loaded dashboard:
+ * header card, role nav, stat row, and a content section. The role avatar
+ * and title are known from the route, so they render for real immediately.
+ */
+function DashboardSkeleton({ role }: { role: RoleKey }) {
+  const roles = useTranslations("roles");
+  return (
+    <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8" aria-busy="true">
+      <div className="flex min-h-[8.5rem] flex-wrap items-center gap-4 rounded-[1.75rem] bg-white p-5 sm:p-6">
+        <RoleAvatar role={role} size="lg" label={roles(role)} />
+        <div className="min-w-0 flex-1">
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-ink sm:text-3xl">
+            <RoleIcon role={role} className="h-7 w-7 shrink-0 text-navy" />
+            {roles(role)}
+          </h1>
+          <Bar className="mt-3 h-3.5 w-56 max-w-full" />
+          <Bar className="mt-2.5 h-5 w-40 max-w-full" />
+        </div>
+      </div>
+      <div className="mt-5 flex min-h-10 flex-wrap gap-2" aria-hidden>
+        <Bar className="h-10 w-28" />
+        <Bar className="h-10 w-32" />
+        <Bar className="h-10 w-24" />
+      </div>
+      <div className="mt-8 grid gap-4 sm:grid-cols-3" aria-hidden>
+        <div className="min-h-[6.25rem] rounded-[1.75rem] bg-white p-5"><Bar className="h-3 w-24" /><Bar className="mt-3 h-7 w-14" /></div>
+        <div className="min-h-[6.25rem] rounded-[1.75rem] bg-white p-5"><Bar className="h-3 w-24" /><Bar className="mt-3 h-7 w-14" /></div>
+        <div className="min-h-[6.25rem] rounded-[1.75rem] bg-white p-5"><Bar className="h-3 w-24" /><Bar className="mt-3 h-7 w-14" /></div>
+      </div>
+      <div className="mt-10 min-h-56 rounded-[1.75rem] bg-white p-6" aria-hidden>
+        <Bar className="h-5 w-48 max-w-full" />
+        <Bar className="mt-4 h-3.5 w-full" />
+        <Bar className="mt-2.5 h-3.5 w-4/5" />
+        <Bar className="mt-2.5 h-3.5 w-3/5" />
+      </div>
+    </main>
+  );
+}
+
 export function RoleDashboard({ role }: { role: RoleKey }) {
   const t = useTranslations("dashboard");
   const roles = useTranslations("roles");
   const learning = useTranslations("learning");
-  const [user, setUser] = useState<CurrentUser | null>(null);
-  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
-  const [paths, setPaths] = useState<LearningPath[]>([]);
-  const [projects, setProjects] = useState<ProjectLists | null>(null);
+  const [user, setUser] = useState<CurrentUser | null>(dashboardCache?.user ?? null);
+  const [enrollments, setEnrollments] = useState<Enrollment[]>(dashboardCache?.enrollments ?? []);
+  const [paths, setPaths] = useState<LearningPath[]>(dashboardCache?.paths ?? []);
+  const [projects, setProjects] = useState<ProjectLists | null>(dashboardCache?.projects ?? null);
   const [members, setMembers] = useState<Record<number, OrganizationMember[]>>({});
   const [message, setMessage] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(Boolean(dashboardCache));
 
   const refresh = useCallback(async () => {
     const me = await fetchMe();
@@ -65,6 +124,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
       setEnrollments(mine);
       setPaths(publicPaths);
       setProjects(projectLists);
+      dashboardCache = { user: me, enrollments: mine, paths: publicPaths, projects: projectLists };
     }
     setLoaded(true);
   }, []);
@@ -73,7 +133,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
     refresh().catch(() => setLoaded(true));
   }, [refresh]);
 
-  if (!loaded) return <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6"><p className="text-ink/60">{t("loading")}</p></main>;
+  if (!loaded) return <DelayedSkeleton><DashboardSkeleton role={role} /></DelayedSkeleton>;
 
   if (!user) {
     return (
@@ -109,15 +169,15 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
   }
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-center gap-4 rounded-[1.75rem] bg-white p-6">
+    <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">
+      <div className="flex min-h-[8.5rem] flex-wrap items-center gap-4 rounded-[1.75rem] bg-white p-5 sm:p-6">
         <RoleAvatar role={role} size="lg" label={roles(role)} />
-        <div className="min-w-56 flex-1">
-          <h1 className="flex items-center gap-2 text-3xl font-bold text-ink">
-            <RoleIcon role={role} className="h-7 w-7 text-navy" />
+        <div className="min-w-0 sm:min-w-56 flex-1">
+          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold text-ink sm:text-3xl">
+            <RoleIcon role={role} className="h-7 w-7 shrink-0 text-navy" />
             {roles(role)}
           </h1>
-          <p className="mt-1 text-sm text-ink/60">
+          <p className="mt-1 break-all text-sm text-ink/60">
             {user.name} · {user.email}
           </p>
           {profile ? (
@@ -136,11 +196,12 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
         </div>
       </div>
 
-      <nav className="mt-5 flex flex-wrap gap-2" aria-label={t("myRoles")}>
+      <nav className="mt-5 flex min-h-10 flex-wrap gap-2" aria-label={t("myRoles")}>
         {mine.map((item) => (
           <Link
             key={item}
             href={roleDashboardHref(item)}
+            scroll={false}
             className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${
               item === role ? "bg-navy text-white" : "bg-white text-navy hover:bg-navy hover:text-white"
             }`}
@@ -151,7 +212,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
         ))}
       </nav>
 
-      {message ? <p className="mt-4 rounded-2xl bg-white px-4 py-3 text-sm font-medium text-teal-brand">{message}</p> : null}
+      {message ? <p role="status" className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 rounded-2xl bg-navy px-4 py-3 text-sm font-medium text-white shadow-xl shadow-navy/20 sm:inset-x-auto sm:right-6 md:bottom-6">{message}</p> : null}
 
       {!hasRole ? (
         <div className="mt-8">
@@ -326,9 +387,9 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
                       {members[membership.organization_id].map((member) => (
                         <li key={member.id} className="flex items-center gap-3 rounded-2xl bg-mist px-4 py-2.5">
                           <RoleAvatar role={membershipRoleKey(member.membership_role)} size="sm" label={roles(membershipRoleKey(member.membership_role))} />
-                          <span className="flex-1">
-                            <span className="block text-sm font-semibold text-ink">{member.user.name}</span>
-                            <span className="block text-xs text-ink/55">{member.user.email}</span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-semibold text-ink">{member.user.name}</span>
+                            <span className="block truncate text-xs text-ink/55">{member.user.email}</span>
                           </span>
                           <span className="text-xs font-semibold text-teal-brand">{roles(membershipRoleKey(member.membership_role))}</span>
                         </li>

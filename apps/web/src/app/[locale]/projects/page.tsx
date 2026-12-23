@@ -1,5 +1,8 @@
 "use client";
 
+import { ProjectsSkeleton } from "@/components/skeletons";
+import { readPageCache, writePageCache } from "@/lib/page-cache";
+
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
@@ -15,19 +18,22 @@ const PROFILE_FIELDS = ["problem", "target_customer", "solution", "business_mode
 
 export default function ProjectsPage() {
   const t = useTranslations("projects");
-  const [user, setUser] = useState<CurrentUser | null>(null);
-  const [lists, setLists] = useState<ProjectLists | null>(null);
-  const [selected, setSelected] = useState<Project | null>(null);
+  const cached = readPageCache<{ user: CurrentUser | null; lists: ProjectLists | null; selected: Project | null }>("projects");
+  const [user, setUser] = useState<CurrentUser | null>(cached?.user ?? null);
+  const [lists, setLists] = useState<ProjectLists | null>(cached?.lists ?? null);
+  const [selected, setSelected] = useState<Project | null>(cached?.selected ?? null);
   const [name, setName] = useState("");
   const [evidenceTitle, setEvidenceTitle] = useState("");
   const [feedbackBody, setFeedbackBody] = useState("");
   const [profile, setProfile] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(Boolean(cached));
 
   const open = useCallback(async (id: number) => {
     const project = await fetchProject(id);
     setSelected(project);
+    const prev = readPageCache<{ user: CurrentUser | null; lists: ProjectLists | null; selected: Project | null }>("projects");
+    if (prev) writePageCache("projects", { ...prev, selected: project });
     setProfile(Object.fromEntries(PROFILE_FIELDS.map((f) => [f, project[f] ?? ""])));
   }, []);
 
@@ -37,6 +43,7 @@ export default function ProjectsPage() {
     if (me) {
       const data = await fetchProjects();
       setLists(data);
+      writePageCache("projects", { user: me, lists: data, selected: null });
       const first = keepId ?? data.mine[0]?.id ?? data.invited_to_mentor[0]?.id ?? data.public_founder_ready[0]?.id;
       if (first) await open(first);
     }
@@ -53,7 +60,7 @@ export default function ProjectsPage() {
     } catch { setMessage(t("error")); }
   }
 
-  if (!loaded) return <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6"><p className="text-ink/60">{t("loading")}</p></main>;
+  if (!loaded) return <ProjectsSkeleton />;
 
   const sections: Array<[string, Project[]]> = lists ? [
     [t("mine"), lists.mine], [t("pitching"), lists.pitching],
@@ -64,8 +71,8 @@ export default function ProjectsPage() {
   const gate = selected?.gate;
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-      <h1 className="text-3xl font-bold text-ink">{t("title")}</h1>
+    <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">
+      <h1 className="text-2xl font-bold text-ink sm:text-3xl">{t("title")}</h1>
       <p className="mt-1 text-sm text-ink/60">{t("subtitle")}</p>
       {message ? <p className="mt-4 rounded-2xl bg-white px-4 py-3 text-sm font-medium text-teal-brand">{message}</p> : null}
 
@@ -94,7 +101,7 @@ export default function ProjectsPage() {
           <form className="mt-4 flex flex-wrap gap-3 rounded-[1.75rem] bg-white p-5"
             onSubmit={(e) => { e.preventDefault(); act(async () => { const p = await createProject(name); setName(""); await open(p.id); }, t("created")); }}>
             <input value={name} onChange={(e) => setName(e.target.value)} required placeholder={t("projectNamePlaceholder")}
-              className="min-w-64 flex-1 rounded-full bg-mist px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-navy/30" />
+              className="min-w-0 sm:min-w-64 flex-1 rounded-full bg-mist px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-navy/30" />
             <button className="inline-flex items-center gap-1.5 rounded-full bg-navy px-4 py-2.5 text-sm font-semibold text-white"><PlusIcon className="h-4 w-4" />{t("create")}</button>
           </form>
         </>

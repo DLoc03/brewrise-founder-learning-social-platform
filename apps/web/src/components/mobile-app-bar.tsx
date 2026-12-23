@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Link, usePathname } from "@/i18n/navigation";
 import { BookIcon, CompassIcon, DashboardIcon, LayersIcon, RocketIcon, UserIcon } from "./icons";
 import { useDismiss } from "./ui";
+import { LanguageSwitcher } from "./language-switcher";
 
 /**
  * Mobile app bar: fixed bottom navigation on small screens, app-style.
@@ -52,6 +53,9 @@ export function MobileAppBar() {
               </span>
             </Link>
           ))}
+          <div className="mt-2 rounded-2xl bg-mist/70">
+            <LanguageSwitcher />
+          </div>
         </div>
       ) : null}
       <nav
@@ -64,14 +68,14 @@ export function MobileAppBar() {
               key={item.href}
               href={item.href}
               aria-current={item.active ? "page" : undefined}
-              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-semibold ${
+              className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-1.5 text-[11px] font-semibold ${
                 item.active ? "text-navy" : "text-ink/55"
               }`}
             >
               <span className={`grid h-7 w-12 place-items-center rounded-full ${item.active ? "bg-navy/10" : ""}`}>
                 <item.Icon className="h-5 w-5" />
               </span>
-              {item.label}
+              <span className="max-w-full truncate">{item.label}</span>
             </Link>
           ))}
           <button

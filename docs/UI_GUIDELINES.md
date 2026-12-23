@@ -92,4 +92,16 @@ English is the default locale and Vietnamese is supported from the start. Interf
 
 ## Mobile app bar
 
-Small screens use a fixed bottom app bar (Brewrise, Learning, Projects, Manage, Menu) with safe-area inset padding, minimum 44px touch targets, an active pill indicator, and a menu sheet for secondary destinations. Page content carries bottom padding so the bar never covers it. The header compacts on mobile; dropdowns and menus fit within the viewport width. From the medium breakpoint up, the header navigation replaces the app bar.
+Small screens use a fixed bottom app bar (Brewrise, Learning, Projects, Manage, Menu) with safe-area inset padding, minimum 44px touch targets, an active pill indicator, and a menu sheet for secondary destinations. Page content carries bottom padding so the bar never covers it. From the medium breakpoint up, the header navigation replaces the app bar.
+
+The mobile header fits 320px without horizontal scroll: logo mark, grid menu, and one fixed-size account slot only. The wordmark hides below 420px, and the guest language switcher moves into the mobile menu sheet (signed-in users keep it in the avatar dropdown). The login button never wraps or clips. Mega menu and account dropdown render as inset sheets on small screens so they cannot overflow either edge. Pages use `overflow-x: clip`, shrinkable (`min-w-0`) flex children, and phone-sized headings; no page scrolls sideways at 320px or 375px.
+
+## No flicker, no layout shift
+
+Reload must not flash the avatar area. A last-known user snapshot (display name and acting context only, nothing sensitive) persists in localStorage and a readable cookie; the server layout renders the identical role avatar on first paint and `/auth/me` revalidates behind it, swapping only when something actually changed. Guests with no snapshot see the login button immediately. Logout and a server-confirmed guest result clear the snapshot; transient errors keep it. The account slot is a fixed 40px box in every state.
+
+Role switching must not push content around: the dashboard renders a skeleton with the same reserved dimensions (header card, role nav, stat row, content section) instead of a loading line, keeps the previous dashboard payload across role switches and revalidates behind it, preserves scroll position on dashboard role navigation, reserves stat-card height, and shows transient messages as a fixed toast rather than an in-flow banner.
+
+## Skeleton loading
+
+Every route reserves its final geometry while loading, following the YouTube/Facebook/Coursera standard: same container, heading block, filter row, card grid, and panel dimensions, built from shared skeleton primitives (card, text bars, avatar circle, pills, search/filter row, card grid) with reserved minimum heights. A single loading line is never acceptable. Skeletons become visible only after about 200ms; faster responses swap straight to content with no visible flash, while the reserved space prevents height collapse during the delay. Back navigation, role switches, and refetches keep previous content on screen and revalidate behind it (stale-while-revalidate) instead of returning to a loader. The header and avatar/menu slot stay reserved and unmoving in every loading state. Request speed still matters: fast enough that no flash is visible is acceptable, and skeletons cover the rest.
