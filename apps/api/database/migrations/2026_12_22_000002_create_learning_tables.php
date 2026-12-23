@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('learning_paths', function (Blueprint $table) {
+        if (! Schema::hasTable('learning_paths')) Schema::create('learning_paths', function (Blueprint $table) {
             $table->id();
             $table->foreignId('organization_id')->constrained()->cascadeOnDelete();
             $table->string('title');
@@ -22,7 +22,7 @@ return new class extends Migration
             $table->unique(['organization_id', 'slug']);
         });
 
-        Schema::create('path_modules', function (Blueprint $table) {
+        if (! Schema::hasTable('path_modules')) Schema::create('path_modules', function (Blueprint $table) {
             $table->id();
             $table->foreignId('organization_id')->constrained()->cascadeOnDelete();
             $table->foreignId('learning_path_id')->constrained()->cascadeOnDelete();
@@ -32,7 +32,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('lessons', function (Blueprint $table) {
+        if (! Schema::hasTable('lessons')) Schema::create('lessons', function (Blueprint $table) {
             $table->id();
             $table->foreignId('organization_id')->constrained()->cascadeOnDelete();
             $table->foreignId('path_module_id')->constrained()->cascadeOnDelete();
@@ -43,7 +43,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('assignments', function (Blueprint $table) {
+        if (! Schema::hasTable('assignments')) Schema::create('assignments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('organization_id')->constrained()->cascadeOnDelete();
             $table->foreignId('path_module_id')->nullable()->constrained()->cascadeOnDelete();
@@ -55,7 +55,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('cohorts', function (Blueprint $table) {
+        if (! Schema::hasTable('cohorts')) Schema::create('cohorts', function (Blueprint $table) {
             $table->id();
             $table->foreignId('organization_id')->constrained()->cascadeOnDelete();
             $table->foreignId('learning_path_id')->constrained()->cascadeOnDelete();
@@ -69,7 +69,7 @@ return new class extends Migration
             $table->unique(['organization_id', 'slug']);
         });
 
-        Schema::create('cohort_instructors', function (Blueprint $table) {
+        if (! Schema::hasTable('cohort_instructors')) Schema::create('cohort_instructors', function (Blueprint $table) {
             $table->id();
             $table->foreignId('organization_id')->constrained()->cascadeOnDelete();
             $table->foreignId('cohort_id')->constrained()->cascadeOnDelete();
@@ -78,7 +78,7 @@ return new class extends Migration
             $table->unique(['cohort_id', 'user_id']);
         });
 
-        Schema::create('enrollments', function (Blueprint $table) {
+        if (! Schema::hasTable('enrollments')) Schema::create('enrollments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('organization_id')->constrained()->cascadeOnDelete();
             $table->foreignId('cohort_id')->constrained()->cascadeOnDelete();
@@ -90,7 +90,7 @@ return new class extends Migration
             $table->unique(['cohort_id', 'user_id']);
         });
 
-        Schema::create('lesson_progress', function (Blueprint $table) {
+        if (! Schema::hasTable('lesson_progress')) Schema::create('lesson_progress', function (Blueprint $table) {
             $table->id();
             $table->foreignId('organization_id')->constrained()->cascadeOnDelete();
             $table->foreignId('enrollment_id')->constrained()->cascadeOnDelete();
@@ -102,7 +102,7 @@ return new class extends Migration
             $table->unique(['enrollment_id', 'lesson_id']);
         });
 
-        Schema::create('submissions', function (Blueprint $table) {
+        if (! Schema::hasTable('submissions')) Schema::create('submissions', function (Blueprint $table) {
             $table->id();
             $table->foreignId('organization_id')->constrained()->cascadeOnDelete();
             $table->foreignId('enrollment_id')->constrained()->cascadeOnDelete();
@@ -116,7 +116,7 @@ return new class extends Migration
             $table->unique(['enrollment_id', 'assignment_id', 'version']);
         });
 
-        Schema::create('instructor_reviews', function (Blueprint $table) {
+        if (! Schema::hasTable('instructor_reviews')) Schema::create('instructor_reviews', function (Blueprint $table) {
             $table->id();
             $table->foreignId('organization_id')->constrained()->cascadeOnDelete();
             $table->foreignId('submission_id')->constrained()->cascadeOnDelete();
@@ -126,7 +126,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('evidence_items', function (Blueprint $table) {
+        if (! Schema::hasTable('evidence_items')) Schema::create('evidence_items', function (Blueprint $table) {
             $table->id();
             $table->foreignId('organization_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();

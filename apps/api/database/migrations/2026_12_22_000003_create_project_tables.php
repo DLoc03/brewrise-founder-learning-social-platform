@@ -4,7 +4,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 return new class extends Migration {
     public function up(): void {
-        Schema::create('projects', function (Blueprint $t) {
+        if (! Schema::hasTable('projects')) Schema::create('projects', function (Blueprint $t) {
             $t->id();
             $t->foreignId('organization_id')->nullable()->constrained()->nullOnDelete();
             $t->string('name'); $t->string('slug')->unique();
@@ -17,20 +17,20 @@ return new class extends Migration {
             $t->string('brewbase_workspace_url')->nullable();
             $t->timestamps();
         });
-        Schema::create('project_members', function (Blueprint $t) {
+        if (! Schema::hasTable('project_members')) Schema::create('project_members', function (Blueprint $t) {
             $t->id(); $t->foreignId('project_id')->constrained()->cascadeOnDelete();
             $t->foreignId('user_id')->constrained()->cascadeOnDelete();
             $t->string('role')->default('founder'); $t->string('status')->default('active');
             $t->timestamps(); $t->unique(['project_id','user_id']);
         });
-        Schema::create('project_mentors', function (Blueprint $t) {
+        if (! Schema::hasTable('project_mentors')) Schema::create('project_mentors', function (Blueprint $t) {
             $t->id(); $t->foreignId('project_id')->constrained()->cascadeOnDelete();
             $t->foreignId('mentor_user_id')->constrained('users')->cascadeOnDelete();
             $t->foreignId('invited_by_user_id')->nullable()->constrained('users')->nullOnDelete();
             $t->string('status')->default('invited'); $t->text('scope')->nullable();
             $t->timestamps(); $t->unique(['project_id','mentor_user_id']);
         });
-        Schema::create('project_feedback', function (Blueprint $t) {
+        if (! Schema::hasTable('project_feedback')) Schema::create('project_feedback', function (Blueprint $t) {
             $t->id(); $t->foreignId('project_id')->constrained()->cascadeOnDelete();
             $t->foreignId('author_user_id')->constrained('users')->cascadeOnDelete();
             $t->string('author_role')->default('mentor');
@@ -39,16 +39,16 @@ return new class extends Migration {
             $t->foreignId('resolved_by_user_id')->nullable()->constrained('users')->nullOnDelete();
             $t->timestamp('resolved_at')->nullable(); $t->timestamps();
         });
-        Schema::create('gate_definitions', function (Blueprint $t) {
+        if (! Schema::hasTable('gate_definitions')) Schema::create('gate_definitions', function (Blueprint $t) {
             $t->id(); $t->string('key')->unique(); $t->string('name');
             $t->text('unlock')->nullable(); $t->timestamps();
         });
-        Schema::create('gate_criteria', function (Blueprint $t) {
+        if (! Schema::hasTable('gate_criteria')) Schema::create('gate_criteria', function (Blueprint $t) {
             $t->id(); $t->foreignId('gate_definition_id')->constrained()->cascadeOnDelete();
             $t->string('key'); $t->string('title'); $t->unsignedInteger('sort_order')->default(0);
             $t->timestamps(); $t->unique(['gate_definition_id','key']);
         });
-        Schema::create('gate_evaluations', function (Blueprint $t) {
+        if (! Schema::hasTable('gate_evaluations')) Schema::create('gate_evaluations', function (Blueprint $t) {
             $t->id(); $t->foreignId('project_id')->constrained()->cascadeOnDelete();
             $t->foreignId('gate_definition_id')->constrained()->cascadeOnDelete();
             $t->string('result'); $t->json('criteria_results');

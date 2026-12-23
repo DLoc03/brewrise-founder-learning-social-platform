@@ -9,11 +9,15 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->string('locale', 10)->default('en');
-            $table->string('status')->default('active');
+            if (! Schema::hasColumn('users', 'locale')) {
+                $table->string('locale', 10)->default('en');
+            }
+            if (! Schema::hasColumn('users', 'status')) {
+                $table->string('status')->default('active');
+            }
         });
 
-        Schema::create('user_profiles', function (Blueprint $table) {
+        if (! Schema::hasTable('user_profiles')) Schema::create('user_profiles', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->unique()->constrained()->cascadeOnDelete();
             $table->string('headline')->nullable();
@@ -24,7 +28,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('role_profiles', function (Blueprint $table) {
+        if (! Schema::hasTable('role_profiles')) Schema::create('role_profiles', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('role');
@@ -35,7 +39,7 @@ return new class extends Migration
             $table->unique(['user_id', 'role']);
         });
 
-        Schema::create('organizations', function (Blueprint $table) {
+        if (! Schema::hasTable('organizations')) Schema::create('organizations', function (Blueprint $table) {
             $table->id();
             $table->string('name');
             $table->string('slug')->unique();
@@ -44,7 +48,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('organization_members', function (Blueprint $table) {
+        if (! Schema::hasTable('organization_members')) Schema::create('organization_members', function (Blueprint $table) {
             $table->id();
             $table->foreignId('organization_id')->constrained()->cascadeOnDelete();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
@@ -54,14 +58,14 @@ return new class extends Migration
             $table->unique(['organization_id', 'user_id', 'membership_role']);
         });
 
-        Schema::create('platform_admins', function (Blueprint $table) {
+        if (! Schema::hasTable('platform_admins')) Schema::create('platform_admins', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->unique()->constrained()->cascadeOnDelete();
             $table->string('status')->default('active');
             $table->timestamps();
         });
 
-        Schema::create('audit_logs', function (Blueprint $table) {
+        if (! Schema::hasTable('audit_logs')) Schema::create('audit_logs', function (Blueprint $table) {
             $table->id();
             $table->foreignId('actor_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->json('acting_context')->nullable();
