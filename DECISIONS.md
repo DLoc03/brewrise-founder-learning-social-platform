@@ -66,8 +66,20 @@ The Founder-ready gate opens only when all five conditions pass: foundation lear
 
 ## DEC-017 — Branch and pull-request workflow
 
-Feature work happens on a separate branch and merges through a pull request after approval. Direct pushes to the main branch are not used for feature work. Run and setup documentation stays current with every change that affects local ports, build steps, seed data, or acceptance accounts, and long-term conventions are recorded in repository documentation rather than chat history.
+Each task gets its own new branch, waits for acceptance, and merges through a pull request only after acceptance passes (one task, one branch). Feature work happens on a separate branch and merges through a pull request after approval. Direct pushes to the main branch are not used for feature work. Run and setup documentation stays current with every change that affects local ports, build steps, seed data, or acceptance accounts, and long-term conventions are recorded in repository documentation rather than chat history.
 
 ## DEC-018 — Learning hub and interface conventions
 
-The Learning entry is a hub with Continue learning, My courses, and Explore paths; the two-column workspace belongs to one enrollment. Every input carries a clear localized placeholder, password inputs carry an in-input show/hide eye icon, the header grid menu is a grouped mega menu with search and a separate create column, and buttons, menus, and content components carry icons from one consistent inline SVG set where suitable.
+The Learning entry is a hub with Continue learning, a small joined-course preview, and explore highlights; full lists live on separate My courses and Explore pages reached through Explore actions on section title rows, with search, filters, and sorting there instead of on the hub. The two-column workspace belongs to one enrollment. Every input carries a clear localized placeholder, password inputs carry an in-input show/hide eye icon, the header bar keeps only a few main menus while the wide grouped mega menu carries the rest, and buttons, menus, and content components carry icons from one consistent inline SVG set where suitable.
+
+## DEC-019 — Role identity and personal dashboards
+
+Role switching uses localized role names, never raw keys. Each role has pre-designed avatar artwork; name-initial or colour-generated avatars are not used. Every role has a personal management page under `/me/{role}` fed by real API data, with honest empty or coming states where a later slice owns the data (investor portfolio, platform approvals and audit). EN/VI language switching lives in the avatar dropdown, with a compact header switch for guests, preserves the current path, and persists locally until an account-locale endpoint exists.
+
+## DEC-020 — Hybrid enrollment and paid-course readiness
+
+A course card opens the path detail page and official enrollment happens there. Quick-enroll on a card is allowed only for an open cohort when not yet enrolled, behind a confirmation summary. Enrolled cards show Enter course. Paid courses are part of the long-term design: price or free, purchased state, and call-to-action variants are designed into cards and detail pages from the start, while checkout ships only when real payment exists. Payment buys learning access and tools, never certificates, badges, or reputation.
+
+## DEC-021 — Interface interaction conventions
+
+Dropdowns close on outside click and Escape. Selects and menus use shadcn/ui-style primitives instead of raw HTML appearance. Buttons use a pointer cursor; section Explore actions are underlined-on-hover link-buttons. Raw enum keys never render as user-facing text. Role switching lists main roles once, with organization scope nested under the role. Every finished task ships an overview report, plus an acceptance checklist when acceptance is needed.

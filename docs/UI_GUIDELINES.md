@@ -5,7 +5,7 @@
 - **Brewrise showcase page:** the entry point, in a wide catalogue layout with audience segments, search, featured learning paths, instructors and mentors, organizations, and Founder-ready projects.
 - **Home/feed:** closed until a real feed exists. An empty feed is never the entry.
 - **Social zone:** LinkedIn-style three columns for profile, groups, people discovery, and organizations.
-- **Learning hub:** the Learning entry is a hub, never a single course. Order: Continue learning (one prominent in-progress enrollment, one click into the next lesson or missing condition), My courses (every enrollment with path, cohort, organization, progress, and next missing condition or completed state), then Explore paths (public paths showing the attainable gate instead of price, organization, module count, and cohort state; enrollment only while a cohort is open). Empty states invite enrollment instead of showing a blank page. Completed courses stay in My courses with a review action and leave Continue learning.
+- **Learning hub:** the Learning entry is a hub, never a single course, and never a crowded catalogue. It shows Continue learning, a preview of a few joined courses, and a few explore highlights with organization/gate category chips for content diversity. No search field lives on the hub. Every section title row carries an Explore action with a right arrow at the far right, opening a separate page: My courses (`/learning/my`, every enrollment with search, status/organization filters, and sorting, then one click into the course workspace) and Explore paths (`/learning/explore`, search, organization/gate filters, open-cohort toggle, and sorting; cards show the attainable gate instead of price). Hub previews stay small so large data volumes never degrade the hub. Empty states invite enrollment instead of showing a blank page.
 - **Course workspace:** each enrollment opens its own wide two-column workspace at `/learning/{enrollmentId}` with the path outline on the left and lesson or assignment content in the center. Progress and the next missing condition remain visible, with a clear route back to the Learning hub.
 - **Project and Pitch:** a wide evidence layout with the gate checklist and investor connection on one side, feedback and evidence on the other.
 - **Administration:** its own sidebar, never forced into the social frame.
@@ -45,6 +45,47 @@ English is the default locale and Vietnamese is supported from the start. Interf
 
 ## Header menu and icons
 
-- The header grid menu is a grouped mega menu, never a plain text list: an in-menu search field with placeholder, feature groups, and each feature shown as icon + name + one-line description. Create actions live in a separate tinted column. Features without a page yet carry a localized coming-soon badge instead of a dead link.
+- The top header bar keeps only a few main menus (Brewrise, Learning, Projects & Pitch). Everything else lives in the grid mega menu and the avatar dropdown; duplicating the full menu in the bar is avoided.
+- The header grid menu is a grouped mega menu, never a plain text list: wide enough for the create column to breathe, an in-menu search field with placeholder, feature groups, and each feature shown as icon + name + one-line description. Create actions live in a separate tinted column. Features without a page yet carry a localized coming-soon badge instead of a dead link.
 - Icons come from one consistent inline SVG set (24px grid, 1.8 stroke, rounded caps) in `apps/web/src/components/icons.tsx`. No emoji as interface icons and no heavy icon dependency without a recorded need.
 - Buttons, menu items, section headings, and status rows carry a suitable icon where it aids scanning: primary actions, create actions, navigation, progress, trust, and completion states. Icons support the label and never replace required text.
+
+## Roles, avatars, and personal dashboards
+
+- Role wording is user-facing, never raw keys: the avatar dropdown says "Switch role", lists localized role names (Learner, Mentor, Instructor, Investor, Organization admin, Platform admin), and shows the organization name as secondary detail for organization memberships.
+- Each role has a pre-designed avatar in one consistent flat style (`apps/web/src/components/role-avatar.tsx`): a faceless bust portrait on a solid vibrant background, simple geometric shapes, subtle two-tone shading, and a soft shadow ellipse at the base. Roles differ by background colour, clothing, hair, and one readable accent (graduation cap, glasses, board, coin/chart, keycard, shield) so they stay distinguishable at 32px. Avatars are never generated from a person's name initial or a colour hash. The header avatar, dropdown summary, role-switch rows, and member lists all use the role artwork for the acting role.
+- Every role has a personal management page under `/me/{role}` (personal overview at `/me`): Learner tracks joined courses, progress, and journey; Instructor tracks teaching organizations, paths, cohorts, and the review queue; Mentor tracks invited projects; Investor tracks the portfolio (honest coming state until investor connection ships) and Founder-ready projects; Organization admin tracks managed organizations and members; Platform admin tracks platform overview. Dashboards show real API data only — empty or coming states instead of invented numbers. Switching role in the avatar dropdown lands on that role's dashboard.
+
+## Language switcher
+
+- EN/VI switching lives primarily inside the avatar dropdown; guests see a compact switch in the header. Switching preserves the current path and persists the choice in the locale cookie and local storage until an account-locale endpoint exists.
+
+## Dropdowns, selects, and actions
+
+- Every dropdown and menu closes on outside click and on Escape, and closes after navigation or selection. Chevron icons carry proper padding and never touch the control edge.
+- Selects and dropdown menus use shadcn/ui-style primitives (`apps/web/src/components/ui.tsx`: listbox select, dismiss hook, confirm dialog) on the existing Tailwind setup. Raw HTML select/menu appearance is not used.
+- Buttons show a pointer cursor on hover. Section Explore actions are link-buttons: text with a right arrow, underlined on hover, never filled pills. Filled buttons stay reserved for primary in-page actions.
+- Raw enum keys never reach the screen. Gates, statuses, stages, and roles render localized display text everywhere: chips, filters, cards, and dashboards.
+
+## Role switching without repetition
+
+- The avatar dropdown lists main roles only, one row per role. Organization memberships nest under their role as a compact scope picker, so many organizations never repeat role rows or bloat the menu. The server validates every acting context against stored memberships before accepting it; tenant scope fails closed.
+
+## Learning content diversity and path detail
+
+- The Learning hub follows one job per section with at most about four cards visible, alternating white and tinted bands, and diverse section types: continue learning, joined-course preview, paths with open cohorts, free starter paths, founder-stage cards, organization topic tiles, an evidence proof band with live counts only, honest learner-story and stage-quiz teasers. Invented numbers, ratings, and quotes are never shown.
+- Explore leads with curated collections, then the full filterable catalogue with result counts per filter option, a visible active-filter count, clear-all, and view-all links that resolve to pre-filtered catalogue URLs.
+- Enrollment is hybrid: a course card opens the path detail page, and official enrollment happens there. Quick-enroll on a card appears only when a cohort is open and the learner is not enrolled, and always passes a confirmation summary of cohort, organization, and attainable gate. Enrolled cards show Enter course.
+- The path detail page carries a sticky mini-header with title, anchor tabs, and the enrollment call to action; a stat strip; what-you-learn checklist; skill pills; expandable numbered curriculum; instructors; the evidence the path creates; honest review state; and FAQ accordions.
+- Paid courses are designed in from the start: price or free display slot on card and detail, purchased state, and call-to-action variants per free, paid, and purchased. Payment itself stays clearly labelled as not yet available until a real checkout exists; no fake checkout. Payment buys learning access and tools, never certificates, badges, or reputation.
+
+## Delivery reporting
+
+- Every finished task is delivered with an overview report. When acceptance is needed, an acceptance checklist accompanies the delivery, with concrete actions and expected results per item, sample accounts up front, and known limitations listed separately from defects.
+
+
+## Metadata, favicon, and role avatars
+
+- Every main route carries localized EN/VI page title and description metadata with OpenGraph and Twitter basics; titles use the `%s | Brewrise` template except the showcase home title.
+- The favicon/app icon is the Br mark: navy rounded box, white Br, small amber dot (`apps/web/src/app/icon.svg`), wired through Next metadata icons.
+- Role avatars are a pre-designed set in the flat faceless bust style: solid vibrant background per role, geometric shapes, two-tone shading, soft base shadow, and a small role badge accent, drawn as SVG components. Avatars are never generated from a person's name, initials, or a colour hash.

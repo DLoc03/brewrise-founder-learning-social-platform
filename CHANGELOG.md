@@ -2,7 +2,14 @@
 
 ## Unreleased
 
-- Added BR-UI-001: Learning hub (Continue learning, My courses, Explore paths) with the course workspace moved to a per-enrollment page, clear placeholders on every input, password show/hide eye toggle, grouped header mega menu with search and create column, consistent interface icons, and recorded branch/pull-request workflow plus local run documentation.
+- BR-UI-003: role avatars redesigned in the flat faceless bust style with a solid vibrant background per role, per-role clothing/hair, and a small role badge accent; avatar convention updated in UI guidelines.
+
+- BR-UI-002 also adds localized EN/VI metadata (title, description, OpenGraph) for every main route, the Br favicon/app icon, and a richer pre-designed role-avatar set with distinct scenes and props per role.
+- BR-UI-002 hotfix: header now refreshes authentication state after login, logout, context switch, and navigation instead of showing a stale login button; fixed a hook-order crash that white-screened pages after login and reload; auth and learning payloads are shape-normalized; locale and learning error boundaries added; one-task-one-branch acceptance workflow recorded.
+
+- BR-UI-001 round 3: dropdowns close on outside click and Escape; shadcn-style select and confirm-dialog primitives replace raw HTML selects; Explore actions become underlined link-buttons and buttons use pointer cursors; gate and enum text is localized everywhere; avatar role switching lists main roles once with organization scope nested as a picker; Learning hub gains diverse sections (open-cohort paths, free starters, founder-stage cards, organization tiles, evidence proof band with live counts, honest story/quiz teasers); Explore leads with curated collections then a catalogue with per-option counts, active-filter count, and clear-all; path detail page with sticky call to action, stat strip, expandable curriculum, instructors, evidence, honest reviews, and FAQ; hybrid enrollment with quick-enroll confirmation and paid-course-ready price/purchased slots; delivery overview report and acceptance checklist convention recorded.
+
+- Added BR-UI-001: Learning hub (Continue learning, joined-course preview, explore highlights) with separate My courses and Explore pages carrying search/filter/sort, course workspace on a per-enrollment page, clear placeholders on every input, password show/hide eye toggle, slim header bar with a wide grouped mega menu, consistent interface icons, localized role switching with pre-designed role avatars, per-role personal dashboards, EN/VI language switcher in the avatar dropdown, and recorded branch/pull-request workflow plus local run documentation.
 
 - Added the BR-006 project flow: founding-team projects, relationship-based project lists, project evidence with trust labels, mentor feedback, automatic five-condition Founder-ready gate evaluation with history, and the wide evidence layout for Projects & Pitch.
 

@@ -3,28 +3,22 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
-import { ArrowRightIcon, BookIcon, BuildingIcon, CheckIcon, CompassIcon, FlagIcon, GraduationIcon, LayersIcon, PlayIcon, SearchIcon } from "@/components/icons";
-import { fetchMe, switchContext, type CurrentUser } from "@/lib/auth";
-import {
-  enroll,
-  fetchInstructorQueue,
-  fetchMyLearning,
-  fetchPaths,
-  reviewSubmission,
-  type Enrollment,
-  type LearningPath,
-  type Submission,
-} from "@/lib/learning";
+import { AwardIcon, BookIcon, BuildingIcon, CompassIcon, FlagIcon, GraduationIcon, PlayIcon, QuoteIcon, ShieldIcon, SparkIcon, TagIcon } from "@/components/icons";
+import { ExploreLink } from "@/components/ui";
+import { useGateLabel } from "@/components/learning-cards";
+import { EnrollmentCard, PathCard, SectionHeader } from "@/components/learning-cards";
+import { fetchMe, type CurrentUser } from "@/lib/auth";
+import { enroll, fetchMyLearning, fetchPaths, type Enrollment, type LearningPath } from "@/lib/learning";
+
+const PREVIEW = 3;
 
 export default function LearningHubPage() {
   const t = useTranslations("learning");
+  const gateLabel = useGateLabel();
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [paths, setPaths] = useState<LearningPath[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
-  const [queue, setQueue] = useState<Submission[] | null>(null);
-  const [feedback, setFeedback] = useState<Record<number, string>>({});
   const [message, setMessage] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
   const [loaded, setLoaded] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -39,28 +33,21 @@ export default function LearningHubPage() {
     refresh().catch(() => setLoaded(true));
   }, [refresh]);
 
-  const instructorMemberships = user?.organization_memberships.filter((item) => item.membership_role === "instructor") ?? [];
   const continueEnrollment = enrollments.find((item) => !item.progress.completed) ?? null;
   const enrolledPathIds = new Set(enrollments.map((item) => item.cohort.learning_path.id));
-  const needle = query.trim().toLowerCase();
-  const explorePaths = paths.filter(
-    (path) => !enrolledPathIds.has(path.id) && (!needle || `${path.title} ${path.organization.name}`.toLowerCase().includes(needle)),
-  );
+  const enrollmentByPath = new Map(enrollments.map((item) => [item.cohort.learning_path.id, item.id]));
+  const openPaths = paths.filter((path) => path.cohorts?.some((cohort) => cohort.status === "open"));
+  const freePaths = paths.filter((path) => !(typeof path.price_amount === "number" && path.price_amount > 0));
+  const openCohortCount = paths.reduce((sum, path) => sum + (path.cohorts?.filter((c) => c.status === "open").length ?? 0), 0);
+  const exploreHighlights = paths.filter((path) => !enrolledPathIds.has(path.id)).slice(0, PREVIEW);
+  const organizations = [...new Map(paths.map((path) => [path.organization.id, path.organization])).values()];
+  const gates = [...new Set(paths.map((path) => path.attainable_gate).filter(Boolean))] as string[];
 
   async function act(action: () => Promise<void>, done: string) {
     try {
       await action();
       setMessage(done);
       await refresh();
-    } catch {
-      setMessage(t("error"));
-    }
-  }
-
-  async function openQueue(organizationId: number) {
-    try {
-      await switchContext({ type: "organization", organization_id: organizationId, membership_role: "instructor" });
-      setQueue(await fetchInstructorQueue());
     } catch {
       setMessage(t("error"));
     }
@@ -124,132 +111,137 @@ export default function LearningHubPage() {
       ) : null}
 
       {user ? (
-        <section className="mt-8">
-          <h2 className="flex items-center gap-2 text-xl font-bold text-ink">
-            <BookIcon className="h-5 w-5 text-navy" />
-            {t("myCourses")} ({enrollments.length})
-          </h2>
+        <section className="mt-10">
+          <SectionHeader
+            icon={<BookIcon className="h-5 w-5 text-navy" />}
+            title={`${t("myCourses")} (${enrollments.length})`}
+            href="/learning/my"
+            actionLabel={t("exploreAll")}
+          />
           {enrollments.length === 0 ? (
-            <p className="mt-3 rounded-[1.75rem] bg-white p-6 text-sm text-ink/70">{t("noCourses")}</p>
+            <p className="mt-4 rounded-[1.75rem] bg-white p-6 text-sm text-ink/70">{t("noCourses")}</p>
           ) : (
             <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {enrollments.map((enrollment) => (
-                <article key={enrollment.id} className="flex flex-col rounded-[1.75rem] bg-white p-5">
-                  <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-teal-brand">
-                    <BuildingIcon className="h-4 w-4" />
-                    {enrollment.cohort.name} · {enrollment.cohort.learning_path.organization.name}
-                  </p>
-                  <h3 className="mt-2 text-lg font-bold text-ink">{enrollment.cohort.learning_path.title}</h3>
-                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-mist">
-                    <div className="h-full rounded-full bg-navy" style={{ width: `${enrollment.progress.percent}%` }} />
-                  </div>
-                  <p className="mt-1.5 text-xs text-ink/60">
-                    {enrollment.progress.percent}% · {t("lessons")} {enrollment.progress.lessons_completed}/{enrollment.progress.lessons_total}
-                    {" · "}{t("assignments")} {enrollment.progress.assignments_approved}/{enrollment.progress.assignments_total}
-                  </p>
-                  <p className="mt-2 flex-1 text-sm text-ink/70">
-                    {enrollment.progress.completed
-                      ? t("pathCompleted")
-                      : enrollment.progress.next_missing
-                        ? `${t("nextMissing")}: ${enrollment.progress.next_missing.module_title} — ${enrollment.progress.next_missing.title}`
-                        : ""}
-                  </p>
-                  <Link href={`/learning/${enrollment.id}`} className="mt-4 inline-flex w-fit items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
-                    {enrollment.progress.completed ? <CheckIcon className="h-4 w-4" /> : <ArrowRightIcon className="h-4 w-4" />}
-                    {enrollment.progress.completed ? t("reviewCourse") : t("enterCourse")}
-                  </Link>
-                </article>
+              {enrollments.slice(0, PREVIEW).map((enrollment) => (
+                <EnrollmentCard key={enrollment.id} enrollment={enrollment} />
               ))}
             </div>
           )}
         </section>
       ) : null}
 
-      <section className="mt-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-xl font-bold text-ink">
-            <CompassIcon className="h-5 w-5 text-navy" />
-            {t("explorePaths")}
-          </h2>
-          <label className="flex items-center gap-2 rounded-full bg-white px-3.5 py-2.5 text-ink/50">
-            <SearchIcon className="h-4 w-4 shrink-0" />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("searchPathsPlaceholder")} className="w-56 bg-transparent text-sm text-ink outline-none placeholder:text-ink/45" />
-          </label>
-        </div>
-        <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {explorePaths.map((path) => (
-            <article key={path.id} className="flex flex-col rounded-[1.75rem] bg-white p-5">
-              <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-teal-brand">
+      <section className="mt-10">
+        <SectionHeader
+          icon={<CompassIcon className="h-5 w-5 text-navy" />}
+          title={t("explorePaths")}
+          href="/learning/explore"
+          actionLabel={t("exploreAll")}
+        />
+        {(organizations.length > 0 || gates.length > 0) ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {organizations.map((organization) => (
+              <Link
+                key={organization.id}
+                href={`/learning/explore?org=${organization.id}`}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-sm font-semibold text-navy hover:bg-navy hover:text-white"
+              >
                 <BuildingIcon className="h-4 w-4" />
-                {path.organization.name}
-              </p>
-              <h3 className="mt-2 text-lg font-bold text-ink">{path.title}</h3>
-              <p className="mt-1 flex-1 text-sm leading-6 text-ink/70">{path.summary}</p>
-              <p className="mt-3 flex items-center gap-1.5 text-sm text-ink/60">
-                <LayersIcon className="h-4 w-4 text-navy" />
-                {path.modules_count ?? path.modules?.length ?? 0} {t("modules")}
-              </p>
-              <p className="mt-1.5 flex items-center gap-1.5 text-sm font-medium text-navy">
+                {organization.name}
+              </Link>
+            ))}
+            {gates.map((gate) => (
+              <Link
+                key={gate}
+                href={`/learning/explore?gate=${encodeURIComponent(gate)}`}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-sm font-semibold text-navy hover:bg-navy hover:text-white"
+              >
                 <FlagIcon className="h-4 w-4" />
-                {t("attainableGate")}: {path.attainable_gate}
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {path.cohorts?.map((cohort) =>
-                  cohort.status === "open" && user ? (
-                    <button key={cohort.id} type="button" onClick={() => act(() => enroll(cohort.id), t("enrolled"))} className="inline-flex items-center gap-1.5 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
-                      <PlayIcon className="h-4 w-4" />
-                      {t("enroll")}: {cohort.name}
-                    </button>
-                  ) : (
-                    <span key={cohort.id} className="rounded-full bg-mist px-3 py-1.5 text-xs font-semibold text-ink/60">
-                      {cohort.name} · {cohort.status === "open" ? t("cohortOpen") : t("cohortClosed")}
-                    </span>
-                  ),
-                )}
-              </div>
-            </article>
+                {gateLabel(gate)}
+              </Link>
+            ))}
+          </div>
+        ) : null}
+        <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {exploreHighlights.map((path) => (
+            <PathCard
+              key={path.id}
+              path={path}
+              enrolled={enrolledPathIds.has(path.id)}
+              enrollmentId={enrollmentByPath.get(path.id)}
+              canEnroll={Boolean(user)}
+              onEnroll={(cohortId) => act(() => enroll(cohortId), t("enrolled"))}
+            />
+          ))}
+        </div>
+      </section>
+      <section className="mt-10 rounded-[1.75rem] bg-white p-6">
+        <SectionHeader icon={<SparkIcon className="h-5 w-5 text-navy" />} title={t("popularPaths")} href="/learning/explore" actionLabel={t("viewAll")} />
+        <p className="mt-1 text-sm text-ink/60">{t("popularPathsSub")}</p>
+        <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {openPaths.slice(0, 3).map((path) => (
+            <PathCard key={path.id} path={path} enrolled={enrolledPathIds.has(path.id)} enrollmentId={enrollmentByPath.get(path.id)} canEnroll={Boolean(user)} onEnroll={(cohortId) => act(() => enroll(cohortId), t("enrolled"))} />
           ))}
         </div>
       </section>
 
-      {instructorMemberships.length > 0 ? (
-        <section className="mt-8 rounded-[1.75rem] bg-white p-6">
-          <h2 className="text-xl font-bold text-navy">{t("instructorQueue")}</h2>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {instructorMemberships.map((membership) => (
-              <button key={membership.id} type="button" onClick={() => openQueue(membership.organization_id)} className="inline-flex items-center gap-1.5 rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy">
-                <BuildingIcon className="h-4 w-4" />
-                {membership.organization.name}
-              </button>
-            ))}
-          </div>
-          {queue !== null ? (
-            queue.length === 0 ? (
-              <p className="mt-4 text-sm text-ink/60">{t("queueEmpty")}</p>
-            ) : (
-              <div className="mt-4 space-y-4">
-                {queue.map((submission) => (
-                  <article key={submission.id} className="rounded-3xl bg-mist p-5">
-                    <h3 className="font-bold text-ink">{submission.assignment?.title} · v{submission.version}</h3>
-                    <p className="text-xs text-ink/60">{submission.user?.name} · {submission.user?.email}</p>
-                    <p className="mt-2 text-sm leading-6 text-ink/80">{submission.content}</p>
-                    <textarea value={feedback[submission.id] ?? ""} onChange={(event) => setFeedback((current) => ({ ...current, [submission.id]: event.target.value }))} placeholder={t("feedbackPlaceholder")} rows={2} className="mt-3 w-full rounded-2xl bg-white p-3 text-sm text-ink outline-none ring-navy/20 focus:ring-2" />
-                    <div className="mt-3 flex gap-2">
-                      <button type="button" onClick={() => act(async () => { await reviewSubmission(submission.id, "approved", feedback[submission.id] ?? ""); setQueue((current) => current?.filter((item) => item.id !== submission.id) ?? null); }, t("reviewed"))} className="inline-flex items-center gap-1.5 rounded-full bg-teal-brand px-4 py-2 text-sm font-semibold text-white">
-                        <CheckIcon className="h-4 w-4" />
-                        {t("approve")}
-                      </button>
-                      <button type="button" onClick={() => act(async () => { await reviewSubmission(submission.id, "revision_requested", feedback[submission.id] ?? ""); setQueue((current) => current?.filter((item) => item.id !== submission.id) ?? null); }, t("reviewed"))} className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy">
-                        {t("requestRevision")}
-                      </button>
-                    </div>
-                  </article>
-                ))}
+      <section className="mt-10">
+        <SectionHeader icon={<TagIcon className="h-5 w-5 text-navy" />} title={t("freeStarter")} href="/learning/explore" actionLabel={t("viewAll")} />
+        <p className="mt-1 text-sm text-ink/60">{t("freeStarterSub")}</p>
+        <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {freePaths.slice(0, 3).map((path) => (
+            <PathCard key={path.id} path={path} enrolled={enrolledPathIds.has(path.id)} enrollmentId={enrollmentByPath.get(path.id)} canEnroll={Boolean(user)} onEnroll={(cohortId) => act(() => enroll(cohortId), t("enrolled"))} />
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-10 rounded-[1.75rem] bg-white p-6">
+        <h2 className="flex items-center gap-2 text-xl font-bold text-ink"><FlagIcon className="h-5 w-5 text-navy" />{t("stageCards")}</h2>
+        <p className="mt-1 text-sm text-ink/60">{t("stageCardsSub")}</p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {gates.map((gate) => (
+            <Link key={gate} href={`/learning/explore?gate=${encodeURIComponent(gate)}`} className="rounded-3xl bg-mist p-5 underline-offset-4 hover:underline">
+              <AwardIcon className="h-6 w-6 text-navy" />
+              <span className="mt-2 block font-bold text-ink">{gateLabel(gate)}</span>
+              <span className="mt-1 block text-sm text-ink/60">{paths.filter((path) => path.attainable_gate === gate).length} · {t("explorePaths")}</span>
+            </Link>
+          ))}
+        </div>
+        <h3 className="mt-6 text-sm font-bold text-ink">{t("topicTiles")}</h3>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {organizations.map((organization) => (
+            <Link key={organization.id} href={`/learning/explore?org=${organization.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-mist px-3.5 py-2 text-sm font-semibold text-navy underline-offset-4 hover:underline">
+              <BuildingIcon className="h-4 w-4" />
+              {organization.name}
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-10 grid gap-4 lg:grid-cols-2">
+        <div className="rounded-[1.75rem] bg-navy p-6 text-white">
+          <h2 className="flex items-center gap-2 text-xl font-bold"><ShieldIcon className="h-5 w-5" />{t("proofTitle")}</h2>
+          <p className="mt-2 text-sm leading-6 text-white/85">{t("proofBody")}</p>
+          <dl className="mt-5 grid grid-cols-3 gap-3">
+            {[[paths.length, t("proofPaths")], [organizations.length, t("proofOrganizations")], [openCohortCount, t("proofCohorts")]].map(([value, label]) => (
+              <div key={label} className="rounded-3xl bg-white/10 p-4">
+                <dd className="text-2xl font-bold">{value}</dd>
+                <dt className="mt-1 text-xs text-white/75">{label}</dt>
               </div>
-            )
-          ) : null}
-        </section>
-      ) : null}
+            ))}
+          </dl>
+        </div>
+        <div className="space-y-4">
+          <div className="rounded-[1.75rem] bg-white p-6">
+            <h2 className="flex items-center gap-2 text-xl font-bold text-ink"><QuoteIcon className="h-5 w-5 text-navy" />{t("testimonials")}</h2>
+            <p className="mt-2 text-sm leading-6 text-ink/70">{t("testimonialsComing")}</p>
+          </div>
+          <div className="rounded-[1.75rem] bg-white p-6">
+            <h2 className="text-xl font-bold text-ink">{t("quizTitle")}</h2>
+            <p className="mt-2 text-sm leading-6 text-ink/70">{t("quizBody")}</p>
+            <span className="mt-3 inline-block"><ExploreLink href="/learning/explore" label={t("quizCta")} /></span>
+          </div>
+        </div>
+      </section>
     </main>
   );
 }

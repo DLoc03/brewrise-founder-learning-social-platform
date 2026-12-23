@@ -5,10 +5,17 @@ import { notFound } from "next/navigation";
 import { Header } from "@/components/header";
 import { Providers } from "@/components/providers";
 import { routing } from "@/i18n/routing";
+import { rootMetadata } from "@/lib/metadata";
+import type { Metadata } from "next";
 import "../globals.css";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin", "vietnamese"], variable: "--font-heading" });
 const inter = Inter({ subsets: ["latin", "vietnamese"], variable: "--font-body" });
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  return rootMetadata(locale);
+}
 
 export default async function LocaleLayout({ children, params }: { children: ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await params;
