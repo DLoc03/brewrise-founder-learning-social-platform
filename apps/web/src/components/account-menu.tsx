@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { fetchMe, logout, switchContext, type ActingContext, type CurrentUser } from "@/lib/auth";
+import { CheckIcon, LogoutIcon, UserIcon } from "./icons";
 
 function contextLabel(context: ActingContext, user: CurrentUser, personal: string, platform: string): string {
   if (context.type === "personal") return personal;
@@ -30,7 +31,8 @@ export function AccountMenu() {
   if (!loaded) return <span className="h-10 w-10 rounded-full bg-mist" aria-hidden />;
   if (!user) {
     return (
-      <Link href="/login" className="rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
+      <Link href="/login" className="flex items-center gap-1.5 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
+        <UserIcon className="h-4 w-4" />
         {t("login")}
       </Link>
     );
@@ -83,17 +85,19 @@ export function AccountMenu() {
               key={index}
               type="button"
               onClick={() => choose(context)}
-              className="block w-full rounded-2xl px-4 py-2.5 text-left text-sm font-medium text-ink hover:bg-mist"
+              className="flex w-full items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-left text-sm font-medium text-ink hover:bg-mist"
             >
-              {contextLabel(context, user, t("personal"), t("platform"))}
+              <span>{contextLabel(context, user, t("personal"), t("platform"))}</span>
+              {JSON.stringify(context) === JSON.stringify(user.acting_context) ? <CheckIcon className="h-4 w-4 shrink-0 text-teal-brand" /> : null}
             </button>
           ))}
         </div>
         <button
           type="button"
           onClick={signOut}
-          className="mt-2 block w-full rounded-2xl px-4 py-2.5 text-left text-sm font-semibold text-red-700 hover:bg-red-50"
+          className="mt-2 flex w-full items-center gap-2 rounded-2xl px-4 py-2.5 text-left text-sm font-semibold text-red-700 hover:bg-red-50"
         >
+          <LogoutIcon className="h-4 w-4" />
           {t("logout")}
         </button>
       </div>

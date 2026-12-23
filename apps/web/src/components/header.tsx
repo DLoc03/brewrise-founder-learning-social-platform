@@ -1,19 +1,41 @@
+"use client";
+
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { AccountMenu } from "./account-menu";
+import { BookIcon, CompassIcon, PlusIcon, RocketIcon, SearchIcon, UserIcon, UsersIcon } from "./icons";
 
 export function Header() {
   const t = useTranslations("nav");
   const brand = useTranslations("brand");
-  const items = [
-    { label: t("showcase"), href: "/" },
-    { label: t("learning"), href: "/learning" },
-    { label: t("projects"), href: "/projects" },
-    { label: t("connect"), href: null },
-    { label: t("profile"), href: null },
+  const [query, setQuery] = useState("");
+  type MenuItem = { label: string; desc: string; href: string | null; Icon: (props: { className?: string }) => React.JSX.Element };
+  const groups: Array<{ title: string; items: MenuItem[] }> = [
+    {
+      title: t("menuGroupLearn"),
+      items: [
+        { label: t("showcase"), desc: t("showcaseDesc"), href: "/", Icon: CompassIcon },
+        { label: t("learning"), desc: t("learningDesc"), href: "/learning", Icon: BookIcon },
+        { label: t("projects"), desc: t("projectsDesc"), href: "/projects", Icon: RocketIcon },
+      ],
+    },
+    {
+      title: t("menuGroupConnect"),
+      items: [
+        { label: t("connect"), desc: t("connectDesc"), href: null, Icon: UsersIcon },
+        { label: t("profile"), desc: t("profileDesc"), href: null, Icon: UserIcon },
+      ],
+    },
   ];
+  const needle = query.trim().toLowerCase();
+  const visible = groups
+    .map((group) => ({ ...group, items: group.items.filter((item) => !needle || `${item.label} ${item.desc}`.toLowerCase().includes(needle)) }))
+    .filter((group) => group.items.length > 0);
+  const navItems = groups.flatMap((group) => group.items);
+
   return (
-    <header className="sticky top-0 z-10 bg-white/90 backdrop-blur">
+    <header className="sticky top-0 z-20 bg-white/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5" aria-label={brand("name")}>
           <span className="relative grid h-10 w-10 place-items-center rounded-xl bg-navy font-heading text-lg font-bold text-white">
@@ -23,13 +45,15 @@ export function Header() {
           <span className="font-heading text-lg font-bold text-ink">{brand("name")}</span>
         </Link>
         <nav className="scroll-area hidden flex-1 items-center gap-1 overflow-x-auto md:flex">
-          {items.map((item) =>
+          {navItems.map((item) =>
             item.href ? (
-              <Link key={item.label} href={item.href} className="whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-ink/70 hover:bg-mist hover:text-navy">
+              <Link key={item.label} href={item.href} className="flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-ink/70 hover:bg-mist hover:text-navy">
+                <item.Icon className="h-4 w-4" />
                 {item.label}
               </Link>
             ) : (
-              <span key={item.label} className="whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-ink/70">
+              <span key={item.label} className="flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-ink/70">
+                <item.Icon className="h-4 w-4" />
                 {item.label}
               </span>
             ),
@@ -43,19 +67,61 @@ export function Header() {
               ))}
             </span>
           </summary>
-          <div className="absolute right-0 top-12 grid w-80 grid-cols-[1fr_auto] gap-4 rounded-3xl bg-white p-4 shadow-xl shadow-navy/10">
-            <div className="space-y-1">
-              {items.map((item) =>
-                item.href ? (
-                  <Link key={item.label} href={item.href} className="block rounded-2xl px-3 py-2 text-sm font-medium text-ink hover:bg-mist">{item.label}</Link>
-                ) : (
-                  <div key={item.label} className="rounded-2xl px-3 py-2 text-sm font-medium text-ink hover:bg-mist">{item.label}</div>
-                ),
-              )}
+          <div className="absolute right-0 top-12 grid w-[min(34rem,calc(100vw-2rem))] gap-4 rounded-[1.75rem] bg-white p-4 shadow-xl shadow-navy/10 sm:grid-cols-[1fr_11rem]">
+            <div>
+              <label className="flex items-center gap-2 rounded-full bg-mist px-3.5 py-2.5 text-ink/50">
+                <SearchIcon className="h-4 w-4 shrink-0" />
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t("menuSearchPlaceholder")}
+                  className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink/45"
+                />
+              </label>
+              <div className="scroll-area mt-2 max-h-[70vh] overflow-y-auto pr-1">
+                {visible.map((group) => (
+                  <div key={group.title} className="mt-2">
+                    <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-ink/45">{group.title}</p>
+                    {group.items.map((item) => {
+                      const body = (
+                        <>
+                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-mist text-navy">
+                            <item.Icon className="h-5 w-5" />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="flex items-center gap-2 text-sm font-semibold text-ink">
+                              {item.label}
+                              {!item.href ? <span className="rounded-full bg-mist px-2 py-0.5 text-[11px] font-semibold text-ink/55">{t("comingSoon")}</span> : null}
+                            </span>
+                            <span className="mt-0.5 block text-xs leading-5 text-ink/60">{item.desc}</span>
+                          </span>
+                        </>
+                      );
+                      return item.href ? (
+                        <Link key={item.label} href={item.href} className="flex items-start gap-3 rounded-2xl px-2 py-2.5 hover:bg-mist">
+                          {body}
+                        </Link>
+                      ) : (
+                        <div key={item.label} className="flex items-start gap-3 rounded-2xl px-2 py-2.5 opacity-80">
+                          {body}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="rounded-2xl bg-mist p-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-navy">{t("create")}</p>
-              <p className="mt-2 text-sm text-ink/70">{t("projects")}</p>
+            <div className="rounded-3xl bg-mist p-3">
+              <p className="px-1 text-xs font-semibold uppercase tracking-wide text-navy">{t("create")}</p>
+              <Link href="/projects" className="mt-2 flex items-start gap-2.5 rounded-2xl bg-white p-3 hover:bg-white/80">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-navy text-white">
+                  <PlusIcon className="h-5 w-5" />
+                </span>
+                <span>
+                  <span className="block text-sm font-semibold text-ink">{t("createProject")}</span>
+                  <span className="mt-0.5 block text-xs leading-5 text-ink/60">{t("createProjectDesc")}</span>
+                </span>
+              </Link>
             </div>
           </div>
         </details>

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
+import { CheckIcon, FlagIcon, PlusIcon, ShieldIcon } from "@/components/icons";
 import { fetchMe, type CurrentUser } from "@/lib/auth";
 import {
   acceptMentor, addEvidence, addFeedback, confirmEvidence, createProject, fetchProject,
@@ -91,9 +92,9 @@ export default function ProjectsPage() {
 
           <form className="mt-4 flex flex-wrap gap-3 rounded-[1.75rem] bg-white p-5"
             onSubmit={(e) => { e.preventDefault(); act(async () => { const p = await createProject(name); setName(""); await open(p.id); }, t("created")); }}>
-            <input value={name} onChange={(e) => setName(e.target.value)} required placeholder={t("projectName")}
+            <input value={name} onChange={(e) => setName(e.target.value)} required placeholder={t("projectNamePlaceholder")}
               className="min-w-64 flex-1 rounded-full bg-mist px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-navy/30" />
-            <button className="rounded-full bg-navy px-4 py-2.5 text-sm font-semibold text-white">{t("create")}</button>
+            <button className="inline-flex items-center gap-1.5 rounded-full bg-navy px-4 py-2.5 text-sm font-semibold text-white"><PlusIcon className="h-4 w-4" />{t("create")}</button>
           </form>
         </>
       )}
@@ -132,11 +133,11 @@ export default function ProjectsPage() {
                 <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); act(() => updateProject(selected.id, profile), t("saved")); }}>
                   {PROFILE_FIELDS.map((f) => (
                     <label key={f} className="block text-sm font-medium text-ink">{t(`fields.${f}`)}
-                      <textarea value={profile[f] ?? ""} onChange={(e) => setProfile({ ...profile, [f]: e.target.value })} rows={2}
+                      <textarea value={profile[f] ?? ""} onChange={(e) => setProfile({ ...profile, [f]: e.target.value })} rows={2} placeholder={t("fieldPlaceholder")}
                         className="mt-1 w-full rounded-2xl bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-navy/30" />
                     </label>
                   ))}
-                  <button className="rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">{t("saveProfile")}</button>
+                  <button className="inline-flex items-center gap-1.5 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white"><CheckIcon className="h-4 w-4" />{t("saveProfile")}</button>
                 </form>
               ) : (
                 <dl className="mt-5 space-y-3">
@@ -164,16 +165,16 @@ export default function ProjectsPage() {
                       </p>
                       {user && !isMember && e.trust_label === "self_declared" ? (
                         <button type="button" onClick={() => act(() => confirmEvidence(selected.id, e.id), t("confirmed"))}
-                          className="mt-3 rounded-full bg-teal-brand px-3 py-1.5 text-xs font-semibold text-white">{t("confirmEvidence")}</button>
+                          className="mt-3 rounded-full bg-teal-brand px-3 py-1.5 text-xs font-semibold text-white"><ShieldIcon className="h-4 w-4" />{t("confirmEvidence")}</button>
                       ) : null}
                     </li>
                   ))}
                 </ul>
                 {isMember ? (
                   <form className="mt-4 flex gap-2" onSubmit={(ev) => { ev.preventDefault(); act(async () => { await addEvidence(selected.id, evidenceTitle); setEvidenceTitle(""); }, t("evidenceAdded")); }}>
-                    <input value={evidenceTitle} onChange={(e) => setEvidenceTitle(e.target.value)} required placeholder={t("evidenceTitle")}
+                    <input value={evidenceTitle} onChange={(e) => setEvidenceTitle(e.target.value)} required placeholder={t("evidenceTitlePlaceholder")}
                       className="min-w-0 flex-1 rounded-full bg-white px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-navy/30" />
-                    <button className="rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">{t("addEvidence")}</button>
+                    <button className="inline-flex items-center gap-1.5 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white"><PlusIcon className="h-4 w-4" />{t("addEvidence")}</button>
                   </form>
                 ) : null}
               </div>
@@ -182,7 +183,7 @@ export default function ProjectsPage() {
                 <h3 className="font-bold text-navy">{t("feedback")}</h3>
                 {mentorLink?.status === "invited" ? (
                   <button type="button" onClick={() => act(() => acceptMentor(selected.id), t("accepted"))}
-                    className="mt-3 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">{t("acceptMentor")}</button>
+                    className="mt-3 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white"><CheckIcon className="h-4 w-4" />{t("acceptMentor")}</button>
                 ) : null}
                 <ul className="mt-3 space-y-3">
                   {selected.feedback?.map((f) => (
@@ -202,7 +203,7 @@ export default function ProjectsPage() {
                       className="w-full rounded-2xl bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-navy/30" />
                     <div className="flex flex-wrap gap-2">
                       <button type="button" onClick={() => act(async () => { await addFeedback(selected.id, "pitch_ready", feedbackBody); setFeedbackBody(""); }, t("feedbackSent"))}
-                        className="rounded-full bg-teal-brand px-4 py-2 text-sm font-semibold text-white">{t("pitchReady")}</button>
+                        className="inline-flex items-center gap-1.5 rounded-full bg-teal-brand px-4 py-2 text-sm font-semibold text-white"><FlagIcon className="h-4 w-4" />{t("pitchReady")}</button>
                       <button type="button" onClick={() => act(async () => { await addFeedback(selected.id, "revision_required", feedbackBody); setFeedbackBody(""); }, t("feedbackSent"))}
                         className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy">{t("requestRevision")}</button>
                     </div>
