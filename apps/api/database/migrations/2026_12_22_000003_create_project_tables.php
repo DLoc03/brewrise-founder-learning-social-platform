@@ -82,9 +82,16 @@ return new class extends Migration {
         }
     }
     public function down(): void {
-        Schema::table('evidence_items', function (Blueprint $t) {
-            $t->dropForeign(['project_id']); $t->dropColumn(['project_id','description']);
-        });
+        if (Schema::hasTable('evidence_items')) {
+            if (Schema::hasColumn('evidence_items', 'project_id')) {
+                Schema::table('evidence_items', fn (Blueprint $t) => $t->dropForeign(['project_id']));
+            }
+            $columns = array_values(array_filter(['project_id', 'description'],
+                fn (string $c) => Schema::hasColumn('evidence_items', $c)));
+            if ($columns !== []) {
+                Schema::table('evidence_items', fn (Blueprint $t) => $t->dropColumn($columns));
+            }
+        }
         Schema::dropIfExists('gate_evaluations'); Schema::dropIfExists('gate_criteria');
         Schema::dropIfExists('gate_definitions'); Schema::dropIfExists('project_feedback');
         Schema::dropIfExists('project_mentors'); Schema::dropIfExists('project_members');

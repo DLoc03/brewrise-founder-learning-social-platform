@@ -86,8 +86,12 @@ return new class extends Migration
         Schema::dropIfExists('organizations');
         Schema::dropIfExists('role_profiles');
         Schema::dropIfExists('user_profiles');
-        Schema::table('users', function (Blueprint $table) {
-            $table->dropColumn(['locale', 'status']);
-        });
+        if (Schema::hasTable('users')) {
+            $columns = array_values(array_filter(['locale', 'status'],
+                fn (string $c) => Schema::hasColumn('users', $c)));
+            if ($columns !== []) {
+                Schema::table('users', fn (Blueprint $table) => $table->dropColumn($columns));
+            }
+        }
     }
 };

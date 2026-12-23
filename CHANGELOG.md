@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- BR-PERF-004: bulletproof first-clone Docker boot. All migrations are now idempotent, including the framework users/cache/jobs tables that previously failed with "table already exists" when a first boot was interrupted after creating tables but before recording them in the migrations ledger. The API entrypoint retries migrations and seeding a bounded number of times with clear logs, seeds empty or partially seeded databases (sentinel checks) while leaving fully seeded data untouched, and Compose restarts the API on failure at most five times so real defects surface instead of crash-looping. MigrationIdempotencyTest simulates missing-ledger partial state and seed-twice.
+
 - BR-PERF-003: fixed Docker first-boot race on a fresh clone where the API container exited with MySQL Connection refused during entrypoint migration. The MySQL healthcheck now verifies an authenticated application-database query, the entrypoint retries the database connection with a clear log before migrating, and services use restart unless-stopped.
 
 - BR-008: public social profile at `/profile/{id}` (server-rendered, SEO metadata) separate from the personal management page; owner-only profile editing and external-credential creation enforced by the API, with public/members/private visibility; badges from recorded evidence with trust labels and provenance detail; journey timeline; navigation labels corrected so Profile opens the public profile and My dashboard opens management. Static titles and interface text render on the first frame; skeleton placeholders reserve only data regions.
