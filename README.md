@@ -47,7 +47,7 @@ Docker Compose runs MySQL, the Laravel API, and the Next.js web app:
 docker compose up --build
 ```
 
-- Web: http://localhost:3000/en and http://localhost:3000/vi
+- Web: http://localhost:3003/en and http://localhost:3003/vi
 - API health: http://localhost:8000/api/health
 - API documentation: http://localhost:8000/docs/api
 
