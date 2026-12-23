@@ -18,6 +18,39 @@ if [ -z "$APP_KEY" ]; then
     export APP_KEY
 fi
 
+# Wait for the database to accept application connections before
+# migrating. On a fresh clone the API can start while MySQL is still
+# initializing its data directory and application user; migrating
+# immediately exits the container with "Connection refused" and the
+# stack never recovers on its own. Bounded retries with a clear log
+# line; compose also gates on the MySQL healthcheck.
+db_host="${DB_HOST:-mysql}"
+db_port="${DB_PORT:-3306}"
+attempt=1
+max_attempts=60
+until php -r '
+    $host = getenv("DB_HOST") ?: "mysql";
+    $port = getenv("DB_PORT") ?: "3306";
+    $db = getenv("DB_DATABASE") ?: "brewrise";
+    $user = getenv("DB_USERNAME") ?: "brewrise";
+    $pass = getenv("DB_PASSWORD") ?: "";
+    try {
+        new PDO("mysql:host=$host;port=$port;dbname=$db", $user, $pass, [PDO::ATTR_TIMEOUT => 2]);
+        exit(0);
+    } catch (Throwable $e) {
+        exit(1);
+    }
+'; do
+    if [ "$attempt" -ge "$max_attempts" ]; then
+        echo "Database $db_host:$db_port not reachable after $max_attempts attempts; giving up." >&2
+        exit 1
+    fi
+    echo "Waiting for database $db_host:$db_port (attempt $attempt/$max_attempts)..."
+    attempt=$((attempt + 1))
+    sleep 2
+done
+echo "Database $db_host:$db_port is reachable."
+
 php artisan migrate --force
 
 # Seed sample accounts only into an empty database, so restarting the

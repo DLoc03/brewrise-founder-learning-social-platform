@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- BR-PERF-003: fixed Docker first-boot race on a fresh clone where the API container exited with MySQL Connection refused during entrypoint migration. The MySQL healthcheck now verifies an authenticated application-database query, the entrypoint retries the database connection with a clear log before migrating, and services use restart unless-stopped.
+
 - BR-008: public social profile at `/profile/{id}` (server-rendered, SEO metadata) separate from the personal management page; owner-only profile editing and external-credential creation enforced by the API, with public/members/private visibility; badges from recorded evidence with trust labels and provenance detail; journey timeline; navigation labels corrected so Profile opens the public profile and My dashboard opens management. Static titles and interface text render on the first frame; skeleton placeholders reserve only data regions.
 
 - BR-UI-004 skeleton extension: per-route skeleton shells matching final geometry for dashboard, learning hub/my/explore/workspace/path detail, and projects, from shared primitives with reserved dimensions; skeletons appear only after ~200ms to avoid flash on fast responses; previous content is kept on Back navigation, role switch, and refetch with background revalidation; route loading files reserve geometry during transitions.
