@@ -1,6 +1,6 @@
 "use client";
 
-import { LearningListSkeleton } from "@/components/skeletons";
+import { ExploreShell } from "@/components/skeletons";
 import { readPageCache, writePageCache } from "@/lib/page-cache";
 
 import { useTranslations } from "next-intl";
@@ -83,7 +83,7 @@ function ExplorePaths() {
     }
   }
 
-  if (!loaded) return <LearningListSkeleton />;
+  if (!loaded) return <ExploreStaticShell />;
 
   return (
     <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">
@@ -150,9 +150,28 @@ function ExplorePaths() {
   );
 }
 
+/** Static first frame shared by the Suspense fallback and data load. */
+function ExploreStaticShell() {
+  const t = useTranslations("learning");
+  return (
+    <ExploreShell
+      icon={<CompassIcon className="h-6 w-6" />}
+      copy={{
+        backLabel: t("backToHub"),
+        title: t("explorePaths"),
+        subtitle: t("exploreSubtitle"),
+        curatedTitle: t("curatedTitle"),
+        catalogueTitle: t("catalogueTitle"),
+        searchPlaceholder: t("searchPathsPlaceholder"),
+        filterLabels: [t("organization"), t("attainableGate"), t("sortBy"), t("openCohortsOnly")],
+      }}
+    />
+  );
+}
+
 export default function ExplorePathsPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<ExploreStaticShell />}>
       <ExplorePaths />
     </Suspense>
   );

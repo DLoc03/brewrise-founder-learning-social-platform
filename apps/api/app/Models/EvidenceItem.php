@@ -10,4 +10,5 @@ class EvidenceItem extends Model
     public function user(): BelongsTo { return $this->belongsTo(User::class); }
     public function project(): BelongsTo { return $this->belongsTo(Project::class); }
     public function confirmedBy(): BelongsTo { return $this->belongsTo(User::class, 'confirmed_by_user_id'); }
+    public function badgeAwards(): HasMany { return $this->hasMany(BadgeAward::class); }
 }

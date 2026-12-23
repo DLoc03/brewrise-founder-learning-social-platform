@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\InvestmentController;
 use App\Http\Controllers\Api\LearningController;
 use App\Http\Controllers\Api\OrganizationMemberController;
+use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProjectController;
 use Illuminate\Support\Facades\Route;
 
@@ -14,6 +15,9 @@ Route::get('/learning-paths', [LearningController::class, 'paths']);
 Route::get('/learning-paths/{learningPath}', [LearningController::class, 'path']);
 
 Route::get('/projects/{project}', [ProjectController::class, 'show']);
+// Optional-auth: visibility (public/members/private) is enforced in the controller.
+Route::get('/profiles/{user}', [ProfileController::class, 'show']);
+Route::get('/profiles/{user}/badges/{badgeAward}', [ProfileController::class, 'showBadge']);
 Route::post('/auth/register', [AuthController::class, 'register']);
 Route::post('/auth/login', [AuthController::class, 'login']);
 
@@ -48,4 +52,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/commitments/{commitment}/confirm', [InvestmentController::class, 'confirmCommitment']);
     Route::post('/commitments/{commitment}/decline', [InvestmentController::class, 'declineCommitment']);
     Route::get('/notifications', [InvestmentController::class, 'notifications']);
+    Route::patch('/profiles/{user}', [ProfileController::class, 'update']);
+    Route::post('/profiles/{user}/credentials', [ProfileController::class, 'storeCredential']);
 });

@@ -9,6 +9,7 @@ import { LanguageSwitcher } from "./language-switcher";
 import { Select, useDismiss } from "./ui";
 import { ChevronDownIcon } from "./icons";
 import { RoleAvatar, contextRoleKey, membershipRoleKey, roleDashboardHref, type RoleKey } from "./role-avatar";
+import { ownProfileHref } from "@/lib/profile";
 
 type RoleEntry = { context: ActingContext; role: RoleKey; detail?: string };
 type RoleGroup = {
@@ -63,6 +64,7 @@ export function AccountMenu({
   const t = useTranslations("auth");
   const roles = useTranslations("roles");
   const tLearning = useTranslations("learning");
+  const nav = useTranslations("nav");
   const router = useRouter();
   const pathname = usePathname();
   const [user, setUser] = useState<CurrentUser | null>(null);
@@ -90,7 +92,7 @@ export function AccountMenu({
           if (cancelled) return;
           if (result.status === "user") {
             setUser(result.user);
-            setSnapshot({ name: result.user.name, acting_context: result.user.acting_context });
+            setSnapshot({ id: result.user.id, name: result.user.name, acting_context: result.user.acting_context });
             setMeFailed(false);
           } else if (result.status === "guest") {
             setUser(null);
@@ -142,6 +144,14 @@ export function AccountMenu({
                 <p className="mt-1 text-xs font-semibold text-teal-brand">{roles(snapshotRole)}</p>
               </div>
             </div>
+            <Link href={ownProfileHref(snapshot.id)} onClick={() => setOpen(false)} className="mt-2 flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-navy hover:bg-mist">
+              <UserIcon className="h-4 w-4" />
+              {nav("profile")}
+            </Link>
+            <Link href="/me" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-navy hover:bg-mist">
+              <DashboardIcon className="h-4 w-4" />
+              {t("myDashboard")}
+            </Link>
             <div className="mt-2 rounded-2xl bg-mist/70">
               <LanguageSwitcher />
             </div>
@@ -197,7 +207,7 @@ export function AccountMenu({
       if (!current) return current;
       const updated = { ...current, acting_context: next };
       saveUserSnapshot(updated);
-      setSnapshot({ name: updated.name, acting_context: next });
+      setSnapshot({ id: updated.id, name: updated.name, acting_context: next });
       return updated;
     });
     setOpen(false);
@@ -232,7 +242,11 @@ export function AccountMenu({
             </p>
           </div>
         </div>
-        <Link href={roleDashboardHref(currentRole)} className="mt-2 flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-navy hover:bg-mist">
+        <Link href={ownProfileHref(user.id)} onClick={() => setOpen(false)} className="mt-2 flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-navy hover:bg-mist">
+          <UserIcon className="h-4 w-4" />
+          {nav("profile")}
+        </Link>
+        <Link href="/me" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-navy hover:bg-mist">
           <DashboardIcon className="h-4 w-4" />
           {t("myDashboard")}
         </Link>

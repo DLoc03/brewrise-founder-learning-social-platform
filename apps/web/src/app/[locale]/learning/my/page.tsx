@@ -1,6 +1,6 @@
 "use client";
 
-import { LearningListSkeleton } from "@/components/skeletons";
+import { MyCoursesShell } from "@/components/skeletons";
 import { readPageCache, writePageCache } from "@/lib/page-cache";
 
 import { useTranslations } from "next-intl";
@@ -55,7 +55,20 @@ export default function MyCoursesPage() {
         : b.progress.percent - a.progress.percent,
     );
 
-  if (!loaded) return <LearningListSkeleton />;
+  if (!loaded) {
+    return (
+      <MyCoursesShell
+        icon={<BookIcon className="h-6 w-6" />}
+        copy={{
+          backLabel: t("backToHub"),
+          title: t("myCourses"),
+          subtitle: t("myCoursesSubtitle"),
+          searchPlaceholder: t("searchMyCoursesPlaceholder"),
+          filterLabels: [t("filterStatus"), t("organization"), t("sortBy")],
+        }}
+      />
+    );
+  }
 
   return (
     <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">

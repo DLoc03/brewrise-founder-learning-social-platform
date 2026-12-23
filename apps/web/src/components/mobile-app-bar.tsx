@@ -6,6 +6,8 @@ import { Link, usePathname } from "@/i18n/navigation";
 import { BookIcon, CompassIcon, DashboardIcon, LayersIcon, RocketIcon, UserIcon } from "./icons";
 import { useDismiss } from "./ui";
 import { LanguageSwitcher } from "./language-switcher";
+import type { UserSnapshot } from "@/lib/auth";
+import { useOwnProfileHref } from "./use-own-profile";
 
 /**
  * Mobile app bar: fixed bottom navigation on small screens, app-style.
@@ -13,8 +15,9 @@ import { LanguageSwitcher } from "./language-switcher";
  * safe-area padding; the Menu opens a sheet with secondary destinations.
  * Hidden from the md breakpoint up, where the header nav takes over.
  */
-export function MobileAppBar() {
+export function MobileAppBar({ initialSnapshot = null }: { initialSnapshot?: UserSnapshot | null }) {
   const t = useTranslations("nav");
+  const profileHref = useOwnProfileHref(initialSnapshot);
   const pathname = usePathname();
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheetRef = useDismiss(sheetOpen, () => setSheetOpen(false));
@@ -23,12 +26,13 @@ export function MobileAppBar() {
     { label: t("showcase"), href: "/", Icon: CompassIcon, active: pathname === "/" },
     { label: t("learning"), href: "/learning", Icon: BookIcon, active: pathname.startsWith("/learning") },
     { label: t("projectsShort"), href: "/projects", Icon: RocketIcon, active: pathname.startsWith("/projects") },
-    { label: t("manage"), href: "/me", Icon: DashboardIcon, active: pathname.startsWith("/me") },
+    { label: t("manage"), href: "/me", Icon: DashboardIcon, active: pathname === "/me" || pathname.startsWith("/me/") },
   ];
   const sheetItems = [
     { label: t("myCourses"), desc: t("myCoursesDesc"), href: "/learning/my", Icon: LayersIcon },
     { label: t("explorePaths"), desc: t("explorePathsDesc"), href: "/learning/explore", Icon: CompassIcon },
-    { label: t("profile"), desc: t("profileDesc"), href: "/me", Icon: UserIcon },
+    { label: t("profile"), desc: t("profileDesc"), href: profileHref, Icon: UserIcon },
+    { label: t("dashboard"), desc: t("dashboardDesc"), href: "/me", Icon: DashboardIcon },
     { label: t("createProject"), desc: t("createProjectDesc"), href: "/projects", Icon: RocketIcon },
   ];
 

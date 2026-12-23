@@ -10,6 +10,7 @@ use App\Models\InvestmentCommitment;
 use App\Models\InvestorConnection;
 use App\Models\Organization;
 use App\Models\Project;
+use App\Services\BadgeAwarder;
 use App\Services\FounderReadyGate;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -61,6 +62,7 @@ class DatabaseSeeder extends Seeder
         $this->seedLearning($second, $instructor, $secondLearner, false);
         $this->seedProjects($anchor, $second, $instructor, $learner, $mentor, $secondLearner);
         $this->seedInvestments($anchor, $instructor, $mentor, $investor);
+        $this->seedProfilesAndBadges($learner, $mentor, $investor);
     }
 
     private function seedLearning(Organization $organization, User $instructor, User $learner, bool $isAnchor): void
@@ -219,6 +221,55 @@ class DatabaseSeeder extends Seeder
         ]);
         $secondProject->members()->updateOrCreate(['user_id' => $secondLearner->id], ['role' => 'founder', 'status' => 'active']);
         $gate->evaluate($secondProject->fresh());
+    }
+
+    /**
+     * BR-008 sample profiles: headline/introduction plus one self-declared
+     * external credential for the four walkable sample users, then badge
+     * backfill from the evidence seeded above. Idempotent; a headline or
+     * introduction the user has since edited is left alone.
+     */
+    private function seedProfilesAndBadges(User $learner, User $mentor, User $investor): void
+    {
+        $founderReady = User::where('email', 'founder-ready@brewrise.test')->first();
+
+        $samples = [
+            [$learner, 'Aspiring founder learning customer discovery',
+                'Working through the Founder Foundations path and testing a pre-order idea for small coffee shops.',
+                'Customer Discovery Workshop Certificate', 'Startup School Online', '2026-11-15'],
+            [$founderReady, 'Founder building billing tools for small studios',
+                'Completed the foundation path, confirmed problem evidence with eight studio interviews, and reached the founder-ready gate.',
+                'Product Management Fundamentals', 'Open Learning Institute', '2026-10-02'],
+            [$mentor, 'Verified mentor for early-stage founders',
+                'Helps founders sharpen problem evidence and pitch readiness before they meet investors.',
+                'Certified Startup Mentor', 'Mentor Network Association', '2026-08-20'],
+            [$investor, 'Early-stage investor in local service businesses',
+                'Backs founder-ready projects with confirmed evidence and a clear funding ask.',
+                'Angel Investing Basics', 'Investor Education Forum', '2026-09-11'],
+        ];
+
+        foreach ($samples as [$user, $headline, $introduction, $title, $issuer, $issuedOn]) {
+            if (! $user) {
+                continue;
+            }
+            $profile = $user->profile()->firstOrCreate([]);
+            $updates = [];
+            if (blank($profile->headline) || $profile->headline === $user->name) {
+                $updates['headline'] = $headline;
+            }
+            if (blank($profile->introduction)) {
+                $updates['introduction'] = $introduction;
+            }
+            if ($updates !== []) {
+                $profile->update($updates);
+            }
+            $user->externalCredentials()->firstOrCreate(
+                ['title' => $title, 'issuer' => $issuer],
+                ['trust_label' => 'self_declared', 'issued_on' => $issuedOn]
+            );
+        }
+
+        app(BadgeAwarder::class)->backfill();
     }
 
     private function user(string $name, string $email): User

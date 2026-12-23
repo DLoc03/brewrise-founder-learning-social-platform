@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- BR-008: public social profile at `/profile/{id}` (server-rendered, SEO metadata) separate from the personal management page; owner-only profile editing and external-credential creation enforced by the API, with public/members/private visibility; badges from recorded evidence with trust labels and provenance detail; journey timeline; navigation labels corrected so Profile opens the public profile and My dashboard opens management. Static titles and interface text render on the first frame; skeleton placeholders reserve only data regions.
+
 - BR-UI-004 skeleton extension: per-route skeleton shells matching final geometry for dashboard, learning hub/my/explore/workspace/path detail, and projects, from shared primitives with reserved dimensions; skeletons appear only after ~200ms to avoid flash on fast responses; previous content is kept on Back navigation, role switch, and refetch with background revalidation; route loading files reserve geometry during transitions.
 - BR-UI-004: fixed mobile header overflow at 375/320px (wordmark hides on small phones, guest language switcher moved into the mobile menu sheet, compact non-wrapping login button, inset-sheet dropdowns, no horizontal scroll) and eliminated avatar flicker on reload via a last-known user snapshot rendered on first paint with background revalidation in a fixed account slot. Role switching no longer shifts layout: dashboard skeleton with reserved dimensions, cached payload across switches, preserved scroll, toast messages.
 

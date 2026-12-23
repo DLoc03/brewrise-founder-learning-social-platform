@@ -226,11 +226,12 @@ export function RoleAvatar({
   label,
 }: {
   role: RoleKey;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
   label?: string;
 }) {
   const look = LOOKS[role];
-  const box = size === "sm" ? "h-9 w-9" : size === "lg" ? "h-16 w-16" : "h-10 w-10";
+  const box =
+    size === "sm" ? "h-9 w-9" : size === "lg" ? "h-16 w-16" : size === "xl" ? "h-28 w-28 sm:h-32 sm:w-32" : "h-10 w-10";
   return (
     <span
       className={`relative inline-grid ${box} shrink-0 place-items-center overflow-hidden rounded-full`}

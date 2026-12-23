@@ -1,6 +1,6 @@
 "use client";
 
-import { LearningHubSkeleton } from "@/components/skeletons";
+import { LearningHubShell } from "@/components/skeletons";
 import { readPageCache, writePageCache } from "@/lib/page-cache";
 
 import { useTranslations } from "next-intl";
@@ -59,7 +59,34 @@ export default function LearningHubPage() {
     }
   }
 
-  if (!loaded) return <LearningHubSkeleton />;
+  // Static-text-first: headings/subtitles/section titles paint as real
+  // text immediately; only data cards and counts skeleton.
+  if (!loaded) {
+    return (
+      <LearningHubShell
+        icon={<GraduationIcon className="h-6 w-6" />}
+        copy={{
+          title: t("title"),
+          subtitle: t("hubSubtitle"),
+          myCourses: t("myCourses"),
+          explorePaths: t("explorePaths"),
+          popularPaths: t("popularPaths"),
+          popularPathsSub: t("popularPathsSub"),
+          freeStarter: t("freeStarter"),
+          freeStarterSub: t("freeStarterSub"),
+          stageCards: t("stageCards"),
+          stageCardsSub: t("stageCardsSub"),
+          proofTitle: t("proofTitle"),
+          proofBody: t("proofBody"),
+          proofLabels: [t("proofPaths"), t("proofOrganizations"), t("proofCohorts")],
+          testimonials: t("testimonials"),
+          testimonialsComing: t("testimonialsComing"),
+          quizTitle: t("quizTitle"),
+          quizBody: t("quizBody"),
+        }}
+      />
+    );
+  }
 
   return (
     <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">

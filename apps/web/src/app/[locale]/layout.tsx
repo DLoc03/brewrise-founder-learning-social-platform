@@ -44,7 +44,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
           <Providers>
             <Header initialSnapshot={initialSnapshot} sessionHint={sessionHint} />
             <div className="pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
-            <MobileAppBar />
+            <MobileAppBar initialSnapshot={initialSnapshot} />
           </Providers>
         </NextIntlClientProvider>
       </body>

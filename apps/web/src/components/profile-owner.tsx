@@ -1,0 +1,201 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { useRouter } from "@/i18n/navigation";
+import { addCredential, updateProfile, type PublicProfile } from "@/lib/profile";
+import { CheckIcon, PlusIcon, SettingsIcon } from "./icons";
+import { Select, btnOutline, btnPrimary } from "./ui";
+
+const inputClass =
+  "mt-1.5 w-full rounded-2xl bg-mist px-4 py-3 text-sm text-ink outline-none ring-navy/30 placeholder:text-ink/45 focus:ring-2";
+
+/**
+ * Owner-only edit island (headline / introduction / visibility).
+ * Rendered by the server page only when is_owner && can_edit, so a
+ * visitor never sees edit controls. Saving PATCHes then refreshes the
+ * SSR profile behind the success message.
+ */
+export function ProfileEditForm({ profile }: { profile: PublicProfile }) {
+  const t = useTranslations("profile");
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [headline, setHeadline] = useState(profile.headline ?? "");
+  const [introduction, setIntroduction] = useState(profile.introduction ?? "");
+  const knownVisibility = ["public", "private", "members", "members_only"];
+  const [visibility, setVisibility] = useState(
+    profile.visibility === "members_only"
+      ? "members"
+      : profile.visibility && knownVisibility.includes(profile.visibility)
+        ? profile.visibility
+        : "public",
+  );
+  const [message, setMessage] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const visibilityOptions = [
+    { value: "public", label: t("visibility.public") },
+    { value: "members", label: t("visibility.members") },
+    { value: "private", label: t("visibility.private") },
+  ];
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setFailed(false);
+    try {
+      await updateProfile(profile.id, {
+        headline: headline.trim() || null,
+        introduction: introduction.trim() || null,
+        visibility,
+      });
+      setMessage(t("saved"));
+      setOpen(false);
+      router.refresh();
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className={btnPrimary}
+      >
+        <SettingsIcon className="h-4 w-4" />
+        {t("edit")}
+      </button>
+      {message && !open ? (
+        <p role="status" className="mt-3 flex items-center gap-1.5 text-sm font-medium text-teal-brand">
+          <CheckIcon className="h-4 w-4" />
+          {message}
+        </p>
+      ) : null}
+      {open ? (
+        <form
+          onSubmit={save}
+          className="mt-4 space-y-4 rounded-[1.75rem] bg-mist p-5"
+          aria-label={t("editTitle")}
+        >
+          <h2 className="text-lg font-bold text-ink">{t("editTitle")}</h2>
+          <label className="block text-sm font-medium text-ink">
+            {t("headline")}
+            <input
+              value={headline}
+              onChange={(event) => setHeadline(event.target.value)}
+              placeholder={t("headlinePlaceholder")}
+              maxLength={160}
+              className={inputClass}
+            />
+          </label>
+          <label className="block text-sm font-medium text-ink">
+            {t("introduction")}
+            <textarea
+              value={introduction}
+              onChange={(event) => setIntroduction(event.target.value)}
+              placeholder={t("introductionPlaceholder")}
+              rows={5}
+              className={inputClass}
+            />
+          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm font-medium text-ink">{t("visibilityLabel")}</span>
+            <Select
+              ariaLabel={t("visibilityLabel")}
+              value={visibility}
+              onChange={setVisibility}
+              options={visibilityOptions}
+            />
+          </div>
+          {failed ? <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{t("error")}</p> : null}
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={saving} className={btnPrimary}>
+              <CheckIcon className="h-4 w-4" />
+              {t("save")}
+            </button>
+            <button type="button" onClick={() => setOpen(false)} className={btnOutline}>
+              {t("cancel")}
+            </button>
+          </div>
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Owner-only external-credential form. Credentials land self-declared;
+ * the note says so up front so the label never reads as verified.
+ */
+export function ProfileAddCredential({ userId }: { userId: number }) {
+  const t = useTranslations("profile");
+  const router = useRouter();
+  const [title, setTitle] = useState("");
+  const [issuer, setIssuer] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setFailed(false);
+    try {
+      await addCredential(userId, { title: title.trim(), issuer: issuer.trim() });
+      setTitle("");
+      setIssuer("");
+      setMessage(t("credentialAdded"));
+      router.refresh();
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-5 rounded-3xl bg-mist p-5" aria-label={t("addCredential")}>
+      <h3 className="font-bold text-navy">{t("addCredential")}</h3>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm font-medium text-ink">
+          {t("credentialTitle")}
+          <input
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            required
+            placeholder={t("credentialTitlePlaceholder")}
+            className={`${inputClass} bg-white`}
+          />
+        </label>
+        <label className="block text-sm font-medium text-ink">
+          {t("credentialIssuer")}
+          <input
+            value={issuer}
+            onChange={(event) => setIssuer(event.target.value)}
+            required
+            placeholder={t("credentialIssuerPlaceholder")}
+            className={`${inputClass} bg-white`}
+          />
+        </label>
+      </div>
+      <p className="mt-3 text-xs leading-5 text-ink/55">{t("credentialNote")}</p>
+      {message ? (
+        <p role="status" className="mt-3 flex items-center gap-1.5 text-sm font-medium text-teal-brand">
+          <CheckIcon className="h-4 w-4" />
+          {message}
+        </p>
+      ) : null}
+      {failed ? <p className="mt-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{t("error")}</p> : null}
+      <button type="submit" disabled={saving} className={`${btnPrimary} mt-4`}>
+        <PlusIcon className="h-4 w-4" />
+        {t("addCredential")}
+      </button>
+    </form>
+  );
+}
