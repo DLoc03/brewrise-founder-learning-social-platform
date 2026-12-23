@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
-import { AUTH_CHANGED_EVENT, fetchMe, logout, switchContext, type ActingContext, type CurrentUser } from "@/lib/auth";
+import { AUTH_CHANGED_EVENT, fetchMeState, hasSessionHint, logout, readUserSnapshot, saveUserSnapshot, switchContext, type ActingContext, type CurrentUser, type UserSnapshot } from "@/lib/auth";
 import { CheckIcon, DashboardIcon, LogoutIcon, UserIcon } from "./icons";
 import { LanguageSwitcher } from "./language-switcher";
 import { Select, useDismiss } from "./ui";
@@ -53,7 +53,13 @@ function roleGroups(user: CurrentUser): RoleGroup[] {
   return [...groups.values()];
 }
 
-export function AccountMenu() {
+export function AccountMenu({
+  initialSnapshot = null,
+  sessionHint: initialSessionHint = false,
+}: {
+  initialSnapshot?: UserSnapshot | null;
+  sessionHint?: boolean;
+}) {
   const t = useTranslations("auth");
   const roles = useTranslations("roles");
   const tLearning = useTranslations("learning");
@@ -61,6 +67,12 @@ export function AccountMenu() {
   const pathname = usePathname();
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [meFailed, setMeFailed] = useState(false);
+  const [sessionHint, setSessionHint] = useState(initialSessionHint);
+  // Last-known snapshot renders the identical avatar on first paint (the
+  // server passes it from the snapshot cookie, so SSR and hydration agree);
+  // /auth/me revalidates behind it and only swaps when something changed.
+  const [snapshot, setSnapshot] = useState<UserSnapshot | null>(initialSnapshot);
   const [open, setOpen] = useState(false);
   const [expandedRole, setExpandedRole] = useState<RoleKey | null>(null);
   const menuRef = useDismiss(open, () => setOpen(false));
@@ -70,29 +82,98 @@ export function AccountMenu() {
   // (login/register/logout/context switch), not only on first mount.
   useEffect(() => {
     let cancelled = false;
-    const refresh = () => {
-      fetchMe()
-        .then((me) => { if (!cancelled) setUser(me); })
-        .catch(() => { if (!cancelled) setUser(null); })
+    const refresh = (force = false) => {
+      setSessionHint(hasSessionHint());
+      setSnapshot((current) => current ?? readUserSnapshot());
+      fetchMeState(force)
+        .then((result) => {
+          if (cancelled) return;
+          if (result.status === "user") {
+            setUser(result.user);
+            setSnapshot({ name: result.user.name, acting_context: result.user.acting_context });
+            setMeFailed(false);
+          } else if (result.status === "guest") {
+            setUser(null);
+            setSnapshot(null);
+            setMeFailed(false);
+          } else setMeFailed(true); // keep known user/snapshot; never flash login on error
+        })
         .finally(() => { if (!cancelled) setLoaded(true); });
     };
+    const refreshForced = () => refresh(true);
+    const refreshOnFocus = () => refresh();
     refresh();
-    window.addEventListener(AUTH_CHANGED_EVENT, refresh);
-    window.addEventListener("focus", refresh);
+    window.addEventListener(AUTH_CHANGED_EVENT, refreshForced);
+    window.addEventListener("focus", refreshOnFocus);
     return () => {
       cancelled = true;
-      window.removeEventListener(AUTH_CHANGED_EVENT, refresh);
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener(AUTH_CHANGED_EVENT, refreshForced);
+      window.removeEventListener("focus", refreshOnFocus);
     };
   }, [pathname]);
 
-  if (!loaded) return <span className="h-11 w-11 animate-pulse rounded-full bg-navy/10 md:h-10 md:w-10" aria-hidden />;
+  // Fixed-size account slot: avatar, placeholder, and login states share
+  // one reserved box so the header never shifts while auth resolves.
+  const slotClass = "grid h-10 w-10 shrink-0 place-items-center";
+
+  if (!user && snapshot) {
+    // Known user, revalidating: identical avatar from the snapshot, no
+    // placeholder, no pulse, no login flash. The menu opens with the
+    // snapshot identity until full user data lands.
+    const snapshotRole = contextRoleKey(snapshot.acting_context);
+    return (
+      <div ref={menuRef} className="relative shrink-0">
+        <button
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className={`${slotClass} cursor-pointer rounded-full`}
+          aria-label={t("account")}
+        >
+          <RoleAvatar role={snapshotRole} label={roles(snapshotRole)} />
+        </button>
+        {open ? (
+          <div className="fixed inset-x-3 top-[4rem] rounded-3xl bg-white p-3 shadow-xl shadow-navy/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[min(20rem,calc(100vw-2rem))]">
+            <div className="flex items-center gap-3 rounded-2xl bg-mist px-4 py-3">
+              <RoleAvatar role={snapshotRole} size="lg" label={roles(snapshotRole)} />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-ink">{snapshot.name}</p>
+                <p className="mt-1 text-xs font-semibold text-teal-brand">{roles(snapshotRole)}</p>
+              </div>
+            </div>
+            <div className="mt-2 rounded-2xl bg-mist/70">
+              <LanguageSwitcher />
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  // No snapshot: a session hint without a snapshot (pre-snapshot session)
+  // shows a static avatar-sized placeholder while resolving; a true guest
+  // sees the login button immediately, with no placeholder flash.
+  if (!user && sessionHint && (!loaded || meFailed)) {
+    return (
+      <span className={slotClass} aria-hidden>
+        <span className="grid h-10 w-10 place-items-center rounded-full bg-navy/10 text-navy/40">
+          <UserIcon className="h-5 w-5" />
+        </span>
+      </span>
+    );
+  }
   if (!user) {
     return (
-      <span className="flex items-center gap-2">
-        <LanguageSwitcher compact />
-        <Link href="/login" className="flex items-center gap-1.5 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
-          <UserIcon className="h-4 w-4" />
+      <span className="flex shrink-0 items-center gap-2">
+        <span className="hidden md:block">
+          <LanguageSwitcher compact />
+        </span>
+        <Link
+          href="/login"
+          className="flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-navy px-3.5 text-sm font-semibold text-white sm:px-4"
+        >
+          <UserIcon className="h-4 w-4 shrink-0" />
           {t("login")}
         </Link>
       </span>
@@ -112,7 +193,13 @@ export function AccountMenu() {
 
   async function choose(entry: RoleEntry) {
     const next = await switchContext(entry.context);
-    setUser((current) => (current ? { ...current, acting_context: next } : current));
+    setUser((current) => {
+      if (!current) return current;
+      const updated = { ...current, acting_context: next };
+      saveUserSnapshot(updated);
+      setSnapshot({ name: updated.name, acting_context: next });
+      return updated;
+    });
     setOpen(false);
     router.push(roleDashboardHref(entry.role));
     router.refresh();
@@ -121,17 +208,19 @@ export function AccountMenu() {
   async function signOut() {
     await logout();
     setUser(null);
+    setSnapshot(null);
+    setOpen(false);
     router.push("/");
     router.refresh();
   }
 
   return (
-    <div ref={menuRef} className="relative">
-      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="cursor-pointer rounded-full" aria-label={t("account")}>
+    <div ref={menuRef} className="relative shrink-0">
+      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="grid h-10 w-10 cursor-pointer place-items-center rounded-full" aria-label={t("account")}>
         <RoleAvatar role={currentRole} label={roles(currentRole)} />
       </button>
       {open ? (
-      <div className="absolute right-0 top-12 w-[min(20rem,calc(100vw-2rem))] rounded-3xl bg-white p-3 shadow-xl shadow-navy/10">
+      <div className="fixed inset-x-3 top-[4rem] max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-3xl bg-white p-3 shadow-xl shadow-navy/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:max-h-[calc(100dvh-6rem)] sm:w-[min(20rem,calc(100vw-2rem))]">
         <div className="flex items-center gap-3 rounded-2xl bg-mist px-4 py-3">
           <RoleAvatar role={currentRole} size="lg" label={roles(currentRole)} />
           <div className="min-w-0">

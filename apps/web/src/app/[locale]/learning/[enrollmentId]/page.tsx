@@ -1,5 +1,8 @@
 "use client";
 
+import { CourseWorkspaceSkeleton } from "@/components/skeletons";
+import { readPageCache, writePageCache } from "@/lib/page-cache";
+
 import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -12,12 +15,13 @@ export default function CourseWorkspacePage() {
   const t = useTranslations("learning");
   const params = useParams<{ enrollmentId: string }>();
   const enrollmentId = Number(params.enrollmentId);
-  const [user, setUser] = useState<CurrentUser | null>(null);
-  const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
+  const cached = readPageCache<{ user: CurrentUser | null; enrollment: Enrollment | null }>(`learning-course-${enrollmentId}`);
+  const [user, setUser] = useState<CurrentUser | null>(cached?.user ?? null);
+  const [enrollment, setEnrollment] = useState<Enrollment | null>(cached?.enrollment ?? null);
   const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [message, setMessage] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(Boolean(cached));
 
   const refresh = useCallback(async () => {
     const me = await fetchMe();
@@ -26,6 +30,7 @@ export default function CourseWorkspacePage() {
       const mine = await fetchMyLearning();
       const current = mine.find((item) => item.id === enrollmentId) ?? null;
       setEnrollment(current);
+      writePageCache(`learning-course-${enrollmentId}`, { user: me, enrollment: current });
       const first = current?.cohort.learning_path.modules[0]?.lessons[0];
       setSelectedLesson((previous) => previous ?? first ?? null);
     }
@@ -46,10 +51,10 @@ export default function CourseWorkspacePage() {
     }
   }
 
-  if (!loaded) return <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6"><p className="text-ink/60">{t("loading")}</p></main>;
+  if (!loaded) return <CourseWorkspaceSkeleton />;
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">
       <Link href="/learning" className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy">
         <ArrowLeftIcon className="h-4 w-4" />
         {t("backToHub")}
@@ -80,7 +85,7 @@ export default function CourseWorkspacePage() {
                 </p>
                 <h1 className="mt-1 text-xl font-bold text-ink">{enrollment.cohort.learning_path.title}</h1>
               </div>
-              <div className="min-w-48 flex-1">
+              <div className="min-w-0 sm:min-w-48 flex-1">
                 <div className="h-2.5 overflow-hidden rounded-full bg-mist">
                   <div className="h-full rounded-full bg-navy" style={{ width: `${enrollment.progress.percent}%` }} />
                 </div>

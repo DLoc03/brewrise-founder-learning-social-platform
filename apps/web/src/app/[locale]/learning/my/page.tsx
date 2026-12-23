@@ -1,5 +1,8 @@
 "use client";
 
+import { LearningListSkeleton } from "@/components/skeletons";
+import { readPageCache, writePageCache } from "@/lib/page-cache";
+
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
@@ -14,19 +17,22 @@ type SortKey = "progress" | "title";
 
 export default function MyCoursesPage() {
   const t = useTranslations("learning");
-  const [user, setUser] = useState<CurrentUser | null>(null);
-  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const cached = readPageCache<{ user: CurrentUser | null; enrollments: Enrollment[] }>("learning-my");
+  const [user, setUser] = useState<CurrentUser | null>(cached?.user ?? null);
+  const [enrollments, setEnrollments] = useState<Enrollment[]>(cached?.enrollments ?? []);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [organization, setOrganization] = useState("all");
   const [sort, setSort] = useState<SortKey>("progress");
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(Boolean(cached));
 
   useEffect(() => {
     (async () => {
       const me = await fetchMe();
       setUser(me);
-      if (me) setEnrollments(await fetchMyLearning());
+      const mine = me ? await fetchMyLearning() : [];
+      setEnrollments(mine);
+      writePageCache("learning-my", { user: me, enrollments: mine });
       setLoaded(true);
     })().catch(() => setLoaded(true));
   }, []);
@@ -49,15 +55,15 @@ export default function MyCoursesPage() {
         : b.progress.percent - a.progress.percent,
     );
 
-  if (!loaded) return <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6"><p className="text-ink/60">{t("loading")}</p></main>;
+  if (!loaded) return <LearningListSkeleton />;
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">
       <Link href="/learning" className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy">
         <ArrowLeftIcon className="h-4 w-4" />
         {t("backToHub")}
       </Link>
-      <h1 className="mt-3 flex items-center gap-3 text-3xl font-bold text-ink">
+      <h1 className="mt-3 flex items-center gap-3 text-2xl font-bold text-ink sm:text-3xl">
         <span className="grid h-11 w-11 place-items-center rounded-2xl bg-navy text-white"><BookIcon className="h-6 w-6" /></span>
         {t("myCourses")} ({enrollments.length})
       </h1>
@@ -74,7 +80,7 @@ export default function MyCoursesPage() {
       ) : (
         <>
           <div className="mt-6 flex flex-wrap items-center gap-3 rounded-[1.75rem] bg-white p-4">
-            <label className="flex min-w-56 flex-1 items-center gap-2 rounded-full bg-mist px-3.5 py-2.5 text-ink/50">
+            <label className="flex min-w-0 sm:min-w-56 flex-1 items-center gap-2 rounded-full bg-mist px-3.5 py-2.5 text-ink/50">
               <SearchIcon className="h-4 w-4 shrink-0" />
               <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("searchMyCoursesPlaceholder")} className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink/45" />
             </label>

@@ -1,5 +1,8 @@
 "use client";
 
+import { LearningListSkeleton } from "@/components/skeletons";
+import { readPageCache, writePageCache } from "@/lib/page-cache";
+
 import { useTranslations } from "next-intl";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -17,25 +20,27 @@ function ExplorePaths() {
   const t = useTranslations("learning");
   const gateLabel = useGateLabel();
   const searchParams = useSearchParams();
-  const [user, setUser] = useState<CurrentUser | null>(null);
-  const [paths, setPaths] = useState<LearningPath[]>([]);
-  const [enrollmentByPath, setEnrollmentByPath] = useState<Map<number, number>>(new Map());
+  const cached = readPageCache<{ user: CurrentUser | null; paths: LearningPath[]; enrollmentByPath: Map<number, number> }>("learning-explore");
+  const [user, setUser] = useState<CurrentUser | null>(cached?.user ?? null);
+  const [paths, setPaths] = useState<LearningPath[]>(cached?.paths ?? []);
+  const [enrollmentByPath, setEnrollmentByPath] = useState<Map<number, number>>(cached?.enrollmentByPath ?? new Map());
   const [query, setQuery] = useState("");
   const [organization, setOrganization] = useState(searchParams.get("org") ?? "all");
   const [gate, setGate] = useState(searchParams.get("gate") ?? "all");
   const [openOnly, setOpenOnly] = useState(false);
   const [sort, setSort] = useState<SortKey>("title");
   const [message, setMessage] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(Boolean(cached));
 
   const refresh = useCallback(async () => {
     const [me, publicPaths] = await Promise.all([fetchMe(), fetchPaths()]);
     setUser(me);
     setPaths(publicPaths);
-    if (me) {
-      const mine = await fetchMyLearning();
-      setEnrollmentByPath(new Map(mine.map((item) => [item.cohort.learning_path.id, item.id])));
-    }
+    const byPath = me
+      ? new Map((await fetchMyLearning()).map((item) => [item.cohort.learning_path.id, item.id]))
+      : new Map<number, number>();
+    setEnrollmentByPath(byPath);
+    writePageCache("learning-explore", { user: me, paths: publicPaths, enrollmentByPath: byPath });
     setLoaded(true);
   }, []);
 
@@ -78,15 +83,15 @@ function ExplorePaths() {
     }
   }
 
-  if (!loaded) return <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6"><p className="text-ink/60">{t("loading")}</p></main>;
+  if (!loaded) return <LearningListSkeleton />;
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">
       <Link href="/learning" className={linkButton}>
         <ArrowLeftIcon className="h-4 w-4" />
         {t("backToHub")}
       </Link>
-      <h1 className="mt-3 flex items-center gap-3 text-3xl font-bold text-ink">
+      <h1 className="mt-3 flex items-center gap-3 text-2xl font-bold text-ink sm:text-3xl">
         <span className="grid h-11 w-11 place-items-center rounded-2xl bg-navy text-white"><CompassIcon className="h-6 w-6" /></span>
         {t("explorePaths")}
       </h1>
@@ -106,7 +111,7 @@ function ExplorePaths() {
         <SectionHeader icon={<CompassIcon className="h-5 w-5 text-navy" />} title={t("catalogueTitle")} />
         <p className="mt-1 text-sm text-ink/60">{t("resultsCount", { count: visible.length })}{activeFilterCount > 0 ? ` · ${t("activeFilters", { count: activeFilterCount })}` : ""}</p>
       <div className="mt-4 flex flex-wrap items-center gap-3 rounded-[1.75rem] bg-white p-4">
-        <label className="flex min-w-56 flex-1 items-center gap-2 rounded-full bg-mist px-3.5 py-2.5 text-ink/50">
+        <label className="flex min-w-0 sm:min-w-56 flex-1 items-center gap-2 rounded-full bg-mist px-3.5 py-2.5 text-ink/50">
           <SearchIcon className="h-4 w-4 shrink-0" />
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("searchPathsPlaceholder")} className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink/45" />
         </label>

@@ -41,3 +41,9 @@ body { touch-action: manipulation; }
 @media (max-width: 767px) {
   html { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
 }
+
+/* No horizontal scroll at any viewport: clip stray overflow, let media
+   and long words shrink instead of pushing the page sideways. */
+html, body { overflow-x: clip; }
+img, svg, video { max-width: 100%; }
+main { min-width: 0; overflow-wrap: break-word; }

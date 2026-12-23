@@ -1,5 +1,8 @@
 "use client";
 
+import { LearningHubSkeleton } from "@/components/skeletons";
+import { readPageCache, writePageCache } from "@/lib/page-cache";
+
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
@@ -15,17 +18,20 @@ const PREVIEW = 3;
 export default function LearningHubPage() {
   const t = useTranslations("learning");
   const gateLabel = useGateLabel();
-  const [user, setUser] = useState<CurrentUser | null>(null);
-  const [paths, setPaths] = useState<LearningPath[]>([]);
-  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const cached = readPageCache<{ user: CurrentUser | null; paths: LearningPath[]; enrollments: Enrollment[] }>("learning-hub");
+  const [user, setUser] = useState<CurrentUser | null>(cached?.user ?? null);
+  const [paths, setPaths] = useState<LearningPath[]>(cached?.paths ?? []);
+  const [enrollments, setEnrollments] = useState<Enrollment[]>(cached?.enrollments ?? []);
   const [message, setMessage] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(Boolean(cached));
 
   const refresh = useCallback(async () => {
     const [me, publicPaths] = await Promise.all([fetchMe(), fetchPaths()]);
     setUser(me);
     setPaths(publicPaths);
-    if (me) setEnrollments(await fetchMyLearning());
+    const mine = me ? await fetchMyLearning() : [];
+    setEnrollments(mine);
+    writePageCache("learning-hub", { user: me, paths: publicPaths, enrollments: mine });
     setLoaded(true);
   }, []);
 
@@ -53,11 +59,11 @@ export default function LearningHubPage() {
     }
   }
 
-  if (!loaded) return <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6"><p className="text-ink/60">{t("loading")}</p></main>;
+  if (!loaded) return <LearningHubSkeleton />;
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-      <h1 className="flex items-center gap-3 text-3xl font-bold text-ink">
+    <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">
+      <h1 className="flex items-center gap-3 text-2xl font-bold text-ink sm:text-3xl">
         <span className="grid h-11 w-11 place-items-center rounded-2xl bg-navy text-white"><GraduationIcon className="h-6 w-6" /></span>
         {t("title")}
       </h1>
@@ -81,14 +87,14 @@ export default function LearningHubPage() {
             {t("continueTitle")}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-5">
-            <div className="min-w-56">
+            <div className="min-w-0 sm:min-w-56">
               <h2 className="text-2xl font-bold text-ink">{continueEnrollment.cohort.learning_path.title}</h2>
               <p className="mt-1 flex items-center gap-1.5 text-sm text-ink/60">
                 <BuildingIcon className="h-4 w-4" />
                 {continueEnrollment.cohort.name} · {continueEnrollment.cohort.learning_path.organization.name}
               </p>
             </div>
-            <div className="min-w-48 flex-1">
+            <div className="min-w-0 sm:min-w-48 flex-1">
               <div className="h-2.5 overflow-hidden rounded-full bg-mist">
                 <div className="h-full rounded-full bg-navy" style={{ width: `${continueEnrollment.progress.percent}%` }} />
               </div>
@@ -221,10 +227,10 @@ export default function LearningHubPage() {
         <div className="rounded-[1.75rem] bg-navy p-6 text-white">
           <h2 className="flex items-center gap-2 text-xl font-bold"><ShieldIcon className="h-5 w-5" />{t("proofTitle")}</h2>
           <p className="mt-2 text-sm leading-6 text-white/85">{t("proofBody")}</p>
-          <dl className="mt-5 grid grid-cols-3 gap-3">
+          <dl className="mt-5 grid grid-cols-3 gap-2 sm:gap-3">
             {[[paths.length, t("proofPaths")], [organizations.length, t("proofOrganizations")], [openCohortCount, t("proofCohorts")]].map(([value, label]) => (
               <div key={label} className="rounded-3xl bg-white/10 p-4">
-                <dd className="text-2xl font-bold">{value}</dd>
+                <dd className="text-xl font-bold sm:text-2xl">{value}</dd>
                 <dt className="mt-1 text-xs text-white/75">{label}</dt>
               </div>
             ))}

@@ -30,7 +30,7 @@ export function SectionHeader({
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="flex items-center gap-2 text-xl font-bold text-ink">
+      <h2 className="flex min-w-0 items-center gap-2 text-lg font-bold text-ink sm:text-xl">
         {icon}
         {title}
       </h2>

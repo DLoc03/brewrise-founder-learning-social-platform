@@ -1,5 +1,8 @@
 "use client";
 
+import { PathDetailSkeleton } from "@/components/skeletons";
+import { readPageCache, writePageCache } from "@/lib/page-cache";
+
 import { useTranslations } from "next-intl";
 import { use, useCallback, useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
@@ -34,13 +37,14 @@ export default function PathDetailPage({ params }: { params: Promise<{ id: strin
   const { id } = use(params);
   const t = useTranslations("learning");
   const gateLabel = useGateLabel();
-  const [user, setUser] = useState<CurrentUser | null>(null);
-  const [path, setPath] = useState<LearningPath | null>(null);
-  const [enrollmentId, setEnrollmentId] = useState<number | null>(null);
+  const cached = readPageCache<{ user: CurrentUser | null; path: LearningPath | null; enrollmentId: number | null }>(`learning-path-${id}`);
+  const [user, setUser] = useState<CurrentUser | null>(cached?.user ?? null);
+  const [path, setPath] = useState<LearningPath | null>(cached?.path ?? null);
+  const [enrollmentId, setEnrollmentId] = useState<number | null>(cached?.enrollmentId ?? null);
   const [cohortId, setCohortId] = useState<string>("");
   const [openModule, setOpenModule] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(Boolean(cached));
 
   const refresh = useCallback(async () => {
     const [me, detail] = await Promise.all([fetchMe(), fetchPath(Number(id)).catch(() => null)]);
@@ -51,11 +55,14 @@ export default function PathDetailPage({ params }: { params: Promise<{ id: strin
       if (open) setCohortId(String(open.id));
       setOpenModule(detail.modules?.[0]?.id ?? null);
     }
+    let foundId: number | null = null;
     if (me) {
       const mine = await fetchMyLearning();
       const found = mine.find((item) => item.cohort.learning_path.id === Number(id));
-      setEnrollmentId(found?.id ?? null);
+      foundId = found?.id ?? null;
+      setEnrollmentId(foundId);
     }
+    writePageCache(`learning-path-${id}`, { user: me, path: detail, enrollmentId: foundId });
     setLoaded(true);
   }, [id]);
 
@@ -63,10 +70,10 @@ export default function PathDetailPage({ params }: { params: Promise<{ id: strin
     refresh().catch(() => setLoaded(true));
   }, [refresh]);
 
-  if (!loaded) return <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6"><p className="text-ink/60">{t("loading")}</p></main>;
+  if (!loaded) return <PathDetailSkeleton />;
   if (!path) {
     return (
-      <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+      <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-10">
         <p className="rounded-[1.75rem] bg-white p-6 text-sm text-ink/70">{t("pathNotFound")}</p>
       </main>
     );
@@ -141,7 +148,7 @@ export default function PathDetailPage({ params }: { params: Promise<{ id: strin
   ] as const;
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">
       <Link href="/learning/explore" className={linkButton}>
         <ArrowLeftIcon className="h-4 w-4" />
         {t("backToExplore")}
@@ -152,7 +159,7 @@ export default function PathDetailPage({ params }: { params: Promise<{ id: strin
           <BuildingIcon className="h-4 w-4" />
           {path.organization.name}
         </p>
-        <h1 className="mt-2 text-3xl font-bold text-ink">{path.title}</h1>
+        <h1 className="mt-2 text-2xl font-bold text-ink sm:text-3xl">{path.title}</h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-ink/70">{path.summary}</p>
         {path.goal ? <p className="mt-2 max-w-3xl text-sm leading-6 text-ink/70">{path.goal}</p> : null}
         <div className="mt-5 flex flex-wrap items-center gap-3">
