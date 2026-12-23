@@ -53,7 +53,7 @@ English is the default locale and Vietnamese is supported from the start. Interf
 ## Roles, avatars, and personal dashboards
 
 - Role wording is user-facing, never raw keys: the avatar dropdown says "Switch role", lists localized role names (Learner, Mentor, Instructor, Investor, Organization admin, Platform admin), and shows the organization name as secondary detail for organization memberships.
-- Each role has a pre-designed avatar artwork (fixed scene per role in `apps/web/src/components/role-avatar.tsx`). Avatars are never generated from a person's name initial or a colour hash. The header avatar, dropdown summary, role-switch rows, and member lists all use the role artwork for the acting role.
+- Each role has a pre-designed avatar in one consistent flat style (`apps/web/src/components/role-avatar.tsx`): a faceless bust portrait on a solid vibrant background, simple geometric shapes, subtle two-tone shading, and a soft shadow ellipse at the base. Roles differ by background colour, clothing, hair, and one readable accent (graduation cap, glasses, board, coin/chart, keycard, shield) so they stay distinguishable at 32px. Avatars are never generated from a person's name initial or a colour hash. The header avatar, dropdown summary, role-switch rows, and member lists all use the role artwork for the acting role.
 - Every role has a personal management page under `/me/{role}` (personal overview at `/me`): Learner tracks joined courses, progress, and journey; Instructor tracks teaching organizations, paths, cohorts, and the review queue; Mentor tracks invited projects; Investor tracks the portfolio (honest coming state until investor connection ships) and Founder-ready projects; Organization admin tracks managed organizations and members; Platform admin tracks platform overview. Dashboards show real API data only — empty or coming states instead of invented numbers. Switching role in the avatar dropdown lands on that role's dashboard.
 
 ## Language switcher
@@ -88,4 +88,4 @@ English is the default locale and Vietnamese is supported from the start. Interf
 
 - Every main route carries localized EN/VI page title and description metadata with OpenGraph and Twitter basics; titles use the `%s | Brewrise` template except the showcase home title.
 - The favicon/app icon is the Br mark: navy rounded box, white Br, small amber dot (`apps/web/src/app/icon.svg`), wired through Next metadata icons.
-- Role avatars are a pre-designed set, one richer fixed scene per role (gradient backdrop, motif, clothing, prop, emblem) as SVG components. Avatars are never generated from a person's name, initials, or a colour hash.
+- Role avatars are a pre-designed set in the flat faceless bust style: solid vibrant background per role, geometric shapes, two-tone shading, soft base shadow, and a small role badge accent, drawn as SVG components. Avatars are never generated from a person's name, initials, or a colour hash.

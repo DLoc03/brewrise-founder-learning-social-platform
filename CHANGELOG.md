@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- BR-UI-003: role avatars redesigned in the flat faceless bust style with a solid vibrant background per role, per-role clothing/hair, and a small role badge accent; avatar convention updated in UI guidelines.
+
 - BR-UI-002 also adds localized EN/VI metadata (title, description, OpenGraph) for every main route, the Br favicon/app icon, and a richer pre-designed role-avatar set with distinct scenes and props per role.
 - BR-UI-002 hotfix: header now refreshes authentication state after login, logout, context switch, and navigation instead of showing a stale login button; fixed a hook-order crash that white-screened pages after login and reload; auth and learning payloads are shape-normalized; locale and learning error boundaries added; one-task-one-branch acceptance workflow recorded.
 
