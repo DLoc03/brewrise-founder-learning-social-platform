@@ -89,3 +89,7 @@ English is the default locale and Vietnamese is supported from the start. Interf
 - Every main route carries localized EN/VI page title and description metadata with OpenGraph and Twitter basics; titles use the `%s | Brewrise` template except the showcase home title.
 - The favicon/app icon is the Br mark: navy rounded box, white Br, small amber dot (`apps/web/src/app/icon.svg`), wired through Next metadata icons.
 - Role avatars are a pre-designed set in the flat faceless bust style: solid vibrant background per role, geometric shapes, two-tone shading, soft base shadow, and a small role badge accent, drawn as SVG components. Avatars are never generated from a person's name, initials, or a colour hash.
+
+## Mobile app bar
+
+Small screens use a fixed bottom app bar (Brewrise, Learning, Projects, Manage, Menu) with safe-area inset padding, minimum 44px touch targets, an active pill indicator, and a menu sheet for secondary destinations. Page content carries bottom padding so the bar never covers it. The header compacts on mobile; dropdowns and menus fit within the viewport width. From the medium breakpoint up, the header navigation replaces the app bar.

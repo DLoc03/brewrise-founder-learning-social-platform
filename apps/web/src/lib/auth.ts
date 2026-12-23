@@ -24,7 +24,15 @@ export type CurrentUser = {
 export const AUTH_CHANGED_EVENT = "brewrise:auth-changed";
 
 export function notifyAuthChanged(): void {
+  meCache = null;
   if (typeof window !== "undefined") window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
+}
+
+/** Abort a request that takes too long so the interface never hangs blank. */
+function timeoutSignal(ms: number): AbortSignal {
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
 }
 
 function csrfToken(): string {
@@ -39,6 +47,7 @@ async function ensureCsrf(): Promise<void> {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     credentials: "same-origin",
+    signal: timeoutSignal(15000),
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
@@ -51,9 +60,34 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-export async function fetchMe(): Promise<CurrentUser | null> {
+// The header, page, and dashboard all ask for the current user at once.
+// Dedupe in-flight calls and reuse the result briefly so one page load
+// makes one /auth/me request instead of a serialized queue of them.
+let meInFlight: Promise<CurrentUser | null> | null = null;
+let meCache: { value: CurrentUser | null; expiresAt: number } | null = null;
+const ME_CACHE_MS = 15000;
+
+export function fetchMe(force = false): Promise<CurrentUser | null> {
+  if (!force && meCache && meCache.expiresAt > Date.now()) {
+    return Promise.resolve(meCache.value);
+  }
+  if (!force && meInFlight) return meInFlight;
+  meInFlight = fetchMeFresh()
+    .then((value) => {
+      meCache = { value, expiresAt: Date.now() + ME_CACHE_MS };
+      return value;
+    })
+    .catch(() => null)
+    .finally(() => {
+      meInFlight = null;
+    });
+  return meInFlight;
+}
+
+async function fetchMeFresh(): Promise<CurrentUser | null> {
   const response = await fetch("/api/auth/me", {
     credentials: "same-origin",
+    signal: timeoutSignal(8000),
     headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
   });
   if (!response.ok) return null;

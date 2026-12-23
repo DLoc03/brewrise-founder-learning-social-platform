@@ -87,3 +87,7 @@ Dropdowns close on outside click and Escape. Selects and menus use shadcn/ui-sty
 ## DEC-022 — Investment commitment confirmation
 
 Only verified investors can request a connection, and only to Founder-ready public projects. Self-investment in an own project is rejected. A commitment is proposed by either side of an accepted connection and becomes confirmed only after the investor side and the founding-team side confirm separately; one side alone leaves it partially confirmed. Confirmation moves the project stage to funded without changing gate evidence. Brewrise records commitments and holds no money. Commitment amount never affects reputation, badges, or gates; investor reputation grows from portfolio outcomes. Every transition writes status history, an audit log entry, and in-app notifications to the other side.
+
+## DEC-023 — Local API performance and mobile navigation
+
+The local API container serves with multiple PHP built-in-server workers, OPcache, and cached configuration/routes; a single worker serializes every concurrent request and makes the interface feel hung even when each query is fast. Endpoints read on every page stay column-limited and batch-loaded (no N+1), and the web client dedupes, briefly caches, and times out current-user requests so layout chrome never waits blank. On small screens navigation moves to a fixed bottom app bar with safe-area padding and app-style touch targets; the header stays compact and secondary destinations live in a menu sheet.

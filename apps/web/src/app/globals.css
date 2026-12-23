@@ -34,3 +34,10 @@ h1, h2, h3 { font-family: var(--font-heading); }
 button:not(:disabled) { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 a { cursor: pointer; }
+
+/* Mobile app feel: no tap flash, comfortable touch, content clears app bar. */
+html { -webkit-tap-highlight-color: transparent; }
+body { touch-action: manipulation; }
+@media (max-width: 767px) {
+  html { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+}

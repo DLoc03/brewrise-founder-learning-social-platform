@@ -29,7 +29,9 @@
     "explorePaths": "Explore paths",
     "explorePathsDesc": "Search, filter and sort learning paths",
     "dashboard": "My dashboard",
-    "dashboardDesc": "Personal management by role"
+    "dashboardDesc": "Personal management by role",
+    "projectsShort": "Projects",
+    "manage": "Manage"
   },
   "home": {
     "title": "Founder learning, backed by evidence",

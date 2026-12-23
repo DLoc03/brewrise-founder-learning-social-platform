@@ -29,7 +29,9 @@
     "explorePaths": "Khám phá lộ trình",
     "explorePathsDesc": "Tìm kiếm, lọc và sắp xếp lộ trình học",
     "dashboard": "Trang quản trị của tôi",
-    "dashboardDesc": "Quản trị cá nhân theo vai trò"
+    "dashboardDesc": "Quản trị cá nhân theo vai trò",
+    "projectsShort": "Dự án",
+    "manage": "Quản trị"
   },
   "home": {
     "title": "Học làm founder, dựa trên bằng chứng",
