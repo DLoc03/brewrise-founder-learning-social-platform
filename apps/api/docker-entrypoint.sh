@@ -1,11 +1,20 @@
 #!/bin/sh
 set -e
 
-# Local acceptance only: generate an ephemeral key when none is provided.
-# Sessions reset when the container restarts; set APP_KEY in the
-# environment to keep them stable.
+# Local acceptance only: when no APP_KEY is provided, generate one once
+# and persist it in the storage volume. A fresh key on every container
+# start invalidates existing session cookies, so the browser still holds
+# a session cookie while the API answers 401 and the header shows the
+# login button. Set APP_KEY in the environment to override.
 if [ -z "$APP_KEY" ]; then
-    APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+    key_file="storage/app/.app-key"
+    mkdir -p storage/app
+    if [ -s "$key_file" ]; then
+        APP_KEY="$(cat "$key_file")"
+    else
+        APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+        printf '%s' "$APP_KEY" > "$key_file"
+    fi
     export APP_KEY
 fi
 

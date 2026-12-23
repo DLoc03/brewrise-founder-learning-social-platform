@@ -11,6 +11,8 @@
 
 ## In review
 
+- BR-PERF-002 — Header session-state robustness: current-user client never caches guest/error results, seeds cache from login/register response, retries once on transient failure, and shows an avatar placeholder (click to retry) instead of the login button while a session hint is present but the request is pending or failing. API container persists its generated APP_KEY in a storage volume so rebuilds/restarts no longer invalidate existing session cookies.
+
 - BR-PERF-001 — Request performance and mobile app bar: API server runs multiple workers with OPcache and cached config/routes so concurrent requests no longer serialize behind one PHP worker; column-limited auth payload; batched investor discovery/connection queries (no N+1); performance indexes; client current-user dedupe, short cache, and request timeouts so the header never hangs blank; mobile bottom app bar (Brewrise, Learning, Projects, Manage, Menu sheet) with safe-area padding, compact mobile header, and touch targets.
 
 - BR-007 — Investor connection and two-sided investment commitment confirmation: verified-investor discovery of Founder-ready projects, connection requests with founder accept/decline, commitment terms proposed by either side, separate two-sided confirmation, status history, audit log, in-app notifications, investor portfolio from confirmed commitments, and seeded pending/partially-confirmed/confirmed examples.
