@@ -26,8 +26,72 @@ export const AUTH_CHANGED_EVENT = "brewrise:auth-changed";
 export function notifyAuthChanged(user?: CurrentUser | null): void {
   // Seed the cache with the user the server just returned (login/register)
   // so the header updates immediately; never cache a guest/error result.
+  // An explicit null (logout) clears the persisted snapshot; an omitted
+  // argument (context switch) keeps it until revalidation refreshes it.
   meCache = user ? { value: user, expiresAt: Date.now() + ME_CACHE_MS } : null;
+  if (user) saveUserSnapshot(user);
+  else if (user === null) clearUserSnapshot();
   if (typeof window !== "undefined") window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
+}
+
+/**
+ * Last-known user snapshot (display name + acting context only, nothing
+ * sensitive) persisted in localStorage and a readable cookie. The server
+ * layout reads the cookie and renders the identical role avatar on first
+ * paint, so reload never flashes a placeholder or login button while
+ * /auth/me revalidates in the background. Cleared on logout and when the
+ * server confirms the session is gone (guest result).
+ */
+export type UserSnapshot = { name: string; acting_context: ActingContext };
+
+export const USER_SNAPSHOT_COOKIE = "brewrise-user-snapshot";
+const USER_SNAPSHOT_STORAGE_KEY = "brewrise-user-snapshot";
+
+export function parseUserSnapshot(raw: string | undefined | null): UserSnapshot | null {
+  if (!raw) return null;
+  try {
+    const data = JSON.parse(decodeURIComponent(raw)) as Partial<UserSnapshot> | null;
+    if (!data || typeof data.name !== "string" || !data.name) return null;
+    const context = data.acting_context;
+    if (!context || typeof context !== "object" || typeof context.type !== "string") return null;
+    return { name: data.name, acting_context: context as ActingContext };
+  } catch {
+    return null;
+  }
+}
+
+export function saveUserSnapshot(user: CurrentUser): void {
+  if (typeof window === "undefined") return;
+  const snapshot: UserSnapshot = { name: user.name, acting_context: user.acting_context };
+  const encoded = encodeURIComponent(JSON.stringify(snapshot));
+  document.cookie = `${USER_SNAPSHOT_COOKIE}=${encoded}; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
+  try {
+    window.localStorage.setItem(USER_SNAPSHOT_STORAGE_KEY, encoded);
+  } catch {
+    // storage unavailable; the cookie still carries the snapshot
+  }
+}
+
+export function clearUserSnapshot(): void {
+  if (typeof window === "undefined") return;
+  document.cookie = `${USER_SNAPSHOT_COOKIE}=; path=/; max-age=0; samesite=lax`;
+  try {
+    window.localStorage.removeItem(USER_SNAPSHOT_STORAGE_KEY);
+  } catch {
+    // storage unavailable; cookie already cleared
+  }
+}
+
+export function readUserSnapshot(): UserSnapshot | null {
+  if (typeof window === "undefined") return null;
+  const cookie = document.cookie.match(new RegExp(`(?:^|; )${USER_SNAPSHOT_COOKIE}=([^;]*)`));
+  const fromCookie = parseUserSnapshot(cookie?.[1]);
+  if (fromCookie) return fromCookie;
+  try {
+    return parseUserSnapshot(window.localStorage.getItem(USER_SNAPSHOT_STORAGE_KEY));
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -95,7 +159,15 @@ export function fetchMeState(force = false): Promise<MeResult> {
     .then((result) => {
       if (result.status === "user") {
         meCache = { value: result.user, expiresAt: Date.now() + ME_CACHE_MS };
+        saveUserSnapshot(result.user);
+      } else if (result.status === "guest") {
+        // Server confirmed no session: drop the snapshot so the next
+        // paint shows the login button immediately, with no avatar flash.
+        meCache = null;
+        clearUserSnapshot();
       }
+      // Error results keep the snapshot: a transient failure must not
+      // swap a known avatar for the login button.
       return result;
     })
     .finally(() => {
@@ -176,7 +248,7 @@ export async function register(name: string, email: string, secret: string, loca
 export async function logout(): Promise<void> {
   await ensureCsrf();
   await request("/api/auth/logout", { method: "POST" });
-  notifyAuthChanged();
+  notifyAuthChanged(null);
 }
 
 export async function switchContext(context: ActingContext): Promise<ActingContext> {
