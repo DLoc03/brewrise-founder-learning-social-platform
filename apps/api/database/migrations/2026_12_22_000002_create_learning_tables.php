@@ -140,7 +140,7 @@ return new class extends Migration
             $table->timestamp('occurred_at')->nullable();
             $table->json('metadata')->nullable();
             $table->timestamps();
-            $table->unique(['user_id', 'kind', 'subject_type', 'subject_id']);
+            $table->index(['user_id', 'kind', 'subject_type', 'subject_id']);
         });
     }
 

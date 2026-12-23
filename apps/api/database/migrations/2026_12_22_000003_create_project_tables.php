@@ -55,12 +55,31 @@ return new class extends Migration {
             $t->foreignId('evaluated_by_user_id')->nullable()->constrained('users')->nullOnDelete();
             $t->timestamp('evaluated_at')->nullable(); $t->timestamps();
         });
-        Schema::table('evidence_items', function (Blueprint $t) {
-            $t->foreignId('project_id')->nullable()->after('organization_id')->constrained()->cascadeOnDelete();
-            $t->text('description')->nullable()->after('title');
-            $t->dropUnique(['user_id','kind','subject_type','subject_id']);
-            $t->index(['user_id','kind','subject_type','subject_id']);
-        });
+        if (! Schema::hasColumn('evidence_items', 'project_id')) {
+            Schema::table('evidence_items', function (Blueprint $t) {
+                $t->foreignId('project_id')->nullable()->after('organization_id')->constrained()->cascadeOnDelete();
+            });
+        }
+        if (! Schema::hasColumn('evidence_items', 'description')) {
+            Schema::table('evidence_items', function (Blueprint $t) {
+                $t->text('description')->nullable()->after('title');
+            });
+        }
+        if (! Schema::hasIndex('evidence_items', 'evidence_items_user_id_index')) {
+            Schema::table('evidence_items', function (Blueprint $t) {
+                $t->index('user_id');
+            });
+        }
+        if (Schema::hasIndex('evidence_items', 'evidence_items_user_id_kind_subject_type_subject_id_unique')) {
+            Schema::table('evidence_items', function (Blueprint $t) {
+                $t->dropUnique(['user_id','kind','subject_type','subject_id']);
+            });
+        }
+        if (! Schema::hasIndex('evidence_items', 'evidence_items_user_id_kind_subject_type_subject_id_index')) {
+            Schema::table('evidence_items', function (Blueprint $t) {
+                $t->index(['user_id','kind','subject_type','subject_id']);
+            });
+        }
     }
     public function down(): void {
         Schema::table('evidence_items', function (Blueprint $t) {
