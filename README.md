@@ -55,7 +55,7 @@ Local ports (chosen to avoid collisions with other local stacks):
 - API documentation: http://127.0.0.1:8003/docs/api
 - MySQL: `127.0.0.1:3313` (database `brewrise`, user `brewrise`), bound to localhost only for database tools.
 
-Container ports stay standard (web 3000, API 8000, MySQL 3306); only host mappings differ. The web image bakes the internal API address `http://api:8000` at build time, so after changing API addressing the web image must be rebuilt. The API entrypoint runs migrations on every boot and seeds sample data only into an empty database, so restarts never reset acceptance data. Rebuild one service with `docker compose up -d --build web` or `docker compose up -d --build api`. Container logs: `docker compose logs --tail=80 api` (or `web`, `mysql`).
+Container ports stay standard (web 3000, API 8000, MySQL 3306); only host mappings differ. The web image bakes the internal API address `http://api:8000` at build time, so after changing API addressing the web image must be rebuilt. The API entrypoint waits for MySQL to accept application connections (bounded retries, logged), then runs migrations on every boot and seeds sample data only into an empty database, so a fresh clone boots cleanly in one `docker compose up --build` and restarts never reset acceptance data. Services restart automatically unless stopped. If the API container is not running, check `docker compose ps` and `docker compose logs --tail=80 api` before running artisan commands inside it. Rebuild one service with `docker compose up -d --build web` or `docker compose up -d --build api`. Container logs: `docker compose logs --tail=80 api` (or `web`, `mysql`).
 
 Without Docker, the API and web app run separately:
 
