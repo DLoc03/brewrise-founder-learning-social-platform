@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { AccountMenu } from "./account-menu";
+import { useOwnProfileHref } from "./use-own-profile";
 import type { UserSnapshot } from "@/lib/auth";
 import { useDismiss } from "./ui";
 import { BookIcon, CompassIcon, DashboardIcon, LayersIcon, PlusIcon, RocketIcon, SearchIcon, UserIcon, UsersIcon } from "./icons";
@@ -12,6 +13,9 @@ export function Header({ initialSnapshot = null, sessionHint = false }: { initia
   const t = useTranslations("nav");
   const brand = useTranslations("brand");
   const [query, setQuery] = useState("");
+  // Hồ sơ = public profile (/profile/{own id}, /me fallback while the id
+  // is unknown); Trang quản trị của tôi = management dashboard (/me).
+  const profileHref = useOwnProfileHref(initialSnapshot);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useDismiss(menuOpen, () => setMenuOpen(false));
   type MenuItem = { label: string; desc: string; href: string | null; Icon: (props: { className?: string }) => React.JSX.Element };
@@ -30,7 +34,7 @@ export function Header({ initialSnapshot = null, sessionHint = false }: { initia
       title: t("menuGroupConnect"),
       items: [
         { label: t("connect"), desc: t("connectDesc"), href: null, Icon: UsersIcon },
-        { label: t("profile"), desc: t("profileDesc"), href: "/me", Icon: UserIcon },
+        { label: t("profile"), desc: t("profileDesc"), href: profileHref, Icon: UserIcon },
         { label: t("dashboard"), desc: t("dashboardDesc"), href: "/me", Icon: DashboardIcon },
       ],
     },

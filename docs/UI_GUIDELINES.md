@@ -105,3 +105,11 @@ Role switching must not push content around: the dashboard renders a skeleton wi
 ## Skeleton loading
 
 Every route reserves its final geometry while loading, following the YouTube/Facebook/Coursera standard: same container, heading block, filter row, card grid, and panel dimensions, built from shared skeleton primitives (card, text bars, avatar circle, pills, search/filter row, card grid) with reserved minimum heights. A single loading line is never acceptable. Skeletons become visible only after about 200ms; faster responses swap straight to content with no visible flash, while the reserved space prevents height collapse during the delay. Back navigation, role switches, and refetches keep previous content on screen and revalidate behind it (stale-while-revalidate) instead of returning to a loader. The header and avatar/menu slot stay reserved and unmoving in every loading state. Request speed still matters: fast enough that no flash is visible is acceptable, and skeletons cover the rest.
+
+## Public profile versus personal management
+
+The public social profile (`/profile/{id}`) is the LinkedIn-like evidence surface other people view: identity, role capabilities, badges with trust labels and provenance, external credentials, projects, organizations, and journey timeline. The personal management page (`/me`) is where the account owner tracks courses, projects, and role data. Navigation labels keep the two distinct: Profile opens the public profile, My dashboard opens management. Only the owner sees edit controls on a profile, and the API enforces owner-only editing regardless of interface state.
+
+## Static text first
+
+Static interface text — localized headings, section titles, labels, and navigation — paints on the first frame, including after a cache clear. Skeleton placeholders reserve only regions waiting on server data (cards, lists, timelines, statistics). A loading shell never replaces static text with skeleton bars; route loading states render real static headings above data-region skeletons. Public pages render content on the server for search engines; skeletons never hide indexable content.

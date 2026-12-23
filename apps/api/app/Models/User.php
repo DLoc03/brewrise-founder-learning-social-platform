@@ -59,5 +59,8 @@ class User extends Authenticatable
     public function submissions(): HasMany { return $this->hasMany(Submission::class); }
     public function projectMemberships(): HasMany { return $this->hasMany(ProjectMember::class); }
     public function projectMentorships(): HasMany { return $this->hasMany(ProjectMentor::class, 'mentor_user_id'); }
+    public function badgeAwards(): HasMany { return $this->hasMany(BadgeAward::class); }
+    public function externalCredentials(): HasMany { return $this->hasMany(ExternalCredential::class); }
+    public function evidenceItems(): HasMany { return $this->hasMany(EvidenceItem::class); }
     public function isPlatformAdmin(): bool { return $this->platformAdmin()->where('status', 'active')->exists(); }
 }

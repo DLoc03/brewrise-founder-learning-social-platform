@@ -1,6 +1,6 @@
 "use client";
 
-import { PathDetailSkeleton } from "@/components/skeletons";
+import { PathDetailShell } from "@/components/skeletons";
 import { readPageCache, writePageCache } from "@/lib/page-cache";
 
 import { useTranslations } from "next-intl";
@@ -70,7 +70,24 @@ export default function PathDetailPage({ params }: { params: Promise<{ id: strin
     refresh().catch(() => setLoaded(true));
   }, [refresh]);
 
-  if (!loaded) return <PathDetailSkeleton />;
+  if (!loaded) {
+    return (
+      <PathDetailShell
+        copy={{
+          backLabel: t("backToExplore"),
+          statLabels: [t("statModules"), t("statLessons"), t("statAssignments"), t("statCohorts")],
+          whatYouLearn: t("whatYouLearn"),
+          evidenceCreated: t("evidenceCreated"),
+          evidenceBody: t("evidenceBody"),
+          curriculum: t("detailCurriculum"),
+          instructors: t("detailInstructors"),
+          reviews: t("detailReviews"),
+          reviewsComing: t("reviewsComing"),
+          faq: t("detailFaq"),
+        }}
+      />
+    );
+  }
   if (!path) {
     return (
       <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-10">

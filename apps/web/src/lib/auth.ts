@@ -35,14 +35,16 @@ export function notifyAuthChanged(user?: CurrentUser | null): void {
 }
 
 /**
- * Last-known user snapshot (display name + acting context only, nothing
- * sensitive) persisted in localStorage and a readable cookie. The server
+ * Last-known user snapshot (id, display name + acting context only,
+ * nothing sensitive) persisted in localStorage and a readable cookie.
+ * The id lets nav link straight to the public profile (/profile/{id})
+ * on first paint instead of falling back to /me. The server
  * layout reads the cookie and renders the identical role avatar on first
  * paint, so reload never flashes a placeholder or login button while
  * /auth/me revalidates in the background. Cleared on logout and when the
  * server confirms the session is gone (guest result).
  */
-export type UserSnapshot = { name: string; acting_context: ActingContext };
+export type UserSnapshot = { id?: number; name: string; acting_context: ActingContext };
 
 export const USER_SNAPSHOT_COOKIE = "brewrise-user-snapshot";
 const USER_SNAPSHOT_STORAGE_KEY = "brewrise-user-snapshot";
@@ -54,7 +56,8 @@ export function parseUserSnapshot(raw: string | undefined | null): UserSnapshot 
     if (!data || typeof data.name !== "string" || !data.name) return null;
     const context = data.acting_context;
     if (!context || typeof context !== "object" || typeof context.type !== "string") return null;
-    return { name: data.name, acting_context: context as ActingContext };
+    const id = typeof data.id === "number" && data.id > 0 ? data.id : undefined;
+    return { id, name: data.name, acting_context: context as ActingContext };
   } catch {
     return null;
   }
@@ -62,7 +65,7 @@ export function parseUserSnapshot(raw: string | undefined | null): UserSnapshot 
 
 export function saveUserSnapshot(user: CurrentUser): void {
   if (typeof window === "undefined") return;
-  const snapshot: UserSnapshot = { name: user.name, acting_context: user.acting_context };
+  const snapshot: UserSnapshot = { id: user.id, name: user.name, acting_context: user.acting_context };
   const encoded = encodeURIComponent(JSON.stringify(snapshot));
   document.cookie = `${USER_SNAPSHOT_COOKIE}=${encoded}; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
   try {

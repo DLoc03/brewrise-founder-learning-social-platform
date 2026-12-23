@@ -1,6 +1,6 @@
 "use client";
 
-import { CourseWorkspaceSkeleton } from "@/components/skeletons";
+import { CourseWorkspaceShell } from "@/components/skeletons";
 import { readPageCache, writePageCache } from "@/lib/page-cache";
 
 import { useTranslations } from "next-intl";
@@ -51,7 +51,7 @@ export default function CourseWorkspacePage() {
     }
   }
 
-  if (!loaded) return <CourseWorkspaceSkeleton />;
+  if (!loaded) return <CourseWorkspaceShell backLabel={t("backToHub")} />;
 
   return (
     <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">

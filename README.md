@@ -38,7 +38,7 @@ Laravel remains the business core. Realtime capabilities are added gradually aro
 
 ## Status
 
-BR-001 to BR-006 and the BR-UI-001 to BR-UI-003 interface batches are merged. BR-007 (investor connection and two-sided investment commitment confirmation) is in review.
+BR-001 to BR-007 and the BR-UI-001 to BR-UI-004, BR-PERF-001, and BR-PERF-002 batches are merged. BR-008 (public social profile, badges, trust labels, and journey) is in review.
 
 ## Local development
 

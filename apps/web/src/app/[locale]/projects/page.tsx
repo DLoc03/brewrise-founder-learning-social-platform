@@ -1,6 +1,6 @@
 "use client";
 
-import { ProjectsSkeleton } from "@/components/skeletons";
+import { ProjectsShell } from "@/components/skeletons";
 import { readPageCache, writePageCache } from "@/lib/page-cache";
 
 import { useTranslations } from "next-intl";
@@ -60,7 +60,19 @@ export default function ProjectsPage() {
     } catch { setMessage(t("error")); }
   }
 
-  if (!loaded) return <ProjectsSkeleton />;
+  if (!loaded) {
+    return (
+      <ProjectsShell
+        copy={{
+          title: t("title"),
+          subtitle: t("subtitle"),
+          sectionTitles: [t("mine"), t("pitching"), t("invited"), t("publicReady")],
+          createPlaceholder: t("projectNamePlaceholder"),
+          createLabel: t("create"),
+        }}
+      />
+    );
+  }
 
   const sections: Array<[string, Project[]]> = lists ? [
     [t("mine"), lists.mine], [t("pitching"), lists.pitching],

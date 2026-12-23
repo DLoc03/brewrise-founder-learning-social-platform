@@ -11,6 +11,8 @@
 
 ## In review
 
+- BR-008 — Public social profile, badges, trust labels, and journey: LinkedIn-like public profile at `/profile/{id}` distinct from the personal management page at `/me`; only the profile owner can edit profile content or add external credentials (enforced server-side); profile visibility public/members/private; badges awarded from recorded evidence (path completion, Founder-ready, funded, mentor feedback) with evidence provenance and the four trust labels; external credentials stay self-declared; journey timeline from evidence and badge awards. Static interface text paints on the first frame; skeletons reserve only data regions.
+
 - BR-UI-004 — Mobile overflow and avatar flicker: header fits 320/375px (wordmark hides on small phones, guest language switcher moves to the mobile menu sheet, compact non-wrapping login button, mega menu and account dropdown as inset sheets, no horizontal scroll on learning/projects/dashboard pages); last-known user snapshot (name + acting context) in localStorage and a cookie renders the identical role avatar on first paint with background revalidation, fixed account slot, guests see login immediately; role-switch stability via dashboard skeleton with reserved dimensions, cached dashboard payload across switches, preserved scroll position, reserved stat-card height, and toast messages. Skeleton extension: per-route shells for /me, /me/[role], /learning, /learning/my, /learning/explore, /learning/[enrollmentId], /learning/path/[id], /projects from shared primitives, ~200ms delayed visibility, stale-while-revalidate page cache for Back/role-switch/refetch, route loading files.
 
 - BR-PERF-002 — Header session-state robustness: current-user client never caches guest/error results, seeds cache from login/register response, retries once on transient failure, and shows an avatar placeholder (click to retry) instead of the login button while a session hint is present but the request is pending or failing. API container persists its generated APP_KEY in a storage volume so rebuilds/restarts no longer invalidate existing session cookies.
@@ -26,7 +28,6 @@
 - BR-UI-001 — (round 3: dismissible dropdowns, shadcn-style selects, link-button Explore actions, localized gate text, nested organization scope in role switching, diverse Learning hub sections, curated Explore collections with filter counts, hybrid enrollment with path detail page and paid-course-ready slots, delivery report/checklist convention) — Learning hub with Continue learning, joined-course preview, and explore highlights; separate My courses and Explore pages with search/filter/sort; per-enrollment course workspace; input placeholders, password eye toggle, slim header bar with wide grouped mega menu, interface icons, localized role switching with pre-designed role avatars, per-role personal dashboards under `/me/{role}`, EN/VI language switcher in the avatar dropdown; run documentation and workflow conventions recorded.
 
 ## Todo
-- BR-008 — Evidence profile, badges, trust labels, and journey timeline.
 - BR-009 — Platform and organization administration with audit log.
 - BR-010 — Slice 1 acceptance pass across every role.
 
