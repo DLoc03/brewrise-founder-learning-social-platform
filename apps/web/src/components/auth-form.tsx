@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Link, useRouter } from "@/i18n/navigation";
 import { login, register } from "@/lib/auth";
+import { EyeIcon, EyeOffIcon, UserIcon } from "./icons";
 
 const schema = z.object({
   name: z.string().min(2).optional(),
@@ -62,34 +63,44 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           {mode === "register" && (
             <label className="block text-sm font-medium text-ink">
               {t("name")}
-              <input className={inputClass} autoComplete="name" {...field("name")} />
+              <input className={inputClass} autoComplete="name" placeholder={t("namePlaceholder")} {...field("name")} />
             </label>
           )}
           <label className="block text-sm font-medium text-ink">
             {t("email")}
-            <input className={inputClass} type="email" autoComplete="email" {...field("email")} />
+            <input className={inputClass} type="email" autoComplete="email" placeholder={t("emailPlaceholder")} {...field("email")} />
           </label>
           <label className="block text-sm font-medium text-ink">
             {t("password")}
-            <input
-              className={inputClass}
-              type="password"
+            <PasswordField
+              inputClass={inputClass}
               autoComplete={mode === "login" ? "current-password" : "new-password"}
-              {...field("secret")}
+              placeholder={t("passwordPlaceholder")}
+              showLabel={t("showPassword")}
+              hideLabel={t("hidePassword")}
+              fieldProps={field("secret")}
             />
           </label>
           {mode === "register" && (
             <label className="block text-sm font-medium text-ink">
               {t("passwordConfirmation")}
-              <input className={inputClass} type="password" autoComplete="new-password" {...field("confirmation")} />
+              <PasswordField
+                inputClass={inputClass}
+                autoComplete="new-password"
+                placeholder={t("passwordConfirmationPlaceholder")}
+                showLabel={t("showPassword")}
+                hideLabel={t("hidePassword")}
+                fieldProps={field("confirmation")}
+              />
             </label>
           )}
           {failed && <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{t("error")}</p>}
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full rounded-full bg-navy px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-navy px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
           >
+            <UserIcon className="h-4 w-4" />
             {mode === "login" ? t("login") : t("register")}
           </button>
         </form>
@@ -101,5 +112,44 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         </p>
       </section>
     </main>
+  );
+}
+
+
+function PasswordField({
+  inputClass,
+  autoComplete,
+  placeholder,
+  showLabel,
+  hideLabel,
+  fieldProps,
+}: {
+  inputClass: string;
+  autoComplete: string;
+  placeholder: string;
+  showLabel: string;
+  hideLabel: string;
+  fieldProps: React.InputHTMLAttributes<HTMLInputElement>;
+}) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <span className="relative block">
+      <input
+        className={`${inputClass} pr-12`}
+        type={visible ? "text" : "password"}
+        autoComplete={autoComplete}
+        placeholder={placeholder}
+        {...fieldProps}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((current) => !current)}
+        aria-label={visible ? hideLabel : showLabel}
+        aria-pressed={visible}
+        className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-ink/55 hover:bg-white hover:text-navy"
+      >
+        {visible ? <EyeOffIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
+      </button>
+    </span>
   );
 }

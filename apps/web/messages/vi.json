@@ -11,7 +11,18 @@
     "profile": "Hồ sơ",
     "menu": "Menu",
     "create": "Tạo mới",
-    "login": "Đăng nhập"
+    "login": "Đăng nhập",
+    "menuSearchPlaceholder": "Tìm tính năng…",
+    "menuGroupLearn": "Học và xây dựng",
+    "menuGroupConnect": "Kết nối",
+    "showcaseDesc": "Lộ trình, mentor, tổ chức và dự án Founder-ready",
+    "learningDesc": "Học tiếp khóa đang học và khám phá lộ trình mới",
+    "projectsDesc": "Bằng chứng, phản hồi Mentor và cổng Founder-ready",
+    "connectDesc": "Mentor, investor và tổ chức",
+    "profileDesc": "Hành trình, badge và uy tín dựa trên bằng chứng",
+    "createProject": "Dự án mới",
+    "createProjectDesc": "Bắt đầu hồ sơ dự án và hành trình pitch",
+    "comingSoon": "Sắp có"
   },
   "home": {
     "title": "Học làm founder, dựa trên bằng chứng",
@@ -42,7 +53,13 @@
     "personal": "Cá nhân",
     "platform": "Quản trị nền tảng",
     "switchContext": "Chuyển ngữ cảnh",
-    "account": "Tài khoản"
+    "account": "Tài khoản",
+    "namePlaceholder": "Ví dụ: Nguyễn Văn A",
+    "emailPlaceholder": "Ví dụ: learner@brewrise.test",
+    "passwordPlaceholder": "Nhập mật khẩu",
+    "passwordConfirmationPlaceholder": "Nhập lại mật khẩu",
+    "showPassword": "Hiện mật khẩu",
+    "hidePassword": "Ẩn mật khẩu"
   },
   "learning": {
     "title": "Học tập",
@@ -78,7 +95,21 @@
       "approved": "Đã đạt",
       "revision_requested": "Cần sửa lại",
       "notSubmitted": "Chưa nộp"
-    }
+    },
+    "hubSubtitle": "Học tiếp khóa đang học, xem mọi khóa của mình và khám phá lộ trình mới.",
+    "continueTitle": "Học tiếp",
+    "myCourses": "Khóa học của tôi",
+    "explorePaths": "Khám phá lộ trình",
+    "enterCourse": "Vào học",
+    "reviewCourse": "Xem lại",
+    "backToHub": "Quay lại Học tập",
+    "modules": "module",
+    "cohortOpen": "Cohort đang mở",
+    "cohortClosed": "Cohort chưa mở",
+    "noCourses": "Chưa có khóa học nào. Ghi danh một cohort đang mở bên dưới để bắt đầu.",
+    "completedBadge": "Đã hoàn thành",
+    "organization": "Tổ chức",
+    "searchPathsPlaceholder": "Tìm lộ trình hoặc tổ chức…"
   },
   "projects": {
     "title": "Dự án & Pitch",
@@ -148,6 +179,9 @@
       "funded": "Đã được tài trợ"
     },
     "acceptMentor": "Nhận lời mời Mentor",
-    "accepted": "Đã nhận vai trò Mentor."
+    "accepted": "Đã nhận vai trò Mentor.",
+    "projectNamePlaceholder": "Ví dụ: Cafe Queue",
+    "evidenceTitlePlaceholder": "Ví dụ: 20 cuộc phỏng vấn khách về thời gian chờ",
+    "fieldPlaceholder": "Viết rõ ràng kèm bằng chứng…"
   }
 }

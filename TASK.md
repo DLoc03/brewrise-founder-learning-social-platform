@@ -9,6 +9,10 @@
 - BR-005 — Slice 1 learning path, cohort, assignments, and learner progress.
 - BR-006 — Project evidence, mentor feedback, and Founder-ready gate.
 
+## In review
+
+- BR-UI-001 — Learning hub with Continue learning, My courses, and Explore paths; per-enrollment course workspace; input placeholders, password eye toggle, grouped header mega menu, and interface icons; run documentation and workflow conventions recorded.
+
 ## Todo
 - BR-007 — Investor connection and two-sided investment commitment confirmation.
 - BR-008 — Evidence profile, badges, trust labels, and journey timeline.

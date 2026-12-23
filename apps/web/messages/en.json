@@ -11,7 +11,18 @@
     "profile": "Profile",
     "menu": "Menu",
     "create": "Create",
-    "login": "Log in"
+    "login": "Log in",
+    "menuSearchPlaceholder": "Search features…",
+    "menuGroupLearn": "Learn and build",
+    "menuGroupConnect": "Connect",
+    "showcaseDesc": "Paths, mentors, organizations and Founder-ready projects",
+    "learningDesc": "Continue courses and explore new paths",
+    "projectsDesc": "Evidence, mentor feedback and the Founder-ready gate",
+    "connectDesc": "Mentors, investors and organizations",
+    "profileDesc": "Journey, badges and evidence-backed reputation",
+    "createProject": "New project",
+    "createProjectDesc": "Start a project profile and pitch journey",
+    "comingSoon": "Coming soon"
   },
   "home": {
     "title": "Founder learning, backed by evidence",
@@ -42,7 +53,13 @@
     "personal": "Personal",
     "platform": "Platform administration",
     "switchContext": "Switch context",
-    "account": "Account"
+    "account": "Account",
+    "namePlaceholder": "e.g. Alex Nguyen",
+    "emailPlaceholder": "e.g. learner@brewrise.test",
+    "passwordPlaceholder": "Enter password",
+    "passwordConfirmationPlaceholder": "Re-enter password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "learning": {
     "title": "Learning",
@@ -78,7 +95,21 @@
       "approved": "Approved",
       "revision_requested": "Revision requested",
       "notSubmitted": "Not submitted"
-    }
+    },
+    "hubSubtitle": "Continue a course, see every course in progress, and explore new paths.",
+    "continueTitle": "Continue learning",
+    "myCourses": "My courses",
+    "explorePaths": "Explore paths",
+    "enterCourse": "Enter course",
+    "reviewCourse": "Review course",
+    "backToHub": "Back to Learning",
+    "modules": "modules",
+    "cohortOpen": "Cohort open",
+    "cohortClosed": "Cohort not open",
+    "noCourses": "No course yet. Enroll in an open cohort below to start.",
+    "completedBadge": "Completed",
+    "organization": "Organization",
+    "searchPathsPlaceholder": "Search paths or organizations…"
   },
   "projects": {
     "title": "Projects & Pitch",
@@ -148,6 +179,9 @@
       "funded": "Funded"
     },
     "acceptMentor": "Accept mentor invitation",
-    "accepted": "Mentor role accepted."
+    "accepted": "Mentor role accepted.",
+    "projectNamePlaceholder": "e.g. Cafe Queue",
+    "evidenceTitlePlaceholder": "e.g. 20 customer interviews about waiting time",
+    "fieldPlaceholder": "Write clearly with evidence…"
   }
 }

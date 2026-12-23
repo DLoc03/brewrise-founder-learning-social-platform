@@ -63,3 +63,11 @@ Web authentication uses an httpOnly session cookie through the Next.js proxy to 
 ## DEC-016 — Founder-ready gate conditions
 
 The Founder-ready gate opens only when all five conditions pass: foundation learning path completed with system-recorded evidence; project profile complete across problem, target customer, solution, business model, and funding ask; at least one problem evidence item confirmed by an Instructor or Mentor rather than self-declared; a verified Mentor confirms pitch readiness; and no mandatory revision request remains open. Evaluation runs from stored evidence after each related change, records history, and names the next missing condition. Manual checkbox completion does not open the gate.
+
+## DEC-017 — Branch and pull-request workflow
+
+Feature work happens on a separate branch and merges through a pull request after approval. Direct pushes to the main branch are not used for feature work. Run and setup documentation stays current with every change that affects local ports, build steps, seed data, or acceptance accounts, and long-term conventions are recorded in repository documentation rather than chat history.
+
+## DEC-018 — Learning hub and interface conventions
+
+The Learning entry is a hub with Continue learning, My courses, and Explore paths; the two-column workspace belongs to one enrollment. Every input carries a clear localized placeholder, password inputs carry an in-input show/hide eye icon, the header grid menu is a grouped mega menu with search and a separate create column, and buttons, menus, and content components carry icons from one consistent inline SVG set where suitable.

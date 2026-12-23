@@ -24,6 +24,7 @@ See [docs/SLICE_1.md](docs/SLICE_1.md) for scope and acceptance criteria.
 - Money may buy presence and tools, never achievements, certificates, milestones, or trust.
 - Evidence carries one of four provenance labels: self-declared, document-checked, confirmed by a related party, or recorded by the system.
 - Brewbase may be introduced inside Brewrise, but it is never mandatory.
+- One person may hold many projects; ownership belongs to the founding team, and each project carries its own visibility, journey, and gates.
 
 ## Stack
 
@@ -37,7 +38,7 @@ Laravel remains the business core. Realtime capabilities are added gradually aro
 
 ## Status
 
-Repository foundation, data model, and monorepo scaffolding are in place. Slice 1 business features have not started yet.
+BR-001 to BR-006 are merged: foundation, data model, monorepo scaffold, session authentication with tenant scoping, learning paths with cohorts and progress, and projects with the Founder-ready gate. BR-UI-001 (Learning hub and interface conventions) is in review. Investor connection (BR-007) starts after interface acceptance.
 
 ## Local development
 
@@ -47,9 +48,14 @@ Docker Compose runs MySQL, the Laravel API, and the Next.js web app:
 docker compose up --build
 ```
 
+Local ports (chosen to avoid collisions with other local stacks):
+
 - Web: http://localhost:3003/en and http://localhost:3003/vi
-- API health: http://localhost:8000/api/health
-- API documentation: http://localhost:8000/docs/api
+- API health: http://127.0.0.1:8003/api/health
+- API documentation: http://127.0.0.1:8003/docs/api
+- MySQL: `127.0.0.1:3313` (database `brewrise`, user `brewrise`), bound to localhost only for database tools.
+
+Container ports stay standard (web 3000, API 8000, MySQL 3306); only host mappings differ. The web image bakes the internal API address `http://api:8000` at build time, so after changing API addressing the web image must be rebuilt. The API entrypoint runs migrations on every boot and seeds sample data only into an empty database, so restarts never reset acceptance data. Rebuild one service with `docker compose up -d --build web` or `docker compose up -d --build api`. Container logs: `docker compose logs --tail=80 api` (or `web`, `mysql`).
 
 Without Docker, the API and web app run separately:
 
@@ -84,4 +90,10 @@ Seed data creates sample accounts for acceptance checks. Every sample account us
 | Second Learner | learner2@brewrise.test |
 | Founder-ready sample founder | founder-ready@brewrise.test |
 
-Run `php artisan migrate --seed` inside `apps/api` after configuring the database connection.
+Run `php artisan migrate --seed` inside `apps/api` after configuring the database connection. Under Docker Compose the entrypoint migrates and seeds automatically; the learner sample account lands on the Learning hub with one in-progress course.
+
+## Development workflow
+
+- Feature work happens on a separate branch and merges through a pull request after approval. Direct pushes to the main branch are not used for feature work.
+- Long-term conventions live in repository documentation: product and architecture decisions in [DECISIONS.md](DECISIONS.md), interface rules in [docs/UI_GUIDELINES.md](docs/UI_GUIDELINES.md), scope in [docs/SLICE_1.md](docs/SLICE_1.md), and task state in [TASK.md](TASK.md). Changes to ports, build steps, seed data, or acceptance accounts update the run documentation in the same change.
+- Repository documentation uses neutral wording only: no personal names, pronouns, or machine-specific details.
