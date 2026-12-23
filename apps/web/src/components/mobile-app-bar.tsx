@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Link, usePathname } from "@/i18n/navigation";
-import { BookIcon, CompassIcon, DashboardIcon, LayersIcon, RocketIcon, UserIcon } from "./icons";
+import { BookIcon, CompassIcon, DashboardIcon, LayersIcon, RocketIcon, UserIcon, UsersIcon } from "./icons";
 import { useDismiss } from "./ui";
 import { LanguageSwitcher } from "./language-switcher";
 import type { UserSnapshot } from "@/lib/auth";
@@ -33,6 +33,7 @@ export function MobileAppBar({ initialSnapshot = null }: { initialSnapshot?: Use
     { label: t("explorePaths"), desc: t("explorePathsDesc"), href: "/learning/explore", Icon: CompassIcon },
     { label: t("profile"), desc: t("profileDesc"), href: profileHref, Icon: UserIcon },
     { label: t("dashboard"), desc: t("dashboardDesc"), href: "/me", Icon: DashboardIcon },
+    { label: t("switchRole"), desc: t("switchRoleDesc"), href: "/me/switch", Icon: UsersIcon },
     { label: t("createProject"), desc: t("createProjectDesc"), href: "/projects", Icon: RocketIcon },
   ];
 

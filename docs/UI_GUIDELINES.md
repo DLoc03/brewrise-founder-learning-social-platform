@@ -53,7 +53,7 @@ English is the default locale and Vietnamese is supported from the start. Interf
 ## Roles, avatars, and personal dashboards
 
 - Role wording is user-facing, never raw keys: the avatar dropdown says "Switch role", lists localized role names (Learner, Mentor, Instructor, Investor, Organization admin, Platform admin), and shows the organization name as secondary detail for organization memberships.
-- Each role has a pre-designed avatar in one consistent flat style (`apps/web/src/components/role-avatar.tsx`): a faceless bust portrait on a solid vibrant background, simple geometric shapes, subtle two-tone shading, and a soft shadow ellipse at the base. Roles differ by background colour, clothing, hair, and one readable accent (graduation cap, glasses, board, coin/chart, keycard, shield) so they stay distinguishable at 32px. Avatars are never generated from a person's name initial or a colour hash. The header avatar, dropdown summary, role-switch rows, and member lists all use the role artwork for the acting role.
+- Each role has a pre-designed avatar in one consistent flat style (`apps/web/src/components/role-avatar.tsx`): a faceless bust portrait on a solid vibrant background, simple geometric shapes, subtle two-tone shading, and a soft shadow ellipse at the base. Roles differ by background colour, clothing, hair, and in-figure details (graduation cap, glasses, tie, keycard) so they stay distinguishable at 32px. Avatars are never generated from a person's name initial or a colour hash. The header avatar, dropdown summary, role-switch rows, and member lists all use the role artwork for the acting role.
 - Every role has a personal management page under `/me/{role}` (personal overview at `/me`): Learner tracks joined courses, progress, and journey; Instructor tracks teaching organizations, paths, cohorts, and the review queue; Mentor tracks invited projects; Investor tracks the portfolio (honest coming state until investor connection ships) and Founder-ready projects; Organization admin tracks managed organizations and members; Platform admin tracks platform overview. Dashboards show real API data only — empty or coming states instead of invented numbers. Switching role in the avatar dropdown lands on that role's dashboard.
 
 ## Language switcher
@@ -69,7 +69,7 @@ English is the default locale and Vietnamese is supported from the start. Interf
 
 ## Role switching without repetition
 
-- The avatar dropdown lists main roles only, one row per role. Organization memberships nest under their role as a compact scope picker, so many organizations never repeat role rows or bloat the menu. The server validates every acting context against stored memberships before accepting it; tenant scope fails closed.
+- The avatar dropdown lists main roles only, one row per role, with an organization count as secondary detail. No stacked nested expansion: choosing a role that spans several organizations opens a dedicated organization picker page (`/me/switch/{role}`), and mobile role switching opens a dedicated role picker page (`/me/switch`). Single-organization and global roles switch directly. The management page carries no direct role-switching controls. The server validates every acting context against stored memberships before accepting it; tenant scope fails closed.
 
 ## Learning content diversity and path detail
 
@@ -88,7 +88,7 @@ English is the default locale and Vietnamese is supported from the start. Interf
 
 - Every main route carries localized EN/VI page title and description metadata with OpenGraph and Twitter basics; titles use the `%s | Brewrise` template except the showcase home title.
 - The favicon/app icon is the Br mark: navy rounded box, white Br, small amber dot (`apps/web/src/app/icon.svg`), wired through Next metadata icons.
-- Role avatars are a pre-designed set in the flat faceless bust style: solid vibrant background per role, geometric shapes, two-tone shading, soft base shadow, and a small role badge accent, drawn as SVG components. Avatars are never generated from a person's name, initials, or a colour hash.
+- Role avatars are a pre-designed set in the flat faceless bust style: solid vibrant background per role, geometric shapes, two-tone shading, soft base shadow, drawn as SVG components with an empty corner reserved for a future user-chosen earned-badge mini and avatar frame. Avatars are never generated from a person's name, initials, or a colour hash.
 
 ## Mobile app bar
 
@@ -108,7 +108,7 @@ Every route reserves its final geometry while loading, following the YouTube/Fac
 
 ## Public profile versus personal management
 
-The public social profile (`/profile/{id}`) is the LinkedIn-like evidence surface other people view: identity, role capabilities, badges with trust labels and provenance, external credentials, projects, organizations, and journey timeline. The personal management page (`/me`) is where the account owner tracks courses, projects, and role data. Navigation labels keep the two distinct: Profile opens the public profile, My dashboard opens management. Only the owner sees edit controls on a profile, and the API enforces owner-only editing regardless of interface state.
+The public social profile (`/profile/{id}`) is the LinkedIn-like evidence surface other people view: identity, role capabilities, achievements, projects, organizations, and journey timeline. Achievements use pill tabs in one container — Brewrise achievements (earned badges) and personal achievements (owner-listed external credentials) — and provenance labels appear only inside badge details. User-facing copy names Brewrise, never an abstract system. The personal management page (`/me`) is where the account owner tracks courses, projects, and role data. Navigation labels keep the two distinct: Profile opens the public profile, My dashboard opens management. Only the owner sees edit controls on a profile, with the edit action prominent under the headline, and the API enforces owner-only editing regardless of interface state. Platform rules live on the terms page (`/terms`); profile screens carry a dismissible Brewbase introduction in the social zone instead of explainer cards.
 
 ## Static text first
 

@@ -12,11 +12,11 @@ export default async function Loading() {
         roles: t("roles"),
         organizations: t("organizations"),
         badges: t("badges"),
-        credentials: t("credentials"),
         projects: t("projects"),
         journey: t("journey"),
-        reputationTitle: t("reputationTitle"),
-        reputationBody: t("reputationBody"),
+        brewbaseEyebrow: t("brewbaseEyebrow"),
+        brewbaseTitle: t("brewbaseTitle"),
+        brewbaseBody: t("brewbaseBody"),
       }}
     />
   );

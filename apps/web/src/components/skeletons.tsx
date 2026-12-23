@@ -563,11 +563,11 @@ export type ProfileShellCopy = {
   roles: string;
   organizations: string;
   badges: string;
-  credentials: string;
   projects: string;
   journey: string;
-  reputationTitle: string;
-  reputationBody: string;
+  brewbaseEyebrow: string;
+  brewbaseTitle: string;
+  brewbaseBody: string;
 };
 
 /** /profile/{id}: static section titles paint; identity data skeleton. */
@@ -594,7 +594,7 @@ export function ProfileShell({ copy }: { copy: ProfileShellCopy }) {
       </section>
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-6">
-          {[copy.about, copy.badges, copy.credentials, copy.projects, copy.journey].map((title) => (
+          {[copy.about, copy.badges, copy.projects, copy.journey].map((title) => (
             <section key={title} className="rounded-[1.75rem] bg-white p-6">
               <StaticSectionTitle title={title} />
               <DelayedSkeleton>
@@ -620,8 +620,9 @@ export function ProfileShell({ copy }: { copy: ProfileShellCopy }) {
             </section>
           ))}
           <section className="rounded-[1.75rem] bg-navy p-6 text-white">
-            <h2 className="text-lg font-bold">{copy.reputationTitle}</h2>
-            <p className="mt-2 text-sm leading-6 text-white/85">{copy.reputationBody}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-amber-brand">{copy.brewbaseEyebrow}</p>
+            <h2 className="mt-2 text-lg font-bold">{copy.brewbaseTitle}</h2>
+            <p className="mt-2 text-sm leading-6 text-white/85">{copy.brewbaseBody}</p>
           </section>
         </aside>
       </div>

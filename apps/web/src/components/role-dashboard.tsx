@@ -12,11 +12,11 @@ import {
 } from "@/lib/auth";
 import { fetchMyLearning, fetchPaths, type Enrollment, type LearningPath } from "@/lib/learning";
 import { fetchProjects, type ProjectLists } from "@/lib/projects";
-import { ArrowRightIcon, AwardIcon, BookIcon, BuildingIcon, ChartIcon, FlagIcon, PlayIcon, RocketIcon, ShieldIcon, UserIcon } from "./icons";
+import { ArrowRightIcon, AwardIcon, BookIcon, BuildingIcon, ChartIcon, FlagIcon, PlayIcon, RocketIcon, ShieldIcon, UserIcon, UsersIcon } from "./icons";
 import { InstructorQueue } from "./instructor-queue";
 import { InvestorPipeline } from "./investor-pipeline";
 import { EnrollmentCard, SectionHeader } from "./learning-cards";
-import { RoleAvatar, RoleIcon, membershipRoleKey, roleDashboardHref, type RoleKey } from "./role-avatar";
+import { RoleAvatar, RoleIcon, membershipRoleKey, type RoleKey } from "./role-avatar";
 import { DashboardShell } from "./skeletons";
 import { ownProfileHref } from "@/lib/profile";
 
@@ -158,24 +158,15 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
               ) : null}
             </p>
           ) : null}
+          <Link
+            href="/me/switch"
+            className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white md:hidden"
+          >
+            <UsersIcon className="h-4 w-4" />
+            {nav("switchRole")}
+          </Link>
         </div>
       </div>
-
-      <nav className="mt-5 flex min-h-10 flex-wrap gap-2" aria-label={t("myRoles")}>
-        {mine.map((item) => (
-          <Link
-            key={item}
-            href={roleDashboardHref(item)}
-            scroll={false}
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${
-              item === role ? "bg-navy text-white" : "bg-white text-navy hover:bg-navy hover:text-white"
-            }`}
-          >
-            <RoleIcon role={item} className="h-4 w-4" />
-            {roles(item)}
-          </Link>
-        ))}
-      </nav>
 
       {message ? <p role="status" className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 rounded-2xl bg-navy px-4 py-3 text-sm font-medium text-white shadow-xl shadow-navy/20 sm:inset-x-auto sm:right-6 md:bottom-6">{message}</p> : null}
 
@@ -188,14 +179,13 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
           <SectionHeader icon={<AwardIcon className="h-5 w-5 text-navy" />} title={t("myRoles")} />
           <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {mine.filter((item) => item !== "personal").map((item) => (
-              <Link key={item} href={roleDashboardHref(item)} className="flex items-center gap-4 rounded-[1.75rem] bg-white p-5 hover:bg-mist">
+              <article key={item} className="flex items-center gap-4 rounded-[1.75rem] bg-white p-5">
                 <RoleAvatar role={item} size="lg" label={roles(item)} />
                 <span className="flex-1">
                   <span className="block text-lg font-bold text-ink">{roles(item)}</span>
                   <span className="mt-0.5 block text-sm text-ink/60">{t(`roleDesc.${item}`)}</span>
                 </span>
-                <ArrowRightIcon className="h-5 w-5 text-navy" />
-              </Link>
+              </article>
             ))}
           </div>
           {mine.length <= 1 ? <div className="mt-4"><EmptyNote text={t("noRolesYet")} /></div> : null}

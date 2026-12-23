@@ -11,19 +11,16 @@ import {
   EyeIcon,
   FlagIcon,
   RocketIcon,
-  ShieldIcon,
-  TagIcon,
   UserIcon,
   UsersIcon,
 } from "@/components/icons";
-import { ProfileBadges } from "@/components/profile-badges";
-import { ProfileAddCredential, ProfileEditForm } from "@/components/profile-owner";
+import { BREWBASE_BANNER_COOKIE, BrewbaseBanner } from "@/components/brewbase-banner";
+import { ProfileAchievements } from "@/components/profile-achievements";
+import { ProfileEditForm } from "@/components/profile-owner";
 import { RoleAvatar, RoleIcon, isRoleKey, type RoleKey } from "@/components/role-avatar";
-import { TrustChip } from "@/components/trust-chip";
 import { pageMetadata } from "@/lib/metadata";
 import {
   fetchProfileServer,
-  isTrustLabel,
   type ProfileFetchResult,
   type PublicProfile,
 } from "@/lib/profile";
@@ -114,11 +111,10 @@ function Section({
 
 export default async function ProfilePage({ params }: { params: Promise<Params> }) {
   const { locale, id } = await params;
-  const [t, roles, dashboard, trust, result] = await Promise.all([
+  const [t, roles, dashboard, result] = await Promise.all([
     getTranslations({ locale, namespace: "profile" }),
     getTranslations({ locale, namespace: "roles" }),
     getTranslations({ locale, namespace: "dashboard" }),
-    getTranslations({ locale, namespace: "projects" }),
     loadProfile(id),
   ]);
 
@@ -155,12 +151,12 @@ export default async function ProfilePage({ params }: { params: Promise<Params> 
     );
   }
 
+  const cookieStore = await cookies();
+  const bannerDismissed = cookieStore.get(BREWBASE_BANNER_COOKIE)?.value === "1";
   const profile: PublicProfile = result.profile;
   const canEdit = profile.is_owner && profile.can_edit;
   const knownRoles = profile.roles.filter((item) => isRoleKey(item.role));
   const primaryRole: RoleKey = (knownRoles[0]?.role as RoleKey | undefined) ?? "personal";
-  const trustLabel = (value: string | null) =>
-    isTrustLabel(value) ? trust(`trust.${value}`) : "";
   const formatDate = (value: string | null) => {
     if (!value) return null;
     const date = new Date(value);
@@ -211,8 +207,13 @@ export default async function ProfilePage({ params }: { params: Promise<Params> 
                   </span>
                 ))}
               </p>
+              {canEdit ? (
+                <div className="mt-4">
+                  <ProfileEditForm profile={profile} />
+                  <p className="mt-2 text-xs text-ink/55">{t("editHint")}</p>
+                </div>
+              ) : null}
             </div>
-            {canEdit ? <ProfileEditForm profile={profile} /> : null}
           </div>
 
           {knownRoles.length > 0 ? (
@@ -255,39 +256,13 @@ export default async function ProfilePage({ params }: { params: Promise<Params> 
           </Section>
 
           <Section icon={<AwardIcon className="h-5 w-5 text-navy" />} title={t("badges")}>
-            <ProfileBadges badges={profile.badges} locale={locale} />
-          </Section>
-
-          <Section icon={<BookIcon className="h-5 w-5 text-navy" />} title={t("credentials")}>
-            {profile.credentials.length === 0 ? (
-              <p className="mt-3 text-sm text-ink/60">{t("credentialsEmpty")}</p>
-            ) : (
-              <ul className="mt-4 space-y-3">
-                {profile.credentials.map((credential) => (
-                  <li key={credential.id} className="rounded-3xl bg-mist p-5">
-                    <p className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-ink">{credential.title}</span>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-navy">
-                        <TagIcon className="h-3.5 w-3.5" />
-                        {t("external")}
-                      </span>
-                      <TrustChip
-                        trustLabel={credential.trust_label}
-                        label={trustLabel(credential.trust_label)}
-                      />
-                    </p>
-                    <p className="mt-1.5 text-sm text-ink/60">
-                      {credential.issuer}
-                      {credential.issuer && formatDate(credential.issued_on) ? " · " : ""}
-                      {formatDate(credential.issued_on)
-                        ? t("issuedOn", { date: formatDate(credential.issued_on)! })
-                        : ""}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {canEdit ? <ProfileAddCredential userId={profile.id} /> : null}
+            <ProfileAchievements
+              badges={profile.badges}
+              credentials={profile.credentials}
+              locale={locale}
+              canEdit={canEdit}
+              userId={profile.id}
+            />
           </Section>
 
           <Section icon={<RocketIcon className="h-5 w-5 text-navy" />} title={t("projects")}>
@@ -337,7 +312,6 @@ export default async function ProfilePage({ params }: { params: Promise<Params> 
                     </span>
                     <p className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-ink">{item.title}</span>
-                      <TrustChip trustLabel={item.trust_label} label={trustLabel(item.trust_label)} />
                     </p>
                     {formatDate(item.occurred_at) ? (
                       <p className="mt-0.5 text-xs text-ink/55">{formatDate(item.occurred_at)}</p>
@@ -409,13 +383,7 @@ export default async function ProfilePage({ params }: { params: Promise<Params> 
             )}
           </Section>
 
-          <section className="rounded-[1.75rem] bg-navy p-6 text-white">
-            <h2 className="flex items-center gap-2 text-lg font-bold">
-              <ShieldIcon className="h-5 w-5" />
-              {t("reputationTitle")}
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-white/85">{t("reputationBody")}</p>
-          </section>
+          <BrewbaseBanner initialDismissed={bannerDismissed} />
         </aside>
       </div>
     </main>

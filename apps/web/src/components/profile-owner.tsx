@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { addCredential, updateProfile, type PublicProfile } from "@/lib/profile";
-import { CheckIcon, PlusIcon, SettingsIcon } from "./icons";
+import { CheckIcon, PencilIcon, PlusIcon } from "./icons";
 import { Select, btnOutline, btnPrimary } from "./ui";
 
 const inputClass =
@@ -66,9 +66,9 @@ export function ProfileEditForm({ profile }: { profile: PublicProfile }) {
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className={btnPrimary}
+        className={`${btnPrimary} min-h-11 px-5`}
       >
-        <SettingsIcon className="h-4 w-4" />
+        <PencilIcon className="h-4 w-4" />
         {t("edit")}
       </button>
       {message && !open ? (

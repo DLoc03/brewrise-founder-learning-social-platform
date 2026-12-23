@@ -43,3 +43,4 @@ export const ChevronDownIcon = base(<path d="m5 9 7 7 7-7" />);
 export const StarIcon = base(<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" />);
 export const TagIcon = base(<><path d="M3.5 12.5v-9h9L21 12l-8.5 8.5z" /><circle cx="8" cy="8" r="1.6" /></>);
 export const QuoteIcon = base(<path d="M5 17c-1.2-1-2-2.6-2-4.5C3 8.6 5.6 5.6 9.5 4.5l.8 2C7.8 7.4 6.6 8.8 6.4 10.5H9v6.5H5Zm10 0c-1.2-1-2-2.6-2-4.5 0-3.9 2.6-6.9 6.5-7.9l.8 2c-2.5.9-3.7 2.3-3.9 4H19v6.5h-4Z" />);
+export const PencilIcon = base(<><path d="M17 3.5a2.8 2.8 0 0 1 4 4L8 20.5l-5 1 1-5z" /><path d="m14.5 6 4 4" /></>);
