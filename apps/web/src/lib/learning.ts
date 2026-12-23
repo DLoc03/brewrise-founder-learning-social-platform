@@ -75,8 +75,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export async function fetchPaths(): Promise<LearningPath[]> {
-  const data = await request<{ learning_paths: LearningPath[] }>("/api/learning-paths");
-  return data.learning_paths;
+  const data = await request<{ learning_paths?: LearningPath[] }>("/api/learning-paths");
+  const paths = Array.isArray(data?.learning_paths) ? data.learning_paths : [];
+  return paths.filter((path) => path && typeof path.id === "number" && path.organization?.name);
 }
 
 export async function fetchPath(id: number): Promise<LearningPath> {
@@ -85,8 +86,20 @@ export async function fetchPath(id: number): Promise<LearningPath> {
 }
 
 export async function fetchMyLearning(): Promise<Enrollment[]> {
-  const data = await request<{ enrollments: Enrollment[] }>("/api/learning/my");
-  return data.enrollments;
+  const data = await request<{ enrollments?: Enrollment[] }>("/api/learning/my");
+  const enrollments = Array.isArray(data?.enrollments) ? data.enrollments : [];
+  // Drop malformed rows and default progress so one bad record cannot white-screen the hub.
+  return enrollments
+    .filter((item) => item?.cohort?.learning_path?.organization?.name)
+    .map((item) => ({
+      ...item,
+      progress: item.progress ?? {
+        lessons_total: 0, lessons_completed: 0, assignments_total: 0,
+        assignments_approved: 0, percent: 0, completed: false, next_missing: null,
+      },
+      completed_lesson_ids: Array.isArray(item.completed_lesson_ids) ? item.completed_lesson_ids : [],
+      submissions: Array.isArray(item.submissions) ? item.submissions : [],
+    }));
 }
 
 export async function enroll(cohortId: number): Promise<void> {

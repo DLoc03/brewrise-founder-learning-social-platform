@@ -20,6 +20,13 @@ export type CurrentUser = {
   acting_context: ActingContext;
 };
 
+/** Fired after login/register/logout/context switch so layout-level UI refreshes. */
+export const AUTH_CHANGED_EVENT = "brewrise:auth-changed";
+
+export function notifyAuthChanged(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
+}
+
 function csrfToken(): string {
   const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
   return match ? decodeURIComponent(match[1]) : "";
@@ -50,8 +57,19 @@ export async function fetchMe(): Promise<CurrentUser | null> {
     headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
   });
   if (!response.ok) return null;
-  const data = (await response.json()) as { user: CurrentUser };
-  return data.user;
+  const data = (await response.json()) as { user?: CurrentUser | null };
+  const user = data?.user;
+  if (!user || typeof user !== "object") return null;
+  // Normalize shape so a partial payload degrades gracefully instead of crashing UI.
+  return {
+    ...user,
+    role_profiles: Array.isArray(user.role_profiles) ? user.role_profiles : [],
+    organization_memberships: Array.isArray(user.organization_memberships)
+      ? user.organization_memberships.filter((item) => item?.organization?.name)
+      : [],
+    is_platform_admin: Boolean(user.is_platform_admin),
+    acting_context: user.acting_context?.type ? user.acting_context : { type: "personal" },
+  };
 }
 
 export async function login(email: string, secret: string): Promise<CurrentUser> {
@@ -62,6 +80,7 @@ export async function login(email: string, secret: string): Promise<CurrentUser>
     method: "POST",
     body: JSON.stringify(payload),
   });
+  notifyAuthChanged();
   return data.user;
 }
 
@@ -74,12 +93,14 @@ export async function register(name: string, email: string, secret: string, loca
     method: "POST",
     body: JSON.stringify(payload),
   });
+  notifyAuthChanged();
   return data.user;
 }
 
 export async function logout(): Promise<void> {
   await ensureCsrf();
   await request("/api/auth/logout", { method: "POST" });
+  notifyAuthChanged();
 }
 
 export async function switchContext(context: ActingContext): Promise<ActingContext> {
@@ -88,6 +109,7 @@ export async function switchContext(context: ActingContext): Promise<ActingConte
     method: "POST",
     body: JSON.stringify(context),
   });
+  notifyAuthChanged();
   return data.acting_context;
 }
 

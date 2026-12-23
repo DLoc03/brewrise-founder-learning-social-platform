@@ -2,8 +2,8 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { Link, useRouter } from "@/i18n/navigation";
-import { fetchMe, logout, switchContext, type ActingContext, type CurrentUser } from "@/lib/auth";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { AUTH_CHANGED_EVENT, fetchMe, logout, switchContext, type ActingContext, type CurrentUser } from "@/lib/auth";
 import { CheckIcon, DashboardIcon, LogoutIcon, UserIcon } from "./icons";
 import { LanguageSwitcher } from "./language-switcher";
 import { Select, useDismiss } from "./ui";
@@ -31,11 +31,11 @@ function roleGroups(user: CurrentUser): RoleGroup[] {
     return groups.get(role)!;
   };
   ensure("personal").main = { context: { type: "personal" }, role: "personal" };
-  for (const profile of user.role_profiles) {
+  for (const profile of user.role_profiles ?? []) {
     const role = contextRoleKey({ type: "role", role: profile.role });
     ensure(role).main = { context: { type: "role", role: profile.role }, role };
   }
-  for (const membership of user.organization_memberships) {
+  for (const membership of user.organization_memberships ?? []) {
     const role = membershipRoleKey(membership.membership_role);
     ensure(role).organizations.push({
       context: {
@@ -56,16 +56,35 @@ function roleGroups(user: CurrentUser): RoleGroup[] {
 export function AccountMenu() {
   const t = useTranslations("auth");
   const roles = useTranslations("roles");
+  const tLearning = useTranslations("learning");
   const router = useRouter();
+  const pathname = usePathname();
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState(false);
   const [expandedRole, setExpandedRole] = useState<RoleKey | null>(null);
   const menuRef = useDismiss(open, () => setOpen(false));
 
+  // The header lives in the layout and survives client navigation, so auth
+  // state must refresh on route change and on explicit auth events
+  // (login/register/logout/context switch), not only on first mount.
   useEffect(() => {
-    fetchMe().then(setUser).finally(() => setLoaded(true));
-  }, []);
+    let cancelled = false;
+    const refresh = () => {
+      fetchMe()
+        .then((me) => { if (!cancelled) setUser(me); })
+        .catch(() => { if (!cancelled) setUser(null); })
+        .finally(() => { if (!cancelled) setLoaded(true); });
+    };
+    refresh();
+    window.addEventListener(AUTH_CHANGED_EVENT, refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(AUTH_CHANGED_EVENT, refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [pathname]);
 
   if (!loaded) return <span className="h-10 w-10 rounded-full bg-mist" aria-hidden />;
   if (!user) {
@@ -81,11 +100,10 @@ export function AccountMenu() {
   }
 
   const groups = roleGroups(user);
-  const tLearning = useTranslations("learning");
   const currentRole = contextRoleKey(user.acting_context);
   const currentDetail =
     user.acting_context.type === "organization"
-      ? user.organization_memberships.find(
+      ? (user.organization_memberships ?? []).find(
           (item) =>
             item.organization_id === (user.acting_context as { organization_id: number }).organization_id &&
             item.membership_role === (user.acting_context as { membership_role: string }).membership_role,

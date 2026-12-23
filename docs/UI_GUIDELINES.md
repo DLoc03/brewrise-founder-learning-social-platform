@@ -82,3 +82,10 @@ English is the default locale and Vietnamese is supported from the start. Interf
 ## Delivery reporting
 
 - Every finished task is delivered with an overview report. When acceptance is needed, an acceptance checklist accompanies the delivery, with concrete actions and expected results per item, sample accounts up front, and known limitations listed separately from defects.
+
+
+## Metadata, favicon, and role avatars
+
+- Every main route carries localized EN/VI page title and description metadata with OpenGraph and Twitter basics; titles use the `%s | Brewrise` template except the showcase home title.
+- The favicon/app icon is the Br mark: navy rounded box, white Br, small amber dot (`apps/web/src/app/icon.svg`), wired through Next metadata icons.
+- Role avatars are a pre-designed set, one richer fixed scene per role (gradient backdrop, motif, clothing, prop, emblem) as SVG components. Avatars are never generated from a person's name, initials, or a colour hash.

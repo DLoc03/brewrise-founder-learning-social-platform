@@ -94,6 +94,6 @@ Run `php artisan migrate --seed` inside `apps/api` after configuring the databas
 
 ## Development workflow
 
-- Feature work happens on a separate branch and merges through a pull request after approval. Direct pushes to the main branch are not used for feature work.
+- Each task gets its own new branch, waits for acceptance, and merges through a pull request only after acceptance passes (one task, one branch). Direct pushes to the main branch are not used for feature work.
 - Long-term conventions live in repository documentation: product and architecture decisions in [DECISIONS.md](DECISIONS.md), interface rules in [docs/UI_GUIDELINES.md](docs/UI_GUIDELINES.md), scope in [docs/SLICE_1.md](docs/SLICE_1.md), and task state in [TASK.md](TASK.md). Changes to ports, build steps, seed data, or acceptance accounts update the run documentation in the same change.
 - Repository documentation uses neutral wording only: no personal names, pronouns, or machine-specific details.

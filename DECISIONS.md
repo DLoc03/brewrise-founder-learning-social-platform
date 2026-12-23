@@ -66,7 +66,7 @@ The Founder-ready gate opens only when all five conditions pass: foundation lear
 
 ## DEC-017 — Branch and pull-request workflow
 
-Feature work happens on a separate branch and merges through a pull request after approval. Direct pushes to the main branch are not used for feature work. Run and setup documentation stays current with every change that affects local ports, build steps, seed data, or acceptance accounts, and long-term conventions are recorded in repository documentation rather than chat history.
+Each task gets its own new branch, waits for acceptance, and merges through a pull request only after acceptance passes (one task, one branch). Feature work happens on a separate branch and merges through a pull request after approval. Direct pushes to the main branch are not used for feature work. Run and setup documentation stays current with every change that affects local ports, build steps, seed data, or acceptance accounts, and long-term conventions are recorded in repository documentation rather than chat history.
 
 ## DEC-018 — Learning hub and interface conventions
 

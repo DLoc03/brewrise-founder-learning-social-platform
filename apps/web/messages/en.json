@@ -344,5 +344,10 @@
     "publicPaths": "Public paths",
     "organizations": "Organizations",
     "platformComing": "Approvals, moderation and audit log arrive with platform administration (BR-009). Counts above come from live public data."
+  },
+  "errorPage": {
+    "title": "Something went wrong",
+    "body": "This page could not be displayed. Your account and data are unchanged; try again in a moment.",
+    "retry": "Try again"
   }
 }

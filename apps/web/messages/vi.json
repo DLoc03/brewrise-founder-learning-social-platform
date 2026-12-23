@@ -344,5 +344,10 @@
     "publicPaths": "Lộ trình công khai",
     "organizations": "Tổ chức",
     "platformComing": "Phê duyệt, kiểm duyệt và nhật ký kiểm toán đến cùng quản trị nền tảng (BR-009). Số liệu trên lấy từ dữ liệu công khai thật."
+  },
+  "errorPage": {
+    "title": "Đã xảy ra lỗi",
+    "body": "Trang này chưa hiển thị được. Tài khoản và dữ liệu vẫn nguyên; vui lòng thử lại sau ít phút.",
+    "retry": "Thử lại"
   }
 }
