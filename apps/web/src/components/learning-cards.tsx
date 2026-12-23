@@ -1,10 +1,20 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
 import type { Enrollment, LearningPath } from "@/lib/learning";
-import { ArrowRightIcon, BuildingIcon, CheckIcon, FlagIcon, LayersIcon, PlayIcon } from "./icons";
+import { ArrowRightIcon, BuildingIcon, CheckIcon, FlagIcon, LayersIcon, PlayIcon, TagIcon } from "./icons";
+import { ConfirmDialog, ExploreLink, btnPrimary, linkButton } from "./ui";
+
+/** Localized display text for a gate key; raw keys never reach the screen. */
+export function useGateLabel() {
+  const t = useTranslations("learning");
+  return (gate: string | null | undefined) =>
+    gate && ["starting", "building", "founder_ready", "funded", "verified"].includes(gate)
+      ? t(`gateLabel.${gate}`)
+      : (gate ?? "");
+}
 
 /** Coursera-style section row: title left, Explore + arrow at far right. */
 export function SectionHeader({
@@ -24,15 +34,7 @@ export function SectionHeader({
         {icon}
         {title}
       </h2>
-      {href && actionLabel ? (
-        <Link
-          href={href}
-          className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-navy hover:text-white"
-        >
-          {actionLabel}
-          <ArrowRightIcon className="h-4 w-4" />
-        </Link>
-      ) : null}
+      {href && actionLabel ? <ExploreLink href={href} label={actionLabel} /> : null}
     </div>
   );
 }
@@ -77,22 +79,32 @@ export function EnrollmentCard({ enrollment }: { enrollment: Enrollment }) {
 export function PathCard({
   path,
   enrolled,
+  enrollmentId,
   canEnroll,
   onEnroll,
 }: {
   path: LearningPath;
   enrolled?: boolean;
+  enrollmentId?: number;
   canEnroll: boolean;
   onEnroll?: (cohortId: number) => void;
 }) {
   const t = useTranslations("learning");
+  const gateLabel = useGateLabel();
+  const [confirmCohort, setConfirmCohort] = useState<{ id: number; name: string } | null>(null);
+  const openCohort = path.cohorts?.find((cohort) => cohort.status === "open");
+  const paid = typeof path.price_amount === "number" && path.price_amount > 0;
   return (
     <article className="flex flex-col rounded-[1.75rem] bg-white p-5">
       <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-teal-brand">
         <BuildingIcon className="h-4 w-4" />
         {path.organization.name}
       </p>
-      <h3 className="mt-2 text-lg font-bold text-ink">{path.title}</h3>
+      <h3 className="mt-2 text-lg font-bold text-ink">
+        <Link href={`/learning/path/${path.id}`} className="underline-offset-4 hover:underline">
+          {path.title}
+        </Link>
+      </h3>
       <p className="mt-1 flex-1 text-sm leading-6 text-ink/70">{path.summary}</p>
       <p className="mt-3 flex items-center gap-1.5 text-sm text-ink/60">
         <LayersIcon className="h-4 w-4 text-navy" />
@@ -101,34 +113,64 @@ export function PathCard({
       {path.attainable_gate ? (
         <p className="mt-1.5 flex items-center gap-1.5 text-sm font-medium text-navy">
           <FlagIcon className="h-4 w-4" />
-          {t("attainableGate")}: {path.attainable_gate}
+          {t("attainableGate")}: {gateLabel(path.attainable_gate)}
         </p>
       ) : null}
-      <div className="mt-4 flex flex-wrap gap-2">
+      <p className="mt-1.5 flex items-center gap-1.5 text-sm text-ink/60">
+        <TagIcon className="h-4 w-4 text-navy" />
+        {path.purchased
+          ? t("purchased")
+          : paid
+            ? `${t("priceSlot")}: ${path.price_amount} ${path.price_currency ?? ""} · ${t("paidComing")}`
+            : t("free")}
+      </p>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         {enrolled ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-mist px-3 py-1.5 text-xs font-semibold text-teal-brand">
-            <CheckIcon className="h-3.5 w-3.5" />
-            {t("alreadyEnrolled")}
-          </span>
-        ) : null}
-        {path.cohorts?.map((cohort) =>
-          cohort.status === "open" && canEnroll && !enrolled ? (
-            <button
-              key={cohort.id}
-              type="button"
-              onClick={() => onEnroll?.(cohort.id)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white"
-            >
-              <PlayIcon className="h-4 w-4" />
-              {t("enroll")}: {cohort.name}
-            </button>
-          ) : (
-            <span key={cohort.id} className="rounded-full bg-mist px-3 py-1.5 text-xs font-semibold text-ink/60">
-              {cohort.name} · {cohort.status === "open" ? t("cohortOpen") : t("cohortClosed")}
+          <>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-mist px-3 py-1.5 text-xs font-semibold text-teal-brand">
+              <CheckIcon className="h-3.5 w-3.5" />
+              {t("alreadyEnrolled")}
             </span>
-          ),
-        )}
+            {enrollmentId ? (
+              <Link href={`/learning/${enrollmentId}`} className={btnPrimary}>
+                <PlayIcon className="h-4 w-4" />
+                {t("enterCourse")}
+              </Link>
+            ) : null}
+          </>
+        ) : openCohort && canEnroll && !paid ? (
+          <button type="button" onClick={() => setConfirmCohort(openCohort)} className={btnPrimary}>
+            <PlayIcon className="h-4 w-4" />
+            {t("quickEnroll")}
+          </button>
+        ) : null}
+        <Link href={`/learning/path/${path.id}`} className={linkButton}>
+          {t("viewDetails")}
+          <ArrowRightIcon className="h-4 w-4" />
+        </Link>
+        {!openCohort ? (
+          <span className="rounded-full bg-mist px-3 py-1.5 text-xs font-semibold text-ink/60">{t("cohortClosed")}</span>
+        ) : null}
       </div>
+      <ConfirmDialog
+        open={Boolean(confirmCohort)}
+        title={t("confirmEnrollTitle")}
+        confirmLabel={t("confirm")}
+        cancelLabel={t("cancel")}
+        onCancel={() => setConfirmCohort(null)}
+        onConfirm={() => {
+          if (confirmCohort) onEnroll?.(confirmCohort.id);
+          setConfirmCohort(null);
+        }}
+      >
+        {confirmCohort
+          ? t("confirmEnrollBody", {
+              cohort: confirmCohort.name,
+              organization: path.organization.name,
+              gate: gateLabel(path.attainable_gate),
+            })
+          : null}
+      </ConfirmDialog>
     </article>
   );
 }

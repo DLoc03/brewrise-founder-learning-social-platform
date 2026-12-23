@@ -75,3 +75,11 @@ The Learning entry is a hub with Continue learning, a small joined-course previe
 ## DEC-019 — Role identity and personal dashboards
 
 Role switching uses localized role names, never raw keys. Each role has pre-designed avatar artwork; name-initial or colour-generated avatars are not used. Every role has a personal management page under `/me/{role}` fed by real API data, with honest empty or coming states where a later slice owns the data (investor portfolio, platform approvals and audit). EN/VI language switching lives in the avatar dropdown, with a compact header switch for guests, preserves the current path, and persists locally until an account-locale endpoint exists.
+
+## DEC-020 — Hybrid enrollment and paid-course readiness
+
+A course card opens the path detail page and official enrollment happens there. Quick-enroll on a card is allowed only for an open cohort when not yet enrolled, behind a confirmation summary. Enrolled cards show Enter course. Paid courses are part of the long-term design: price or free, purchased state, and call-to-action variants are designed into cards and detail pages from the start, while checkout ships only when real payment exists. Payment buys learning access and tools, never certificates, badges, or reputation.
+
+## DEC-021 — Interface interaction conventions
+
+Dropdowns close on outside click and Escape. Selects and menus use shadcn/ui-style primitives instead of raw HTML appearance. Buttons use a pointer cursor; section Explore actions are underlined-on-hover link-buttons. Raw enum keys never render as user-facing text. Role switching lists main roles once, with organization scope nested under the role. Every finished task ships an overview report, plus an acceptance checklist when acceptance is needed.

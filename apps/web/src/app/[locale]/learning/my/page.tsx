@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { ArrowLeftIcon, BookIcon, PlayIcon, SearchIcon } from "@/components/icons";
 import { EnrollmentCard } from "@/components/learning-cards";
+import { Select } from "@/components/ui";
 import { fetchMe, type CurrentUser } from "@/lib/auth";
 import { fetchMyLearning, type Enrollment } from "@/lib/learning";
 
@@ -79,27 +80,15 @@ export default function MyCoursesPage() {
             </label>
             <label className="flex items-center gap-2 text-sm font-medium text-ink/70">
               {t("filterStatus")}
-              <select value={status} onChange={(event) => setStatus(event.target.value as StatusFilter)} className="rounded-full bg-mist px-3 py-2.5 text-sm font-semibold text-navy outline-none">
-                <option value="all">{t("filterAll")}</option>
-                <option value="in_progress">{t("filterInProgress")}</option>
-                <option value="completed">{t("filterCompleted")}</option>
-              </select>
+              <Select ariaLabel={t("filterStatus")} value={status} onChange={(v) => setStatus(v as StatusFilter)} options={[{ value: "all", label: t("filterAll") }, { value: "in_progress", label: t("filterInProgress") }, { value: "completed", label: t("filterCompleted") }]} />
             </label>
             <label className="flex items-center gap-2 text-sm font-medium text-ink/70">
               {t("organization")}
-              <select value={organization} onChange={(event) => setOrganization(event.target.value)} className="rounded-full bg-mist px-3 py-2.5 text-sm font-semibold text-navy outline-none">
-                <option value="all">{t("filterAll")}</option>
-                {organizations.map((item) => (
-                  <option key={item.id} value={item.id}>{item.name}</option>
-                ))}
-              </select>
+              <Select ariaLabel={t("organization")} value={organization} onChange={setOrganization} options={[{ value: "all", label: t("filterAll") }, ...organizations.map((item) => ({ value: String(item.id), label: item.name }))]} />
             </label>
             <label className="flex items-center gap-2 text-sm font-medium text-ink/70">
               {t("sortBy")}
-              <select value={sort} onChange={(event) => setSort(event.target.value as SortKey)} className="rounded-full bg-mist px-3 py-2.5 text-sm font-semibold text-navy outline-none">
-                <option value="progress">{t("sortProgress")}</option>
-                <option value="title">{t("sortTitle")}</option>
-              </select>
+              <Select ariaLabel={t("sortBy")} value={sort} onChange={(v) => setSort(v as SortKey)} options={[{ value: "progress", label: t("sortProgress") }, { value: "title", label: t("sortTitle") }]} />
             </label>
           </div>
           {visible.length === 0 ? (

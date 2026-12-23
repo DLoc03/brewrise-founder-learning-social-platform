@@ -3,7 +3,9 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
-import { BookIcon, BuildingIcon, CompassIcon, FlagIcon, GraduationIcon, PlayIcon } from "@/components/icons";
+import { AwardIcon, BookIcon, BuildingIcon, CompassIcon, FlagIcon, GraduationIcon, PlayIcon, QuoteIcon, ShieldIcon, SparkIcon, TagIcon } from "@/components/icons";
+import { ExploreLink } from "@/components/ui";
+import { useGateLabel } from "@/components/learning-cards";
 import { EnrollmentCard, PathCard, SectionHeader } from "@/components/learning-cards";
 import { fetchMe, type CurrentUser } from "@/lib/auth";
 import { enroll, fetchMyLearning, fetchPaths, type Enrollment, type LearningPath } from "@/lib/learning";
@@ -12,6 +14,7 @@ const PREVIEW = 3;
 
 export default function LearningHubPage() {
   const t = useTranslations("learning");
+  const gateLabel = useGateLabel();
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [paths, setPaths] = useState<LearningPath[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
@@ -32,6 +35,10 @@ export default function LearningHubPage() {
 
   const continueEnrollment = enrollments.find((item) => !item.progress.completed) ?? null;
   const enrolledPathIds = new Set(enrollments.map((item) => item.cohort.learning_path.id));
+  const enrollmentByPath = new Map(enrollments.map((item) => [item.cohort.learning_path.id, item.id]));
+  const openPaths = paths.filter((path) => path.cohorts?.some((cohort) => cohort.status === "open"));
+  const freePaths = paths.filter((path) => !(typeof path.price_amount === "number" && path.price_amount > 0));
+  const openCohortCount = paths.reduce((sum, path) => sum + (path.cohorts?.filter((c) => c.status === "open").length ?? 0), 0);
   const exploreHighlights = paths.filter((path) => !enrolledPathIds.has(path.id)).slice(0, PREVIEW);
   const organizations = [...new Map(paths.map((path) => [path.organization.id, path.organization])).values()];
   const gates = [...new Set(paths.map((path) => path.attainable_gate).filter(Boolean))] as string[];
@@ -149,7 +156,7 @@ export default function LearningHubPage() {
                 className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-sm font-semibold text-navy hover:bg-navy hover:text-white"
               >
                 <FlagIcon className="h-4 w-4" />
-                {gate}
+                {gateLabel(gate)}
               </Link>
             ))}
           </div>
@@ -159,10 +166,80 @@ export default function LearningHubPage() {
             <PathCard
               key={path.id}
               path={path}
+              enrolled={enrolledPathIds.has(path.id)}
+              enrollmentId={enrollmentByPath.get(path.id)}
               canEnroll={Boolean(user)}
               onEnroll={(cohortId) => act(() => enroll(cohortId), t("enrolled"))}
             />
           ))}
+        </div>
+      </section>
+      <section className="mt-10 rounded-[1.75rem] bg-white p-6">
+        <SectionHeader icon={<SparkIcon className="h-5 w-5 text-navy" />} title={t("popularPaths")} href="/learning/explore" actionLabel={t("viewAll")} />
+        <p className="mt-1 text-sm text-ink/60">{t("popularPathsSub")}</p>
+        <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {openPaths.slice(0, 3).map((path) => (
+            <PathCard key={path.id} path={path} enrolled={enrolledPathIds.has(path.id)} enrollmentId={enrollmentByPath.get(path.id)} canEnroll={Boolean(user)} onEnroll={(cohortId) => act(() => enroll(cohortId), t("enrolled"))} />
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-10">
+        <SectionHeader icon={<TagIcon className="h-5 w-5 text-navy" />} title={t("freeStarter")} href="/learning/explore" actionLabel={t("viewAll")} />
+        <p className="mt-1 text-sm text-ink/60">{t("freeStarterSub")}</p>
+        <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {freePaths.slice(0, 3).map((path) => (
+            <PathCard key={path.id} path={path} enrolled={enrolledPathIds.has(path.id)} enrollmentId={enrollmentByPath.get(path.id)} canEnroll={Boolean(user)} onEnroll={(cohortId) => act(() => enroll(cohortId), t("enrolled"))} />
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-10 rounded-[1.75rem] bg-white p-6">
+        <h2 className="flex items-center gap-2 text-xl font-bold text-ink"><FlagIcon className="h-5 w-5 text-navy" />{t("stageCards")}</h2>
+        <p className="mt-1 text-sm text-ink/60">{t("stageCardsSub")}</p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {gates.map((gate) => (
+            <Link key={gate} href={`/learning/explore?gate=${encodeURIComponent(gate)}`} className="rounded-3xl bg-mist p-5 underline-offset-4 hover:underline">
+              <AwardIcon className="h-6 w-6 text-navy" />
+              <span className="mt-2 block font-bold text-ink">{gateLabel(gate)}</span>
+              <span className="mt-1 block text-sm text-ink/60">{paths.filter((path) => path.attainable_gate === gate).length} · {t("explorePaths")}</span>
+            </Link>
+          ))}
+        </div>
+        <h3 className="mt-6 text-sm font-bold text-ink">{t("topicTiles")}</h3>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {organizations.map((organization) => (
+            <Link key={organization.id} href={`/learning/explore?org=${organization.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-mist px-3.5 py-2 text-sm font-semibold text-navy underline-offset-4 hover:underline">
+              <BuildingIcon className="h-4 w-4" />
+              {organization.name}
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-10 grid gap-4 lg:grid-cols-2">
+        <div className="rounded-[1.75rem] bg-navy p-6 text-white">
+          <h2 className="flex items-center gap-2 text-xl font-bold"><ShieldIcon className="h-5 w-5" />{t("proofTitle")}</h2>
+          <p className="mt-2 text-sm leading-6 text-white/85">{t("proofBody")}</p>
+          <dl className="mt-5 grid grid-cols-3 gap-3">
+            {[[paths.length, t("proofPaths")], [organizations.length, t("proofOrganizations")], [openCohortCount, t("proofCohorts")]].map(([value, label]) => (
+              <div key={label} className="rounded-3xl bg-white/10 p-4">
+                <dd className="text-2xl font-bold">{value}</dd>
+                <dt className="mt-1 text-xs text-white/75">{label}</dt>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <div className="space-y-4">
+          <div className="rounded-[1.75rem] bg-white p-6">
+            <h2 className="flex items-center gap-2 text-xl font-bold text-ink"><QuoteIcon className="h-5 w-5 text-navy" />{t("testimonials")}</h2>
+            <p className="mt-2 text-sm leading-6 text-ink/70">{t("testimonialsComing")}</p>
+          </div>
+          <div className="rounded-[1.75rem] bg-white p-6">
+            <h2 className="text-xl font-bold text-ink">{t("quizTitle")}</h2>
+            <p className="mt-2 text-sm leading-6 text-ink/70">{t("quizBody")}</p>
+            <span className="mt-3 inline-block"><ExploreLink href="/learning/explore" label={t("quizCta")} /></span>
+          </div>
         </div>
       </section>
     </main>

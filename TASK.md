@@ -11,7 +11,7 @@
 
 ## In review
 
-- BR-UI-001 — Learning hub with Continue learning, joined-course preview, and explore highlights; separate My courses and Explore pages with search/filter/sort; per-enrollment course workspace; input placeholders, password eye toggle, slim header bar with wide grouped mega menu, interface icons, localized role switching with pre-designed role avatars, per-role personal dashboards under `/me/{role}`, EN/VI language switcher in the avatar dropdown; run documentation and workflow conventions recorded.
+- BR-UI-001 — (round 3: dismissible dropdowns, shadcn-style selects, link-button Explore actions, localized gate text, nested organization scope in role switching, diverse Learning hub sections, curated Explore collections with filter counts, hybrid enrollment with path detail page and paid-course-ready slots, delivery report/checklist convention) — Learning hub with Continue learning, joined-course preview, and explore highlights; separate My courses and Explore pages with search/filter/sort; per-enrollment course workspace; input placeholders, password eye toggle, slim header bar with wide grouped mega menu, interface icons, localized role switching with pre-designed role avatars, per-role personal dashboards under `/me/{role}`, EN/VI language switcher in the avatar dropdown; run documentation and workflow conventions recorded.
 
 ## Todo
 - BR-007 — Investor connection and two-sided investment commitment confirmation.

@@ -39,3 +39,7 @@ export const ChartIcon = base(<><path d="M4 20V10m6 10V4m6 16v-8m4 8H2" /></>);
 export const SettingsIcon = base(<><circle cx="12" cy="12" r="3.2" /><path d="M12 2.8v3m0 12.4v3M2.8 12h3m12.4 0h3M5.5 5.5l2.1 2.1m8.8 8.8 2.1 2.1m0-13-2.1 2.1m-8.8 8.8-2.1 2.1" /></>);
 export const HandshakeIcon = base(<><path d="m8 12 3.5 3.5a2 2 0 0 0 3 0L18 12" /><path d="M3 8.5 7.5 5l4.5 3 4.5-3L21 8.5l-3 3.5" /><path d="m7 15-2.5 2.5a1.8 1.8 0 0 0 2.5 2.5L9.5 17.5" /></>);
 export const AwardIcon = base(<><circle cx="12" cy="9" r="5.5" /><path d="m8.8 13.5-1.8 7 5-2.8 5 2.8-1.8-7" /></>);
+export const ChevronDownIcon = base(<path d="m5 9 7 7 7-7" />);
+export const StarIcon = base(<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" />);
+export const TagIcon = base(<><path d="M3.5 12.5v-9h9L21 12l-8.5 8.5z" /><circle cx="8" cy="8" r="1.6" /></>);
+export const QuoteIcon = base(<path d="M5 17c-1.2-1-2-2.6-2-4.5C3 8.6 5.6 5.6 9.5 4.5l.8 2C7.8 7.4 6.6 8.8 6.4 10.5H9v6.5H5Zm10 0c-1.2-1-2-2.6-2-4.5 0-3.9 2.6-6.9 6.5-7.9l.8 2c-2.5.9-3.7 2.3-3.9 4H19v6.5h-4Z" />);

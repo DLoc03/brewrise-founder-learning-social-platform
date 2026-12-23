@@ -10,7 +10,17 @@ export type LearningPath = {
   attainable_gate: string | null;
   organization: { id: number; name: string; slug: string };
   modules?: PathModule[];
-  cohorts?: Array<{ id: number; name: string; status: string }>;
+  cohorts?: Array<{
+    id: number;
+    name: string;
+    status: string;
+    starts_at?: string | null;
+    instructors?: Array<{ id: number; user: { id: number; name: string } }>;
+  }>;
+  /** Long-term paid-course slots; absent means free in the current slice. */
+  price_amount?: number | null;
+  price_currency?: string | null;
+  purchased?: boolean;
   modules_count?: number;
 };
 export type Progress = {
@@ -67,6 +77,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export async function fetchPaths(): Promise<LearningPath[]> {
   const data = await request<{ learning_paths: LearningPath[] }>("/api/learning-paths");
   return data.learning_paths;
+}
+
+export async function fetchPath(id: number): Promise<LearningPath> {
+  const data = await request<{ learning_path: LearningPath }>(`/api/learning-paths/${id}`);
+  return data.learning_path;
 }
 
 export async function fetchMyLearning(): Promise<Enrollment[]> {

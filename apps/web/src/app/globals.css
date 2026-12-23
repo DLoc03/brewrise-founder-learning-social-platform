@@ -29,3 +29,8 @@ h1, h2, h3 { font-family: var(--font-heading); }
 @supports not selector(::-webkit-scrollbar) {
   .scroll-area { scrollbar-width: thin; scrollbar-color: rgb(18 59 109 / 0.28) transparent; }
 }
+
+/* Interaction conventions: buttons point, link-buttons underline. */
+button:not(:disabled) { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+a { cursor: pointer; }

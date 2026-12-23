@@ -59,3 +59,26 @@ English is the default locale and Vietnamese is supported from the start. Interf
 ## Language switcher
 
 - EN/VI switching lives primarily inside the avatar dropdown; guests see a compact switch in the header. Switching preserves the current path and persists the choice in the locale cookie and local storage until an account-locale endpoint exists.
+
+## Dropdowns, selects, and actions
+
+- Every dropdown and menu closes on outside click and on Escape, and closes after navigation or selection. Chevron icons carry proper padding and never touch the control edge.
+- Selects and dropdown menus use shadcn/ui-style primitives (`apps/web/src/components/ui.tsx`: listbox select, dismiss hook, confirm dialog) on the existing Tailwind setup. Raw HTML select/menu appearance is not used.
+- Buttons show a pointer cursor on hover. Section Explore actions are link-buttons: text with a right arrow, underlined on hover, never filled pills. Filled buttons stay reserved for primary in-page actions.
+- Raw enum keys never reach the screen. Gates, statuses, stages, and roles render localized display text everywhere: chips, filters, cards, and dashboards.
+
+## Role switching without repetition
+
+- The avatar dropdown lists main roles only, one row per role. Organization memberships nest under their role as a compact scope picker, so many organizations never repeat role rows or bloat the menu. The server validates every acting context against stored memberships before accepting it; tenant scope fails closed.
+
+## Learning content diversity and path detail
+
+- The Learning hub follows one job per section with at most about four cards visible, alternating white and tinted bands, and diverse section types: continue learning, joined-course preview, paths with open cohorts, free starter paths, founder-stage cards, organization topic tiles, an evidence proof band with live counts only, honest learner-story and stage-quiz teasers. Invented numbers, ratings, and quotes are never shown.
+- Explore leads with curated collections, then the full filterable catalogue with result counts per filter option, a visible active-filter count, clear-all, and view-all links that resolve to pre-filtered catalogue URLs.
+- Enrollment is hybrid: a course card opens the path detail page, and official enrollment happens there. Quick-enroll on a card appears only when a cohort is open and the learner is not enrolled, and always passes a confirmation summary of cohort, organization, and attainable gate. Enrolled cards show Enter course.
+- The path detail page carries a sticky mini-header with title, anchor tabs, and the enrollment call to action; a stat strip; what-you-learn checklist; skill pills; expandable numbered curriculum; instructors; the evidence the path creates; honest review state; and FAQ accordions.
+- Paid courses are designed in from the start: price or free display slot on card and detail, purchased state, and call-to-action variants per free, paid, and purchased. Payment itself stays clearly labelled as not yet available until a real checkout exists; no fake checkout. Payment buys learning access and tools, never certificates, badges, or reputation.
+
+## Delivery reporting
+
+- Every finished task is delivered with an overview report. When acceptance is needed, an acceptance checklist accompanies the delivery, with concrete actions and expected results per item, sample accounts up front, and known limitations listed separately from defects.
