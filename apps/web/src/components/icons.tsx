@@ -32,3 +32,10 @@ export const ShieldIcon = base(<><path d="M12 3 5 5.5v5.7c0 4.6 3 7.9 7 9.8 4-1.
 export const LogoutIcon = base(<><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3" /><path d="m16 17 5-5-5-5M21 12H9" /></>);
 export const ClockIcon = base(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></>);
 export const SparkIcon = base(<path d="M12 3v4m0 10v4M3 12h4m10 0h4M5.6 5.6l2.8 2.8m7.2 7.2 2.8 2.8m0-12.8-2.8 2.8M8.4 15.6l-2.8 2.8" />);
+export const GlobeIcon = base(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3Z" /></>);
+export const DashboardIcon = base(<><rect x="3.5" y="3.5" width="7" height="7" rx="1.8" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.8" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.8" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.8" /></>);
+export const BriefcaseIcon = base(<><rect x="3" y="7.5" width="18" height="12" rx="2" /><path d="M9 7.5V6a3 3 0 0 1 3-3v0a3 3 0 0 1 3 3v1.5M3 13h18" /></>);
+export const ChartIcon = base(<><path d="M4 20V10m6 10V4m6 16v-8m4 8H2" /></>);
+export const SettingsIcon = base(<><circle cx="12" cy="12" r="3.2" /><path d="M12 2.8v3m0 12.4v3M2.8 12h3m12.4 0h3M5.5 5.5l2.1 2.1m8.8 8.8 2.1 2.1m0-13-2.1 2.1m-8.8 8.8-2.1 2.1" /></>);
+export const HandshakeIcon = base(<><path d="m8 12 3.5 3.5a2 2 0 0 0 3 0L18 12" /><path d="M3 8.5 7.5 5l4.5 3 4.5-3L21 8.5l-3 3.5" /><path d="m7 15-2.5 2.5a1.8 1.8 0 0 0 2.5 2.5L9.5 17.5" /></>);
+export const AwardIcon = base(<><circle cx="12" cy="9" r="5.5" /><path d="m8.8 13.5-1.8 7 5-2.8 5 2.8-1.8-7" /></>);

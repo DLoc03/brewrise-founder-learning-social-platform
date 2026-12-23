@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { AccountMenu } from "./account-menu";
-import { BookIcon, CompassIcon, PlusIcon, RocketIcon, SearchIcon, UserIcon, UsersIcon } from "./icons";
+import { BookIcon, CompassIcon, DashboardIcon, LayersIcon, PlusIcon, RocketIcon, SearchIcon, UserIcon, UsersIcon } from "./icons";
 
 export function Header() {
   const t = useTranslations("nav");
@@ -18,13 +18,16 @@ export function Header() {
         { label: t("showcase"), desc: t("showcaseDesc"), href: "/", Icon: CompassIcon },
         { label: t("learning"), desc: t("learningDesc"), href: "/learning", Icon: BookIcon },
         { label: t("projects"), desc: t("projectsDesc"), href: "/projects", Icon: RocketIcon },
+        { label: t("myCourses"), desc: t("myCoursesDesc"), href: "/learning/my", Icon: LayersIcon },
+        { label: t("explorePaths"), desc: t("explorePathsDesc"), href: "/learning/explore", Icon: CompassIcon },
       ],
     },
     {
       title: t("menuGroupConnect"),
       items: [
         { label: t("connect"), desc: t("connectDesc"), href: null, Icon: UsersIcon },
-        { label: t("profile"), desc: t("profileDesc"), href: null, Icon: UserIcon },
+        { label: t("profile"), desc: t("profileDesc"), href: "/me", Icon: UserIcon },
+        { label: t("dashboard"), desc: t("dashboardDesc"), href: "/me", Icon: DashboardIcon },
       ],
     },
   ];
@@ -32,7 +35,7 @@ export function Header() {
   const visible = groups
     .map((group) => ({ ...group, items: group.items.filter((item) => !needle || `${item.label} ${item.desc}`.toLowerCase().includes(needle)) }))
     .filter((group) => group.items.length > 0);
-  const navItems = groups.flatMap((group) => group.items);
+  const navItems = groups[0].items.slice(0, 3);
 
   return (
     <header className="sticky top-0 z-20 bg-white/90 backdrop-blur">
@@ -67,7 +70,7 @@ export function Header() {
               ))}
             </span>
           </summary>
-          <div className="absolute right-0 top-12 grid w-[min(34rem,calc(100vw-2rem))] gap-4 rounded-[1.75rem] bg-white p-4 shadow-xl shadow-navy/10 sm:grid-cols-[1fr_11rem]">
+          <div className="absolute right-0 top-12 grid w-[min(44rem,calc(100vw-2rem))] gap-5 rounded-[1.75rem] bg-white p-5 shadow-xl shadow-navy/10 sm:grid-cols-[1fr_15rem]">
             <div>
               <label className="flex items-center gap-2 rounded-full bg-mist px-3.5 py-2.5 text-ink/50">
                 <SearchIcon className="h-4 w-4 shrink-0" />
@@ -111,7 +114,7 @@ export function Header() {
                 ))}
               </div>
             </div>
-            <div className="rounded-3xl bg-mist p-3">
+            <div className="rounded-3xl bg-mist p-4">
               <p className="px-1 text-xs font-semibold uppercase tracking-wide text-navy">{t("create")}</p>
               <Link href="/projects" className="mt-2 flex items-start gap-2.5 rounded-2xl bg-white p-3 hover:bg-white/80">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-navy text-white">

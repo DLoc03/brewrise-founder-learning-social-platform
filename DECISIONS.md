@@ -70,4 +70,8 @@ Feature work happens on a separate branch and merges through a pull request afte
 
 ## DEC-018 — Learning hub and interface conventions
 
-The Learning entry is a hub with Continue learning, My courses, and Explore paths; the two-column workspace belongs to one enrollment. Every input carries a clear localized placeholder, password inputs carry an in-input show/hide eye icon, the header grid menu is a grouped mega menu with search and a separate create column, and buttons, menus, and content components carry icons from one consistent inline SVG set where suitable.
+The Learning entry is a hub with Continue learning, a small joined-course preview, and explore highlights; full lists live on separate My courses and Explore pages reached through Explore actions on section title rows, with search, filters, and sorting there instead of on the hub. The two-column workspace belongs to one enrollment. Every input carries a clear localized placeholder, password inputs carry an in-input show/hide eye icon, the header bar keeps only a few main menus while the wide grouped mega menu carries the rest, and buttons, menus, and content components carry icons from one consistent inline SVG set where suitable.
+
+## DEC-019 — Role identity and personal dashboards
+
+Role switching uses localized role names, never raw keys. Each role has pre-designed avatar artwork; name-initial or colour-generated avatars are not used. Every role has a personal management page under `/me/{role}` fed by real API data, with honest empty or coming states where a later slice owns the data (investor portfolio, platform approvals and audit). EN/VI language switching lives in the avatar dropdown, with a compact header switch for guests, preserves the current path, and persists locally until an account-locale endpoint exists.

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Added BR-UI-001: Learning hub (Continue learning, My courses, Explore paths) with the course workspace moved to a per-enrollment page, clear placeholders on every input, password show/hide eye toggle, grouped header mega menu with search and create column, consistent interface icons, and recorded branch/pull-request workflow plus local run documentation.
+- Added BR-UI-001: Learning hub (Continue learning, joined-course preview, explore highlights) with separate My courses and Explore pages carrying search/filter/sort, course workspace on a per-enrollment page, clear placeholders on every input, password show/hide eye toggle, slim header bar with a wide grouped mega menu, consistent interface icons, localized role switching with pre-designed role avatars, per-role personal dashboards, EN/VI language switcher in the avatar dropdown, and recorded branch/pull-request workflow plus local run documentation.
 
 - Added the BR-006 project flow: founding-team projects, relationship-based project lists, project evidence with trust labels, mentor feedback, automatic five-condition Founder-ready gate evaluation with history, and the wide evidence layout for Projects & Pitch.
 

@@ -90,3 +90,15 @@ export async function switchContext(context: ActingContext): Promise<ActingConte
   });
   return data.acting_context;
 }
+
+export type OrganizationMember = {
+  id: number;
+  membership_role: string;
+  status: string;
+  user: { id: number; name: string; email: string };
+};
+
+export async function fetchOrganizationMembers(organizationId: number): Promise<OrganizationMember[]> {
+  const data = await request<{ members: OrganizationMember[] }>(`/api/organizations/${organizationId}/members`);
+  return data.members;
+}
