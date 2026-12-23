@@ -6,6 +6,8 @@ services:
       MYSQL_USER: brewrise
       MYSQL_PASSWORD: brewrise
       MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "127.0.0.1:3313:3306"
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
@@ -32,6 +34,8 @@ services:
       SESSION_DRIVER: file
       CACHE_STORE: file
       QUEUE_CONNECTION: sync
+    ports:
+      - "127.0.0.1:8003:8000"
     depends_on:
       mysql:
         condition: service_healthy
