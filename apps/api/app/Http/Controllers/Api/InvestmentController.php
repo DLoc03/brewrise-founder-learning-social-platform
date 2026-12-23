@@ -13,14 +13,21 @@ class InvestmentController extends Controller
         $user = $request->user();
         abort_unless($this->verifiedInvestor($user), 403, 'A verified investor account is required.');
         $projects = Project::where('visibility', 'public')->whereIn('stage', ['founder_ready', 'funded'])
-            ->with('organization:id,name,slug')->latest()->get()
-            ->map(function (Project $p) use ($user) {
-                $data = $p->toArray();
-                $data['my_connection'] = InvestorConnection::where('project_id', $p->id)
-                    ->where('investor_user_id', $user->id)->with('commitments')->first();
-                $data['is_own_project'] = $p->isMember($user);
-                return $data;
-            });
+            ->with('organization:id,name,slug')->latest()->get();
+        // Batch-load own connections and memberships instead of two queries
+        // per project (N+1 grows with every Founder-ready project).
+        $connections = InvestorConnection::where('investor_user_id', $user->id)
+            ->whereIn('project_id', $projects->pluck('id'))->with('commitments')
+            ->get()->keyBy('project_id');
+        $ownProjectIds = $user->projectMemberships()
+            ->where('status', 'active')->whereIn('project_id', $projects->pluck('id'))
+            ->pluck('project_id')->flip();
+        $projects = $projects->map(function (Project $p) use ($connections, $ownProjectIds) {
+            $data = $p->toArray();
+            $data['my_connection'] = $connections->get($p->id);
+            $data['is_own_project'] = $ownProjectIds->has($p->id);
+            return $data;
+        });
         return response()->json(['projects' => $projects]);
     }
 
@@ -58,9 +65,12 @@ class InvestmentController extends Controller
         $incoming = InvestorConnection::whereHas('project.members',
                 fn ($q) => $q->where('user_id', $user->id)->where('status', 'active'))
             ->with('project.organization:id,name,slug', 'investor:id,name,email', 'commitments')->latest()->get();
+        $events = ConnectionEvent::where('subject_type', 'investor_connection')
+            ->whereIn('subject_id', $asInvestor->pluck('id')->merge($incoming->pluck('id'))->unique())
+            ->latest()->get()->groupBy('subject_id');
         return response()->json([
-            'as_investor' => $asInvestor->map(fn ($c) => $this->presentConnection($c)),
-            'incoming' => $incoming->map(fn ($c) => $this->presentConnection($c)),
+            'as_investor' => $asInvestor->map(fn ($c) => $this->presentConnection($c, $events->get($c->id))),
+            'incoming' => $incoming->map(fn ($c) => $this->presentConnection($c, $events->get($c->id))),
         ]);
     }
 
@@ -196,11 +206,11 @@ class InvestmentController extends Controller
             ->where('verification_status', 'verified')->exists();
     }
 
-    private function presentConnection(InvestorConnection $c): array
+    private function presentConnection(InvestorConnection $c, $events = null): array
     {
         $c->loadMissing('project.organization:id,name,slug', 'investor:id,name,email', 'commitments');
         $data = $c->toArray();
-        $data['events'] = ConnectionEvent::where('subject_type', 'investor_connection')
+        $data['events'] = $events ?? ConnectionEvent::where('subject_type', 'investor_connection')
             ->where('subject_id', $c->id)->latest()->get();
         return $data;
     }

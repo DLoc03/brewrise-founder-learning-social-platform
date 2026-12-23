@@ -101,10 +101,18 @@ class AuthController extends Controller
 
     private function payload(Request $request, User $user): array
     {
+        // Column-limited eager loads: /auth/me runs on every page, so the
+        // payload carries only fields the interface reads.
         $user->load([
-            'profile',
-            'roleProfiles' => fn ($query) => $query->where('status', 'active')->orderBy('role'),
-            'organizationMemberships' => fn ($query) => $query->where('status', 'active')->with('organization')->orderBy('organization_id'),
+            'profile:id,user_id,headline,introduction,avatar_path,cover_path,section_visibility',
+            'roleProfiles' => fn ($query) => $query
+                ->select('id', 'user_id', 'role', 'verification_status', 'current_gate')
+                ->where('status', 'active')->orderBy('role'),
+            'organizationMemberships' => fn ($query) => $query
+                ->select('id', 'user_id', 'organization_id', 'membership_role', 'status')
+                ->where('status', 'active')
+                ->with('organization:id,name,slug')
+                ->orderBy('organization_id'),
         ]);
 
         return [

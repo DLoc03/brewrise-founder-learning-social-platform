@@ -42,13 +42,13 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-20 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:px-6 md:h-16 md:gap-6">
         <Link href="/" className="flex items-center gap-2.5" aria-label={brand("name")}>
           <span className="relative grid h-10 w-10 place-items-center rounded-xl bg-navy font-heading text-lg font-bold text-white">
             Br
             <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-brand" />
           </span>
-          <span className="font-heading text-lg font-bold text-ink">{brand("name")}</span>
+          <span className="font-heading text-base font-bold text-ink md:text-lg">{brand("name")}</span>
         </Link>
         <nav className="scroll-area hidden flex-1 items-center gap-1 overflow-x-auto md:flex">
           {navItems.map((item) =>
@@ -66,7 +66,7 @@ export function Header() {
           )}
         </nav>
         <div ref={menuRef} className="relative ml-auto">
-          <button type="button" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-mist text-navy" aria-label={t("menu")}>
+          <button type="button" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="grid h-11 w-11 cursor-pointer place-items-center rounded-full bg-mist text-navy md:h-10 md:w-10" aria-label={t("menu")}>
             <span className="grid grid-cols-3 gap-0.5" aria-hidden>
               {Array.from({ length: 9 }).map((_, i) => (
                 <span key={i} className="h-1 w-1 rounded-full bg-current" />

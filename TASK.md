@@ -11,6 +11,8 @@
 
 ## In review
 
+- BR-PERF-001 — Request performance and mobile app bar: API server runs multiple workers with OPcache and cached config/routes so concurrent requests no longer serialize behind one PHP worker; column-limited auth payload; batched investor discovery/connection queries (no N+1); performance indexes; client current-user dedupe, short cache, and request timeouts so the header never hangs blank; mobile bottom app bar (Brewrise, Learning, Projects, Manage, Menu sheet) with safe-area padding, compact mobile header, and touch targets.
+
 - BR-007 — Investor connection and two-sided investment commitment confirmation: verified-investor discovery of Founder-ready projects, connection requests with founder accept/decline, commitment terms proposed by either side, separate two-sided confirmation, status history, audit log, in-app notifications, investor portfolio from confirmed commitments, and seeded pending/partially-confirmed/confirmed examples.
 
 - BR-UI-003 — Role avatars redesigned in the chosen flat faceless bust style: solid vibrant background per role, geometric shapes, two-tone shading, soft base shadow, per-role clothing and accent (graduation cap, glasses, board, coin/chart, keycard, shield), readable at 32px.

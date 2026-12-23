@@ -86,7 +86,7 @@ export function AccountMenu() {
     };
   }, [pathname]);
 
-  if (!loaded) return <span className="h-10 w-10 rounded-full bg-mist" aria-hidden />;
+  if (!loaded) return <span className="h-11 w-11 animate-pulse rounded-full bg-navy/10 md:h-10 md:w-10" aria-hidden />;
   if (!user) {
     return (
       <span className="flex items-center gap-2">
@@ -131,7 +131,7 @@ export function AccountMenu() {
         <RoleAvatar role={currentRole} label={roles(currentRole)} />
       </button>
       {open ? (
-      <div className="absolute right-0 top-12 w-80 rounded-3xl bg-white p-3 shadow-xl shadow-navy/10">
+      <div className="absolute right-0 top-12 w-[min(20rem,calc(100vw-2rem))] rounded-3xl bg-white p-3 shadow-xl shadow-navy/10">
         <div className="flex items-center gap-3 rounded-2xl bg-mist px-4 py-3">
           <RoleAvatar role={currentRole} size="lg" label={roles(currentRole)} />
           <div className="min-w-0">

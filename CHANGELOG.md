@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- BR-PERF-001: fixed slow serialized API responses (single PHP built-in-server worker) with multiple workers, OPcache, and cached config/routes in the API container; trimmed the auth payload, removed N+1 queries from investor discovery and connection lists, added performance indexes, and made the web client dedupe/cache/timeout current-user requests. Added a mobile bottom app bar with safe-area padding, compact mobile header, and larger touch targets.
+
 - BR-007: verified investors discover Founder-ready public projects and request connections; founding teams accept or decline; either side proposes commitment terms (amount, currency, type, note) and both sides confirm separately before a commitment is recorded as confirmed and the project stage becomes funded. Status history, audit log entries, and in-app notifications cover every transition. Brewrise records commitments and holds no money; amount never affects reputation or gates. Investor dashboard portfolio and project pipeline read real commitment data. Sample data adds a pending request, a partially confirmed commitment, and a confirmed funded example.
 
 - BR-UI-003: role avatars redesigned in the flat faceless bust style with a solid vibrant background per role, per-role clothing/hair, and a small role badge accent; avatar convention updated in UI guidelines.

@@ -34,6 +34,7 @@ services:
       SESSION_DRIVER: file
       CACHE_STORE: file
       QUEUE_CONNECTION: sync
+      PHP_CLI_SERVER_WORKERS: "8"
     ports:
       - "127.0.0.1:8003:8000"
     depends_on:

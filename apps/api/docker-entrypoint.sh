@@ -18,4 +18,9 @@ if [ -z "$users" ] || [ "$users" = "0" ]; then
     php artisan db:seed --force
 fi
 
+# Cache framework configuration/routes so each request does not re-read
+# every config file and route definition. Rebuilt on every container start.
+php artisan config:cache
+php artisan route:cache
+
 exec php artisan serve --host=0.0.0.0 --port=8000
