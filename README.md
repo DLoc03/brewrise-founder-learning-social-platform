@@ -38,7 +38,7 @@ Laravel remains the business core. Realtime capabilities are added gradually aro
 
 ## Status
 
-BR-001 to BR-006 are merged: foundation, data model, monorepo scaffold, session authentication with tenant scoping, learning paths with cohorts and progress, and projects with the Founder-ready gate. BR-UI-001 (Learning hub and interface conventions) is in review. Investor connection (BR-007) starts after interface acceptance.
+BR-001 to BR-006 and the BR-UI-001 to BR-UI-003 interface batches are merged. BR-007 (investor connection and two-sided investment commitment confirmation) is in review.
 
 ## Local development
 
@@ -89,6 +89,7 @@ Seed data creates sample accounts for acceptance checks. Every sample account us
 | Second Organization Admin | org2-admin@brewrise.test |
 | Second Learner | learner2@brewrise.test |
 | Founder-ready sample founder | founder-ready@brewrise.test |
+| Second Investor | investor2@brewrise.test |
 
 Run `php artisan migrate --seed` inside `apps/api` after configuring the database connection. Under Docker Compose the entrypoint migrates and seeds automatically; the learner sample account lands on the Learning hub with one in-progress course.
 

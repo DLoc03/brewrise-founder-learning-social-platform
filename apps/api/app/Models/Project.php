@@ -10,6 +10,8 @@ class Project extends Model {
     public function feedback(): HasMany { return $this->hasMany(ProjectFeedback::class)->latest(); }
     public function evidence(): HasMany { return $this->hasMany(EvidenceItem::class)->latest(); }
     public function gateEvaluations(): HasMany { return $this->hasMany(GateEvaluation::class)->latest('evaluated_at'); }
+    public function investorConnections(): HasMany { return $this->hasMany(InvestorConnection::class)->latest(); }
+    public function investmentCommitments(): HasMany { return $this->hasMany(InvestmentCommitment::class)->latest(); }
     public function isMember(User $u): bool { return $this->members()->where('user_id',$u->id)->where('status','active')->exists(); }
     public function isActiveMentor(User $u): bool { return $this->mentors()->where('mentor_user_id',$u->id)->where('status','active')->exists(); }
 }

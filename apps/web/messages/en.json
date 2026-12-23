@@ -277,7 +277,16 @@
     "accepted": "Mentor role accepted.",
     "projectNamePlaceholder": "e.g. Cafe Queue",
     "evidenceTitlePlaceholder": "e.g. 20 customer interviews about waiting time",
-    "fieldPlaceholder": "Write clearly with evidence…"
+    "fieldPlaceholder": "Write clearly with evidence…",
+    "feedbackKind": {
+      "comment": "Comment",
+      "pitch_ready": "Pitch-ready confirmation",
+      "revision_required": "Revision required"
+    },
+    "feedbackStatus": {
+      "open": "Open",
+      "resolved": "Resolved"
+    }
   },
   "roles": {
     "personal": "Personal",
@@ -349,5 +358,57 @@
     "title": "Something went wrong",
     "body": "This page could not be displayed. Your account and data are unchanged; try again in a moment.",
     "retry": "Try again"
+  },
+  "investments": {
+    "title": "Investor connections & commitments",
+    "subtitle": "Verified investors connect with Founder-ready projects. Commitments are recorded only after both sides confirm; Brewrise holds no money.",
+    "done": "Saved.",
+    "error": "The request could not be completed. Check the details and try again.",
+    "investorRole": "Investor",
+    "discoverTitle": "Founder-ready projects",
+    "discoverEmpty": "No Founder-ready public projects yet.",
+    "ownProject": "Your own project — self-investment is not allowed.",
+    "connect": "Request connection",
+    "connectMessagePlaceholder": "e.g. Interested in your pilot plan…",
+    "portfolioTitle": "Investment portfolio",
+    "portfolioEmpty": "No confirmed commitments yet. Confirmed commitments appear here.",
+    "reputationNote": "Investor reputation grows from portfolio outcomes, never from commitment amount. Reputation cannot be bought.",
+    "myConnections": "My connections",
+    "incomingTitle": "Investor requests to my projects",
+    "accept": "Accept",
+    "decline": "Decline",
+    "confirm": "Confirm commitment",
+    "waitingOtherSide": "Your side confirmed — waiting for the other side.",
+    "investorSide": "Investor",
+    "founderSide": "Founding team",
+    "confirmedMark": "confirmed",
+    "waitingMark": "waiting",
+    "proposeTitle": "Propose commitment terms",
+    "amountPlaceholder": "e.g. 25000",
+    "currency": "Currency",
+    "typeLabel": "Commitment type",
+    "notePlaceholder": "e.g. Pre-seed for product build and pilot onboarding…",
+    "propose": "Propose terms",
+    "noMoneyNote": "Both sides confirm separately. Brewrise records the commitment and holds no money; amount never affects reputation or gates.",
+    "status": {
+      "pending": "Pending",
+      "accepted": "Connected",
+      "declined": "Declined",
+      "proposed": "Proposed",
+      "partially_confirmed": "One side confirmed",
+      "confirmed": "Confirmed",
+      "withdrawn": "Withdrawn"
+    },
+    "type": {
+      "equity": "Equity",
+      "convertible": "Convertible note",
+      "grant": "Grant",
+      "revenue_share": "Revenue share"
+    },
+    "stage": {
+      "building": "Building",
+      "founder_ready": "Founder-ready",
+      "funded": "Funded"
+    }
   }
 }

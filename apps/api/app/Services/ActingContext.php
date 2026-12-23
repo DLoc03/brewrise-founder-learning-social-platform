@@ -29,7 +29,7 @@ class ActingContext
 
     public function current(Request $request): array
     {
-        $context = $request->session()->get(self::SESSION_KEY);
+        $context = $request->hasSession() ? $request->session()->get(self::SESSION_KEY) : null;
 
         return is_array($context) ? $context : ['type' => 'personal'];
     }

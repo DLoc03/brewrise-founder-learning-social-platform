@@ -6,6 +6,8 @@ use App\Models\Cohort;
 use App\Models\Enrollment;
 use App\Models\LearningPath;
 use App\Models\EvidenceItem;
+use App\Models\InvestmentCommitment;
+use App\Models\InvestorConnection;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Services\FounderReadyGate;
@@ -58,6 +60,7 @@ class DatabaseSeeder extends Seeder
         $this->seedLearning($anchor, $instructor, $learner, true);
         $this->seedLearning($second, $instructor, $secondLearner, false);
         $this->seedProjects($anchor, $second, $instructor, $learner, $mentor, $secondLearner);
+        $this->seedInvestments($anchor, $instructor, $mentor, $investor);
     }
 
     private function seedLearning(Organization $organization, User $instructor, User $learner, bool $isAnchor): void
@@ -234,5 +237,78 @@ class DatabaseSeeder extends Seeder
             ['organization_id' => $organization->id, 'membership_role' => $role],
             ['status' => 'active']
         );
+    }
+private function seedInvestments(Organization $anchor, User $instructor, User $mentor, User $investor): void
+    {
+        $ready = Project::where('slug', 'studio-ledger')->first();
+        $founder = User::where('email', 'founder-ready@brewrise.test')->first();
+        if (! $ready || ! $founder) return;
+
+        // Accepted connection with terms proposed and confirmed by the investor side;
+        // the founding team still confirms to complete the two-sided flow.
+        $connection = InvestorConnection::updateOrCreate(
+            ['project_id' => $ready->id, 'investor_user_id' => $investor->id],
+            ['status' => 'accepted', 'message' => 'Interested in the pilot plan and studio onboarding.',
+             'responded_by_user_id' => $founder->id, 'responded_at' => now()->subDays(2)]
+        );
+        InvestmentCommitment::updateOrCreate(
+            ['investor_connection_id' => $connection->id],
+            ['project_id' => $ready->id, 'investor_user_id' => $investor->id,
+             'proposed_by_user_id' => $investor->id, 'amount' => 25000, 'currency' => 'USD',
+             'type' => 'convertible', 'note' => 'Pre-seed for product build and pilot onboarding.',
+             'status' => 'partially_confirmed', 'investor_confirmed_at' => now()->subDay()]
+        );
+
+        // A second verified investor with a pending request, so the founder inbox is walkable.
+        $investor2 = $this->user('Second Investor', 'investor2@brewrise.test');
+        $investor2->roleProfiles()->updateOrCreate(['role' => 'investor'],
+            ['status' => 'active', 'verification_status' => 'verified', 'current_gate' => 'verified']);
+        InvestorConnection::updateOrCreate(
+            ['project_id' => $ready->id, 'investor_user_id' => $investor2->id],
+            ['status' => 'pending', 'message' => 'Following the studio tools space; open to a conversation.']
+        );
+
+        // A confirmed commitment example so the investor portfolio shows real data.
+        $gate = app(FounderReadyGate::class);
+        $funded = Project::updateOrCreate(['slug' => 'harbor-booking'], [
+            'organization_id' => $anchor->id, 'name' => 'Harbor Booking',
+            'summary' => 'Shared booking board for small tour operators.',
+            'problem' => 'Small tour operators double-book boats across chat threads.',
+            'target_customer' => 'Tour operators with two to five boats.',
+            'solution' => 'One booking board with capacity rules per boat.',
+            'business_model' => 'Monthly subscription per operator.',
+            'funding_ask' => 'USD 15,000 for pilot launch.',
+            'visibility' => 'public',
+        ]);
+        $funded->members()->updateOrCreate(['user_id' => $founder->id], ['role' => 'founder', 'status' => 'active']);
+        $funded->mentors()->updateOrCreate(['mentor_user_id' => $mentor->id],
+            ['status' => 'active', 'scope' => 'Pitch readiness review.']);
+        $funded->evidence()->updateOrCreate(
+            ['user_id' => $founder->id, 'kind' => 'problem_evidence', 'title' => 'Six operator interviews'],
+            ['organization_id' => $anchor->id, 'subject_type' => 'project', 'subject_id' => $funded->id,
+             'description' => 'Interview notes confirmed during cohort review.',
+             'trust_label' => 'confirmed_by_related_party', 'status' => 'recorded',
+             'confirmed_by_user_id' => $instructor->id, 'occurred_at' => now()->subDays(6)]
+        );
+        $funded->feedback()->firstOrCreate(
+            ['author_user_id' => $mentor->id, 'kind' => 'pitch_ready'],
+            ['author_role' => 'mentor', 'body' => 'Pilot scope is clear and the ask matches the launch plan.', 'status' => 'open']
+        );
+        $gate->evaluate($funded->fresh());
+        $fundedConnection = InvestorConnection::updateOrCreate(
+            ['project_id' => $funded->id, 'investor_user_id' => $investor->id],
+            ['status' => 'accepted', 'message' => 'Ready to support the pilot launch.',
+             'responded_by_user_id' => $founder->id, 'responded_at' => now()->subDays(4)]
+        );
+        InvestmentCommitment::updateOrCreate(
+            ['investor_connection_id' => $fundedConnection->id],
+            ['project_id' => $funded->id, 'investor_user_id' => $investor->id,
+             'proposed_by_user_id' => $investor->id, 'amount' => 15000, 'currency' => 'USD',
+             'type' => 'equity', 'note' => 'Pilot launch commitment recorded by both sides.',
+             'status' => 'confirmed', 'investor_confirmed_at' => now()->subDays(3),
+             'founder_confirmed_at' => now()->subDays(3),
+             'founder_confirmed_by_user_id' => $founder->id, 'confirmed_at' => now()->subDays(3)]
+        );
+        $funded->update(['stage' => 'funded', 'pitch_status' => 'funded']);
     }
 }

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\HealthController;
+use App\Http\Controllers\Api\InvestmentController;
 use App\Http\Controllers\Api\LearningController;
 use App\Http\Controllers\Api\OrganizationMemberController;
 use App\Http\Controllers\Api\ProjectController;
@@ -38,4 +39,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/projects/{project}/feedback', [ProjectController::class, 'addFeedback']);
     Route::post('/projects/{project}/feedback/{feedback}/resolve', [ProjectController::class, 'resolveFeedback']);
     Route::get('/projects/{project}/gate-evaluations', [ProjectController::class, 'evaluations']);
+    Route::get('/investor/projects', [InvestmentController::class, 'discover']);
+    Route::get('/investor/portfolio', [InvestmentController::class, 'portfolio']);
+    Route::post('/projects/{project}/connections', [InvestmentController::class, 'requestConnection']);
+    Route::get('/connections', [InvestmentController::class, 'connections']);
+    Route::post('/connections/{connection}/respond', [InvestmentController::class, 'respondConnection']);
+    Route::post('/connections/{connection}/commitments', [InvestmentController::class, 'proposeCommitment']);
+    Route::post('/commitments/{commitment}/confirm', [InvestmentController::class, 'confirmCommitment']);
+    Route::post('/commitments/{commitment}/decline', [InvestmentController::class, 'declineCommitment']);
+    Route::get('/notifications', [InvestmentController::class, 'notifications']);
 });

@@ -83,3 +83,7 @@ A course card opens the path detail page and official enrollment happens there. 
 ## DEC-021 — Interface interaction conventions
 
 Dropdowns close on outside click and Escape. Selects and menus use shadcn/ui-style primitives instead of raw HTML appearance. Buttons use a pointer cursor; section Explore actions are underlined-on-hover link-buttons. Raw enum keys never render as user-facing text. Role switching lists main roles once, with organization scope nested under the role. Every finished task ships an overview report, plus an acceptance checklist when acceptance is needed.
+
+## DEC-022 — Investment commitment confirmation
+
+Only verified investors can request a connection, and only to Founder-ready public projects. Self-investment in an own project is rejected. A commitment is proposed by either side of an accepted connection and becomes confirmed only after the investor side and the founding-team side confirm separately; one side alone leaves it partially confirmed. Confirmation moves the project stage to funded without changing gate evidence. Brewrise records commitments and holds no money. Commitment amount never affects reputation, badges, or gates; investor reputation grows from portfolio outcomes. Every transition writes status history, an audit log entry, and in-app notifications to the other side.
