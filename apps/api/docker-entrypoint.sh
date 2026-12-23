@@ -51,13 +51,51 @@ until php -r '
 done
 echo "Database $db_host:$db_port is reachable."
 
-php artisan migrate --force
+# Migrations are idempotent (every create/column/index is guarded), so a
+# first boot interrupted mid-migration re-runs to completion on the next
+# start instead of looping on "table already exists". Retry a bounded
+# number of times for transient database hiccups, then fail loudly with
+# a non-zero exit; compose restarts on failure only a bounded number of
+# times so a real defect surfaces in the logs instead of crash-looping.
+migrate_attempt=1
+migrate_max=5
+until php artisan migrate --force; do
+    if [ "$migrate_attempt" -ge "$migrate_max" ]; then
+        echo "Migrations failed after $migrate_max attempts; giving up. See errors above." >&2
+        exit 1
+    fi
+    echo "Migration attempt $migrate_attempt/$migrate_max failed; retrying in 3s..."
+    migrate_attempt=$((migrate_attempt + 1))
+    sleep 3
+done
+echo "Migrations complete."
 
-# Seed sample accounts only into an empty database, so restarting the
-# container never resets acceptance data.
-users="$(php artisan tinker --execute="echo App\\Models\\User::count();" 2>/dev/null | tail -n 1 | tr -dc '0-9')"
-if [ -z "$users" ] || [ "$users" = "0" ]; then
-    php artisan db:seed --force
+# Seed sample data when the database is empty or a previous first boot
+# died mid-seed (sample sentinel rows missing). The seeder is idempotent
+# (updateOrCreate/firstOrCreate throughout), and a fully seeded database
+# is left untouched so restarts never reset acceptance data.
+needs_seed="$(php artisan tinker --execute="
+    echo (App\\Models\\User::count() === 0
+        || App\\Models\\Organization::count() === 0
+        || App\\Models\\LearningPath::count() === 0
+        || App\\Models\\Project::count() === 0
+        || App\\Models\\BadgeDefinition::count() === 0) ? 'yes' : 'no';
+" 2>/dev/null | tail -n 1 | tr -dc 'a-z')"
+if [ "$needs_seed" != "no" ]; then
+    echo "Seeding sample data (empty or partially seeded database)..."
+    seed_attempt=1
+    until php artisan db:seed --force; do
+        if [ "$seed_attempt" -ge 3 ]; then
+            echo "Seeding failed after 3 attempts; giving up. See errors above." >&2
+            exit 1
+        fi
+        echo "Seed attempt $seed_attempt/3 failed; retrying in 3s..."
+        seed_attempt=$((seed_attempt + 1))
+        sleep 3
+    done
+    echo "Seeding complete."
+else
+    echo "Sample data already present; skipping seed."
 fi
 
 # Cache framework configuration/routes so each request does not re-read

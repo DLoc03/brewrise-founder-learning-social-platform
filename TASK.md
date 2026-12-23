@@ -11,6 +11,8 @@
 
 ## In review
 
+- BR-PERF-004 — Bulletproof first-clone boot: every migration is idempotent (guarded table/column/index creation, including the framework tables), so a boot interrupted after creating tables but before the migrations ledger was written re-runs to completion instead of looping on "table already exists"; entrypoint retries migrations (5) and seeding (3) with clear logs and non-zero exit, seeds empty or partially seeded databases via sentinel checks, and the API container restarts on failure at most five times instead of crash-looping. Covered by MigrationIdempotencyTest (ledger-missing re-run, first-migration ledger-missing re-run, seed-twice without duplicates).
+
 - BR-PERF-003 — Docker first-boot race: MySQL healthcheck now runs an authenticated query against the application database (a bare ping passed during first-boot initialization), the API entrypoint waits with bounded logged retries for the database before migrating, and services restart unless stopped, so a fresh clone no longer exits the API container with Connection refused.
 
 - BR-008 — Public social profile, badges, trust labels, and journey: LinkedIn-like public profile at `/profile/{id}` distinct from the personal management page at `/me`; only the profile owner can edit profile content or add external credentials (enforced server-side); profile visibility public/members/private; badges awarded from recorded evidence (path completion, Founder-ready, funded, mentor feedback) with evidence provenance and the four trust labels; external credentials stay self-declared; journey timeline from evidence and badge awards. Static interface text paints on the first frame; skeletons reserve only data regions.

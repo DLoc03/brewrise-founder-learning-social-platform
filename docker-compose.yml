@@ -22,7 +22,9 @@ services:
       start_period: 10s
 
   api:
-    restart: unless-stopped
+    # Bounded retries: a genuine boot defect must surface in the logs
+    # instead of crash-looping forever and masking the root cause.
+    restart: "on-failure:5"
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -61,7 +63,8 @@ services:
     ports:
       - "3003:3000"
     depends_on:
-      - api
+      api:
+        condition: service_started
 
 volumes:
   mysql-data:

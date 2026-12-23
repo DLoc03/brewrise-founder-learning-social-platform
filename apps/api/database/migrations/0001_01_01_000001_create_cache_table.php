@@ -11,13 +11,16 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('cache', function (Blueprint $table) {
+        // Guarded: a first boot interrupted after creating some tables
+        // (before the migrations ledger row was written) must re-run to
+        // completion instead of failing with "table already exists".
+        if (! Schema::hasTable('cache')) Schema::create('cache', function (Blueprint $table) {
             $table->string('key')->primary();
             $table->mediumText('value');
             $table->integer('expiration')->index();
         });
 
-        Schema::create('cache_locks', function (Blueprint $table) {
+        if (! Schema::hasTable('cache_locks')) Schema::create('cache_locks', function (Blueprint $table) {
             $table->string('key')->primary();
             $table->string('owner');
             $table->integer('expiration')->index();
