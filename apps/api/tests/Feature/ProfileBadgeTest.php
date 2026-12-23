@@ -62,7 +62,7 @@ it('forbids editing another user profile, including for a platform admin', funct
     expect($owner->profile->fresh()->headline)->toBe('Owner headline');
 });
 
-it('shows a public profile to guests with roles, organizations, badges, credentials and journey', function () {
+it('shows guests only a limited preview and signed-in users the full public profile', function () {
     $mentor = profUser('Mentor');
     $owner = profUser('Owner', 'public', 'learner');
     $org = Organization::create(['name' => 'Anchor', 'slug' => 'anchor-'.uniqid(), 'status' => 'approved']);
@@ -71,8 +71,25 @@ it('shows a public profile to guests with roles, organizations, badges, credenti
     $owner->externalCredentials()->create(['title' => 'Workshop Certificate', 'issuer' => 'Startup School Online',
         'trust_label' => 'self_declared', 'issued_on' => '2026-11-15']);
 
+    // Guest: preview only — no introduction or full sections in payload.
     $this->getJson("/api/profiles/{$owner->id}")->assertOk()
         ->assertJsonPath('data.name', 'Owner')
+        ->assertJsonPath('data.headline', 'Owner headline')
+        ->assertJsonPath('data.access', 'preview')
+        ->assertJsonPath('data.primary_role', 'learner')
+        ->assertJsonPath('data.introduction', null)
+        ->assertJsonPath('data.roles', [])
+        ->assertJsonPath('data.organizations', [])
+        ->assertJsonPath('data.badges', [])
+        ->assertJsonPath('data.credentials', [])
+        ->assertJsonPath('data.journey', [])
+        ->assertJsonPath('data.is_owner', false)
+        ->assertJsonPath('data.can_edit', false);
+
+    // Signed-in visitor: full profile.
+    $this->actingAs($mentor)->getJson("/api/profiles/{$owner->id}")->assertOk()
+        ->assertJsonPath('data.name', 'Owner')
+        ->assertJsonPath('data.access', 'full')
         ->assertJsonPath('data.visibility', 'public')
         ->assertJsonPath('data.roles.0.role', 'learner')
         ->assertJsonPath('data.organizations.0.name', 'Anchor')
@@ -114,7 +131,11 @@ it('shows only public projects to visitors and all own projects to the owner', f
     }
 
     $guestProjects = $this->getJson("/api/profiles/{$owner->id}")->assertOk()->json('data.projects');
-    expect(collect($guestProjects)->pluck('name')->all())->toBe(['Public Project']);
+    expect($guestProjects)->toBe([]);
+
+    $visitor = profUser('Visitor');
+    $visitorProjects = $this->actingAs($visitor)->getJson("/api/profiles/{$owner->id}")->assertOk()->json('data.projects');
+    expect(collect($visitorProjects)->pluck('name')->all())->toBe(['Public Project']);
 
     $ownProjects = $this->actingAs($owner)->getJson("/api/profiles/{$owner->id}")->assertOk()->json('data.projects');
     expect(collect($ownProjects)->pluck('name')->sort()->values()->all())
@@ -153,7 +174,8 @@ it('serves badge provenance with its trust label, respecting profile visibility'
     $award = profBadge($owner, $mentor);
     $other = profUser('Other');
 
-    $this->getJson("/api/profiles/{$owner->id}/badges/{$award->id}")->assertOk()
+    $this->getJson("/api/profiles/{$owner->id}/badges/{$award->id}")->assertForbidden();
+    $this->actingAs($other)->getJson("/api/profiles/{$owner->id}/badges/{$award->id}")->assertOk()
         ->assertJsonPath('data.code', 'path_completed')
         ->assertJsonPath('data.trust_label', 'system_recorded')
         ->assertJsonPath('data.evidence.kind', 'learning_path_completed')
@@ -208,4 +230,17 @@ it('backfills badges from evidence idempotently', function () {
             ->where('trust_label', 'confirmed_by_related_party')->count())->toBe(1)
         ->and($instructor->badgeAwards()->count())->toBe(0)
         ->and($claimer->badgeAwards()->count())->toBe(0);
+});
+
+it('marks only the signed-in owner as able to edit their own profile', function () {
+    $owner = profUser('Owner');
+    $other = profUser('Other');
+
+    $this->actingAs($owner)->getJson("/api/profiles/{$owner->id}")->assertOk()
+        ->assertJsonPath('data.access', 'full')
+        ->assertJsonPath('data.is_owner', true)
+        ->assertJsonPath('data.can_edit', true);
+    $this->actingAs($other)->getJson("/api/profiles/{$owner->id}")->assertOk()
+        ->assertJsonPath('data.is_owner', false)
+        ->assertJsonPath('data.can_edit', false);
 });
