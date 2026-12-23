@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- BR-007: verified investors discover Founder-ready public projects and request connections; founding teams accept or decline; either side proposes commitment terms (amount, currency, type, note) and both sides confirm separately before a commitment is recorded as confirmed and the project stage becomes funded. Status history, audit log entries, and in-app notifications cover every transition. Brewrise records commitments and holds no money; amount never affects reputation or gates. Investor dashboard portfolio and project pipeline read real commitment data. Sample data adds a pending request, a partially confirmed commitment, and a confirmed funded example.
+
 - BR-UI-003: role avatars redesigned in the flat faceless bust style with a solid vibrant background per role, per-role clothing/hair, and a small role badge accent; avatar convention updated in UI guidelines.
 
 - BR-UI-002 also adds localized EN/VI metadata (title, description, OpenGraph) for every main route, the Br favicon/app icon, and a richer pre-designed role-avatar set with distinct scenes and props per role.

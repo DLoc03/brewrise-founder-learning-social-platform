@@ -277,7 +277,16 @@
     "accepted": "Đã nhận vai trò Mentor.",
     "projectNamePlaceholder": "Ví dụ: Cafe Queue",
     "evidenceTitlePlaceholder": "Ví dụ: 20 cuộc phỏng vấn khách về thời gian chờ",
-    "fieldPlaceholder": "Viết rõ ràng kèm bằng chứng…"
+    "fieldPlaceholder": "Viết rõ ràng kèm bằng chứng…",
+    "feedbackKind": {
+      "comment": "Nhận xét",
+      "pitch_ready": "Xác nhận sẵn sàng pitch",
+      "revision_required": "Yêu cầu chỉnh sửa"
+    },
+    "feedbackStatus": {
+      "open": "Đang mở",
+      "resolved": "Đã xử lý"
+    }
   },
   "roles": {
     "personal": "Cá nhân",
@@ -349,5 +358,57 @@
     "title": "Đã xảy ra lỗi",
     "body": "Trang này chưa hiển thị được. Tài khoản và dữ liệu vẫn nguyên; vui lòng thử lại sau ít phút.",
     "retry": "Thử lại"
+  },
+  "investments": {
+    "title": "Kết nối nhà đầu tư & cam kết đầu tư",
+    "subtitle": "Nhà đầu tư đã xác thực kết nối với dự án sẵn sàng gọi vốn. Cam kết chỉ được ghi nhận khi cả hai bên cùng xác nhận; Brewrise không giữ tiền.",
+    "done": "Đã lưu.",
+    "error": "Không hoàn thành được yêu cầu. Kiểm tra lại thông tin rồi thử lại.",
+    "investorRole": "Nhà đầu tư",
+    "discoverTitle": "Dự án sẵn sàng gọi vốn",
+    "discoverEmpty": "Chưa có dự án công khai sẵn sàng gọi vốn.",
+    "ownProject": "Dự án của chính bạn — không được tự đầu tư.",
+    "connect": "Gửi yêu cầu kết nối",
+    "connectMessagePlaceholder": "Ví dụ: Quan tâm tới kế hoạch pilot của dự án…",
+    "portfolioTitle": "Danh mục đầu tư",
+    "portfolioEmpty": "Chưa có cam kết đã xác nhận. Cam kết được hai bên xác nhận sẽ hiện ở đây.",
+    "reputationNote": "Uy tín nhà đầu tư lớn lên từ kết quả danh mục, không bao giờ từ số tiền cam kết. Uy tín không mua được.",
+    "myConnections": "Kết nối của tôi",
+    "incomingTitle": "Yêu cầu nhà đầu tư tới dự án của tôi",
+    "accept": "Chấp nhận",
+    "decline": "Từ chối",
+    "confirm": "Xác nhận cam kết",
+    "waitingOtherSide": "Bên bạn đã xác nhận — đang chờ bên còn lại.",
+    "investorSide": "Nhà đầu tư",
+    "founderSide": "Đội sáng lập",
+    "confirmedMark": "đã xác nhận",
+    "waitingMark": "đang chờ",
+    "proposeTitle": "Đề xuất điều khoản cam kết",
+    "amountPlaceholder": "Ví dụ: 25000",
+    "currency": "Tiền tệ",
+    "typeLabel": "Loại cam kết",
+    "notePlaceholder": "Ví dụ: Vốn pre-seed cho xây sản phẩm và onboarding pilot…",
+    "propose": "Đề xuất điều khoản",
+    "noMoneyNote": "Hai bên xác nhận riêng. Brewrise chỉ ghi nhận cam kết, không giữ tiền; số tiền không ảnh hưởng uy tín hay cổng giai đoạn.",
+    "status": {
+      "pending": "Đang chờ",
+      "accepted": "Đã kết nối",
+      "declined": "Đã từ chối",
+      "proposed": "Đã đề xuất",
+      "partially_confirmed": "Một bên đã xác nhận",
+      "confirmed": "Đã xác nhận",
+      "withdrawn": "Đã rút"
+    },
+    "type": {
+      "equity": "Cổ phần",
+      "convertible": "Khoản chuyển đổi",
+      "grant": "Tài trợ",
+      "revenue_share": "Chia sẻ doanh thu"
+    },
+    "stage": {
+      "building": "Đang xây dựng",
+      "founder_ready": "Sẵn sàng gọi vốn",
+      "funded": "Đã được tài trợ"
+    }
   }
 }

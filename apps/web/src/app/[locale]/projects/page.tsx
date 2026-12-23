@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { CheckIcon, FlagIcon, PlusIcon, ShieldIcon } from "@/components/icons";
 import { fetchMe, type CurrentUser } from "@/lib/auth";
+import { InvestorPipeline } from "@/components/investor-pipeline";
 import {
   acceptMentor, addEvidence, addFeedback, confirmEvidence, createProject, fetchProject,
   fetchProjects, resolveFeedback, updateProject, type Project, type ProjectLists,
@@ -189,7 +190,7 @@ export default function ProjectsPage() {
                   {selected.feedback?.map((f) => (
                     <li key={f.id} className="rounded-2xl bg-white p-4">
                       <p className="text-sm text-ink/80">{f.body}</p>
-                      <p className="mt-1 text-xs text-ink/50">{f.author?.name} · {f.kind} · {f.status}</p>
+                      <p className="mt-1 text-xs text-ink/50">{f.author?.name} · {t(`feedbackKind.${f.kind}`)} · {t(`feedbackStatus.${f.status}`)}</p>
                       {f.kind === "revision_required" && f.status === "open" && (isMember || mentorLink?.status === "active") ? (
                         <button type="button" onClick={() => act(() => resolveFeedback(selected.id, f.id), t("feedbackSent"))}
                           className="mt-2 rounded-full bg-teal-brand px-3 py-1.5 text-xs font-semibold text-white">{t("resolve")}</button>
@@ -219,6 +220,9 @@ export default function ProjectsPage() {
           </div>
         </section>
       ) : null}
+
+      {user ? <InvestorPipeline user={user} projectId={selected?.id} /> : null}
+      {user ? <InvestorPipeline user={user} discoverOnly /> : null}
     </main>
   );
 }

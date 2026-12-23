@@ -52,8 +52,11 @@ class FounderReadyGate {
             'gate_definition_id'=>$gate->id,'result'=>$passed?'passed':'failed',
             'criteria_results'=>$criteria,'evaluated_by_user_id'=>$actor?->id,'evaluated_at'=>now(),
         ]);
+        // A funded project keeps its stage while the gate still passes; commitment
+        // confirmation is recorded separately and never changes gate evidence.
         $project->update($passed
-            ? ['stage'=>'founder_ready','pitch_status'=>'pitching']
+            ? ['stage'=>$project->stage==='funded' ? 'funded' : 'founder_ready',
+               'pitch_status'=>$project->stage==='funded' ? 'funded' : 'pitching']
             : ['stage'=>'building','pitch_status'=>'draft']);
         return ['passed'=>$passed,'criteria'=>$criteria,'evaluation'=>$evaluation,
             'next_missing'=>collect($criteria)->firstWhere('passed',false)];

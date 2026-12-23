@@ -14,6 +14,7 @@ import { fetchMyLearning, fetchPaths, type Enrollment, type LearningPath } from 
 import { fetchProjects, type ProjectLists } from "@/lib/projects";
 import { ArrowRightIcon, AwardIcon, BookIcon, BuildingIcon, ChartIcon, FlagIcon, PlayIcon, RocketIcon, ShieldIcon } from "./icons";
 import { InstructorQueue } from "./instructor-queue";
+import { InvestorPipeline } from "./investor-pipeline";
 import { EnrollmentCard, SectionHeader } from "./learning-cards";
 import { RoleAvatar, RoleIcon, membershipRoleKey, roleDashboardHref, type RoleKey } from "./role-avatar";
 
@@ -276,12 +277,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
             <StatCard label={t("founderReadyProjects")} value={String(projects?.public_founder_ready.length ?? 0)} />
             <StatCard label={t("portfolio")} value="—" />
           </div>
-          <section className="mt-10">
-            <SectionHeader icon={<ChartIcon className="h-5 w-5 text-navy" />} title={t("portfolio")} />
-            <div className="mt-4">
-              <EmptyNote text={t("portfolioComing")} />
-            </div>
-          </section>
+{user ? <InvestorPipeline user={user} /> : null}
           <section className="mt-10">
             <SectionHeader
               icon={<RocketIcon className="h-5 w-5 text-navy" />}
