@@ -90,8 +90,11 @@ Seed data creates sample accounts for acceptance checks. Every sample account us
 | Second Learner | learner2@brewrise.test |
 | Founder-ready sample founder | founder-ready@brewrise.test |
 | Second Investor | investor2@brewrise.test |
+| Mentor Applicant (pending approval) | mentor-applicant@brewrise.test |
+| Investor Applicant (pending approval) | investor-applicant@brewrise.test |
+| Pending Organization Admin | harbor-admin@brewrise.test |
 
-Run `php artisan migrate --seed` inside `apps/api` after configuring the database connection. Under Docker Compose the entrypoint migrates and seeds automatically; the learner sample account lands on the Learning hub with one in-progress course.
+Administration lives at `/admin`: sign in as the platform sample account to work the approval queue (pending mentor, investor, and organization requests), platform rules, and the audit log; sign in as an organization admin to manage only that tenant. Every decision asks for a reason. Run `php artisan migrate --seed` inside `apps/api` after configuring the database connection. Under Docker Compose the entrypoint migrates and seeds automatically; the learner sample account lands on the Learning hub with one in-progress course.
 
 ## Development workflow
 

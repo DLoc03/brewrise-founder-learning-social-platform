@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export type PageKey =
   | "home" | "learning" | "myCourses" | "explore" | "pathDetail" | "course"
-  | "projects" | "me" | "role" | "login" | "register" | "profile";
+  | "projects" | "me" | "role" | "login" | "register" | "profile" | "admin";
 
 const COPY: Record<"en" | "vi", Record<PageKey, { title: string; description: string }>> = {
   en: {
@@ -18,6 +18,7 @@ const COPY: Record<"en" | "vi", Record<PageKey, { title: string; description: st
     login: { title: "Log in", description: "Log in to Brewrise to continue learning and building founder evidence." },
     register: { title: "Create account", description: "Join Brewrise as a learner and start a structured founder path." },
     profile: { title: "Profile", description: "Roles, badges, projects and an evidence-backed journey on Brewrise." },
+    admin: { title: "Administration", description: "Approvals, platform rules, moderation and the audit trail." },
   },
   vi: {
     home: { title: "Brewrise — Học làm founder, dựa trên bằng chứng", description: "Lộ trình học founder có cấu trúc, phản hồi mentor, cổng giai đoạn và kết nối nhà đầu tư trên một nền tảng dựa trên bằng chứng." },
@@ -32,6 +33,7 @@ const COPY: Record<"en" | "vi", Record<PageKey, { title: string; description: st
     login: { title: "Đăng nhập", description: "Đăng nhập Brewrise để học tiếp và xây bằng chứng founder." },
     register: { title: "Tạo tài khoản", description: "Tham gia Brewrise với vai trò người học và bắt đầu lộ trình founder có cấu trúc." },
     profile: { title: "Hồ sơ", description: "Vai trò, badge, dự án và hành trình dựa trên bằng chứng trên Brewrise." },
+    admin: { title: "Quản trị", description: "Phê duyệt, quy định nền tảng, kiểm duyệt và nhật ký kiểm toán." },
   },
 };
 

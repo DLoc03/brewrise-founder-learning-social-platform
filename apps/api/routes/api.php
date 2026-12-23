@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\InvestmentController;
@@ -52,6 +53,17 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/commitments/{commitment}/confirm', [InvestmentController::class, 'confirmCommitment']);
     Route::post('/commitments/{commitment}/decline', [InvestmentController::class, 'declineCommitment']);
     Route::get('/notifications', [InvestmentController::class, 'notifications']);
+    Route::get('/admin/overview', [AdminController::class, 'overview']);
+    Route::get('/admin/approvals', [AdminController::class, 'approvals']);
+    Route::post('/admin/approvals/role-profiles/{roleProfile}/decision', [AdminController::class, 'decideRoleProfile']);
+    Route::post('/admin/approvals/organizations/{organization}/decision', [AdminController::class, 'decideOrganization']);
+    Route::post('/admin/users/{user}/status', [AdminController::class, 'setUserStatus']);
+    Route::get('/admin/rules', [AdminController::class, 'rules']);
+    Route::post('/admin/rules', [AdminController::class, 'storeRule']);
+    Route::patch('/admin/rules/{rule}', [AdminController::class, 'updateRule']);
+    Route::get('/admin/audit-logs', [AdminController::class, 'auditLogs']);
+    Route::get('/admin/organizations/{organization}/overview', [AdminController::class, 'organizationOverview']);
+    Route::post('/admin/organizations/{organization}/members/{member}/status', [AdminController::class, 'setMemberStatus']);
     Route::patch('/profiles/{user}', [ProfileController::class, 'update']);
     Route::post('/profiles/{user}/credentials', [ProfileController::class, 'storeCredential']);
 });
