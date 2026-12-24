@@ -7,6 +7,8 @@ import { fetchMe } from "@/lib/auth";
 import { addCredential, fetchProfile, isProfileOwner, updateProfile, type PublicProfile } from "@/lib/profile";
 import { CheckIcon, PencilIcon, PlusIcon } from "./icons";
 import { Select, btnOutline, btnPrimary } from "./ui";
+import { FieldError, Toast, inputErrorRing } from "./feedback";
+import { fieldErrorsOf } from "@/lib/api-error";
 
 const inputClass =
   "mt-1.5 w-full rounded-2xl bg-mist px-4 py-3 text-sm text-ink outline-none ring-navy/30 placeholder:text-ink/45 focus:ring-2";
@@ -19,6 +21,7 @@ const inputClass =
  */
 export function ProfileEditForm({ profile }: { profile: PublicProfile }) {
   const t = useTranslations("profile");
+  const tv = useTranslations("validation");
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [headline, setHeadline] = useState(profile.headline ?? "");
@@ -33,6 +36,7 @@ export function ProfileEditForm({ profile }: { profile: PublicProfile }) {
   );
   const [message, setMessage] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
   const visibilityOptions = [
@@ -54,8 +58,10 @@ export function ProfileEditForm({ profile }: { profile: PublicProfile }) {
       setMessage(t("saved"));
       setOpen(false);
       router.refresh();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      const fields = fieldErrorsOf(error);
+      if (Object.keys(fields).length > 0) setFieldErrors(Object.fromEntries(Object.keys(fields).map((k) => [k, tv("invalid")])));
+      else setFailed(true);
     } finally {
       setSaving(false);
     }
@@ -72,16 +78,11 @@ export function ProfileEditForm({ profile }: { profile: PublicProfile }) {
         <PencilIcon className="h-4 w-4" />
         {t("edit")}
       </button>
-      {message && !open ? (
-        <p role="status" className="mt-3 flex items-center gap-1.5 text-sm font-medium text-teal-brand">
-          <CheckIcon className="h-4 w-4" />
-          {message}
-        </p>
-      ) : null}
+      <Toast message={message} onClose={() => setMessage(null)} />
       {open ? (
         <form
           onSubmit={save}
-          className="mt-4 space-y-4 rounded-[1.75rem] bg-mist p-5"
+          className="mt-4 space-y-1 rounded-[1.75rem] bg-mist p-5" noValidate
           aria-label={t("editTitle")}
         >
           <h2 className="text-lg font-bold text-ink">{t("editTitle")}</h2>
@@ -92,8 +93,10 @@ export function ProfileEditForm({ profile }: { profile: PublicProfile }) {
               onChange={(event) => setHeadline(event.target.value)}
               placeholder={t("headlinePlaceholder")}
               maxLength={160}
-              className={inputClass}
+              aria-invalid={Boolean(fieldErrors.headline)}
+              className={`${inputClass} ${fieldErrors.headline ? inputErrorRing : ""}`}
             />
+            <FieldError message={fieldErrors.headline} />
           </label>
           <label className="block text-sm font-medium text-ink">
             {t("introduction")}
@@ -102,8 +105,10 @@ export function ProfileEditForm({ profile }: { profile: PublicProfile }) {
               onChange={(event) => setIntroduction(event.target.value)}
               placeholder={t("introductionPlaceholder")}
               rows={5}
-              className={inputClass}
+              aria-invalid={Boolean(fieldErrors.introduction)}
+              className={`${inputClass} ${fieldErrors.introduction ? inputErrorRing : ""}`}
             />
+            <FieldError message={fieldErrors.introduction} />
           </label>
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm font-medium text-ink">{t("visibilityLabel")}</span>
@@ -114,7 +119,7 @@ export function ProfileEditForm({ profile }: { profile: PublicProfile }) {
               options={visibilityOptions}
             />
           </div>
-          {failed ? <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{t("error")}</p> : null}
+          <Toast message={failed ? t("error") : null} tone="error" onClose={() => setFailed(false)} />
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={saving} className={btnPrimary}>
               <CheckIcon className="h-4 w-4" />
@@ -136,15 +141,22 @@ export function ProfileEditForm({ profile }: { profile: PublicProfile }) {
  */
 export function ProfileAddCredential({ userId }: { userId: number }) {
   const t = useTranslations("profile");
+  const tv = useTranslations("validation");
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [issuer, setIssuer] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    const errors: Record<string, string> = {};
+    if (!title.trim()) errors.title = tv("required");
+    if (!issuer.trim()) errors.issuer = tv("required");
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
     setSaving(true);
     setFailed(false);
     try {
@@ -153,15 +165,17 @@ export function ProfileAddCredential({ userId }: { userId: number }) {
       setIssuer("");
       setMessage(t("credentialAdded"));
       router.refresh();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      const fields = fieldErrorsOf(error);
+      if (Object.keys(fields).length > 0) setFieldErrors(Object.fromEntries(Object.keys(fields).map((k) => [k, tv("invalid")])));
+      else setFailed(true);
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <form onSubmit={submit} className="mt-5 rounded-3xl bg-mist p-5" aria-label={t("addCredential")}>
+    <form noValidate onSubmit={submit} className="mt-5 rounded-3xl bg-mist p-5" aria-label={t("addCredential")}>
       <h3 className="font-bold text-navy">{t("addCredential")}</h3>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-medium text-ink">
@@ -169,30 +183,27 @@ export function ProfileAddCredential({ userId }: { userId: number }) {
           <input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            required
             placeholder={t("credentialTitlePlaceholder")}
-            className={`${inputClass} bg-white`}
+            aria-invalid={Boolean(fieldErrors.title)}
+            className={`${inputClass} bg-white ${fieldErrors.title ? inputErrorRing : ""}`}
           />
+          <FieldError message={fieldErrors.title} />
         </label>
         <label className="block text-sm font-medium text-ink">
           {t("credentialIssuer")}
           <input
             value={issuer}
             onChange={(event) => setIssuer(event.target.value)}
-            required
             placeholder={t("credentialIssuerPlaceholder")}
-            className={`${inputClass} bg-white`}
+            aria-invalid={Boolean(fieldErrors.issuer)}
+            className={`${inputClass} bg-white ${fieldErrors.issuer ? inputErrorRing : ""}`}
           />
+          <FieldError message={fieldErrors.issuer} />
         </label>
       </div>
       <p className="mt-3 text-xs leading-5 text-ink/55">{t("credentialNote")}</p>
-      {message ? (
-        <p role="status" className="mt-3 flex items-center gap-1.5 text-sm font-medium text-teal-brand">
-          <CheckIcon className="h-4 w-4" />
-          {message}
-        </p>
-      ) : null}
-      {failed ? <p className="mt-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{t("error")}</p> : null}
+      <Toast message={message} onClose={() => setMessage(null)} />
+      <Toast message={failed ? t("error") : null} tone="error" onClose={() => setFailed(false)} />
       <button type="submit" disabled={saving} className={`${btnPrimary} mt-4`}>
         <PlusIcon className="h-4 w-4" />
         {t("addCredential")}

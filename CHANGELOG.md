@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Acceptance fix batch: system-wide form validation with localized field errors in reserved slots (no layout push) and overlay toasts replacing in-flow banners across web and admin; lesson workspace redesigned as curriculum sidebar (numbered modules, assignments inside their module) with sequential unlock enforced by the API and locked lessons showing the reason; global instructor grading queue with status tabs/counts, course/assignment filters, learner search, oldest-first current attempts, two-pane review with publish & next, revision feedback required as a field error, learner resubmission as a new attempt with history; mobile menu de-duplicated (header mega-menu desktop-only, sheet holds secondary destinations only).
+
 - BR-010: Slice 1 total acceptance. Automated full-loop feature test walks one cohort from enrollment through assignment approval, confirmed evidence, mentor pitch-ready, Founder-ready gate, investor connection, and two-sided commitment confirmation to funded, asserting badges, journey, profile, audit entries, and tenant isolation. Badge awarding now runs automatically at path completion, gate pass, and funding instead of only on seed backfill. Organization picker no longer flashes the personal dashboard shell: picker routes carry their own loading geometry and multi-organization roles navigate directly to the picker. Total acceptance checklist added at docs/SLICE_1_ACCEPTANCE.md.
 
 - Fixed admin workspace sign-in: Sanctum stateful domains now cover both the platform (3003) and admin workspace (3004) origins in config, Compose, and env example; session tests use the correct stateful origin and the full Pest suite is green.

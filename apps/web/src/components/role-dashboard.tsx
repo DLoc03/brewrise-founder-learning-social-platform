@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { Toast } from "./feedback";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import {
@@ -68,7 +69,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
   const [paths, setPaths] = useState<LearningPath[]>(dashboardCache?.paths ?? []);
   const [projects, setProjects] = useState<ProjectLists | null>(dashboardCache?.projects ?? null);
   const [members, setMembers] = useState<Record<number, OrganizationMember[]>>({});
-  const [message, setMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
   const [loaded, setLoaded] = useState(Boolean(dashboardCache));
 
   const refresh = useCallback(async () => {
@@ -126,7 +127,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
       const list = await fetchOrganizationMembers(organizationId);
       setMembers((current) => ({ ...current, [organizationId]: list }));
     } catch {
-      setMessage(t("error"));
+      setToast({ message: t("error"), tone: "error" });
     }
   }
 
@@ -169,7 +170,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
         </div>
       </div>
 
-      {message ? <p role="status" className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 rounded-2xl bg-navy px-4 py-3 text-sm font-medium text-white shadow-xl shadow-navy/20 sm:inset-x-auto sm:right-6 md:bottom-6">{message}</p> : null}
+      <Toast message={toast?.message ?? null} tone={toast?.tone} onClose={() => setToast(null)} />
 
       {!hasRole ? (
         <div className="mt-8">

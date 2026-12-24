@@ -29,6 +29,7 @@ import {
 } from "@/lib/admin";
 import { DelayedSkeleton, SkelBar, SkelCardGrid } from "./skeletons";
 import { btnOutline, btnPrimary } from "./ui";
+import { FieldError, Toast, inputErrorRing } from "./feedback";
 import { BuildingIcon, CheckIcon, DashboardIcon, FlagIcon, PlayIcon, SettingsIcon, ShieldIcon, UsersIcon } from "./icons";
 
 type Section = "overview" | "approvals" | "rules" | "audit" | "organization";
@@ -43,6 +44,7 @@ const KNOWN_ACTIONS = new Set([
 
 export function AdminConsole() {
   const t = useTranslations("admin");
+  const tv = useTranslations("validation");
   const roles = useTranslations("roles");
   const locale = useLocale();
   const [user, setUser] = useState<CurrentUser | null | undefined>(undefined);
@@ -56,7 +58,8 @@ export function AdminConsole() {
   const [ruleTitle, setRuleTitle] = useState("");
   const [ruleBody, setRuleBody] = useState("");
   const [ruleReason, setRuleReason] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
   const adminOrgs = user?.organization_memberships.filter((item) => item.membership_role === "organization_admin") ?? [];
@@ -100,7 +103,7 @@ export function AdminConsole() {
             }
           }
         } catch {
-          if (!cancelled) setMessage(t("error"));
+          if (!cancelled) setToast({ message: t("error"), tone: "error" });
         }
       })
       .catch(() => {
@@ -114,49 +117,52 @@ export function AdminConsole() {
 
   async function openSection(next: Section) {
     setSection(next);
-    setMessage(null);
+    setToast(null);
     try {
       if (next === "organization" && adminOrgs[0]) await loadOrganization(adminOrgs[0].organization_id);
       else if (next !== "organization" && isPlatform) await loadPlatform();
       else if (next === "audit" && adminOrgs[0]) await loadOrganization(adminOrgs[0].organization_id);
     } catch {
-      setMessage(t("error"));
+      setToast({ message: t("error"), tone: "error" });
     }
   }
 
   async function decide(item: ApprovalItem, decision: "approve" | "reject") {
     const reason = (reasons[`${item.kind}-${item.id}`] ?? "").trim();
     if (reason.length < 3) {
-      setMessage(t("reasonRequired"));
+      setFieldErrors((c) => ({ ...c, [`${item.kind}-${item.id}`]: reason ? tv("minLength", { count: 3 }) : tv("required") }));
       return;
     }
+    setFieldErrors((c) => ({ ...c, [`${item.kind}-${item.id}`]: "" }));
     setBusy(true);
     try {
       await decideApproval(item, decision, reason);
-      setMessage(t("decided"));
+      setToast({ message: t("decided"), tone: "success" });
       await loadPlatform();
     } catch {
-      setMessage(t("error"));
+      setToast({ message: t("error"), tone: "error" });
     } finally {
       setBusy(false);
     }
   }
 
   async function submitRule() {
-    if (ruleTitle.trim().length < 3 || ruleBody.trim().length < 3 || ruleReason.trim().length < 3) {
-      setMessage(t("reasonRequired"));
-      return;
-    }
+    const ruleErrors: Record<string, string> = {};
+    if (ruleTitle.trim().length < 3) ruleErrors.ruleTitle = ruleTitle.trim() ? tv("minLength", { count: 3 }) : tv("required");
+    if (ruleBody.trim().length < 3) ruleErrors.ruleBody = ruleBody.trim() ? tv("minLength", { count: 3 }) : tv("required");
+    if (ruleReason.trim().length < 3) ruleErrors.ruleReason = ruleReason.trim() ? tv("minLength", { count: 3 }) : tv("required");
+    setFieldErrors((c) => ({ ...c, ruleTitle: "", ruleBody: "", ruleReason: "", ...ruleErrors }));
+    if (Object.keys(ruleErrors).length > 0) return;
     setBusy(true);
     try {
       await createRule(ruleTitle.trim(), ruleBody.trim(), ruleReason.trim());
       setRuleTitle("");
       setRuleBody("");
       setRuleReason("");
-      setMessage(t("ruleSaved"));
+      setToast({ message: t("ruleSaved"), tone: "success" });
       await loadPlatform();
     } catch {
-      setMessage(t("error"));
+      setToast({ message: t("error"), tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -165,16 +171,17 @@ export function AdminConsole() {
   async function toggleMember(memberId: number, status: "active" | "suspended") {
     const reason = (reasons[`member-${memberId}`] ?? "").trim();
     if (reason.length < 3 || !orgOverview) {
-      setMessage(t("reasonRequired"));
+      setFieldErrors((c) => ({ ...c, [`member-${memberId}`]: reason ? tv("minLength", { count: 3 }) : tv("required") }));
       return;
     }
+    setFieldErrors((c) => ({ ...c, [`member-${memberId}`]: "" }));
     setBusy(true);
     try {
       await setMemberStatus(orgOverview.organization.id, memberId, status, reason);
-      setMessage(t("decided"));
+      setToast({ message: t("decided"), tone: "success" });
       await loadOrganization(orgOverview.organization.id);
     } catch {
-      setMessage(t("error"));
+      setToast({ message: t("error"), tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -239,9 +246,7 @@ export function AdminConsole() {
       </aside>
 
       <div className="min-w-0">
-        {message ? (
-          <p role="status" className="mb-4 rounded-2xl bg-mist px-4 py-3 text-sm font-medium text-navy">{message}</p>
-        ) : null}
+        <Toast message={toast?.message ?? null} tone={toast?.tone} onClose={() => setToast(null)} />
 
         {section === "overview" && isPlatform ? (
           overview ? (
@@ -284,11 +289,13 @@ export function AdminConsole() {
                     </div>
                     <input
                       value={reasons[`${item.kind}-${item.id}`] ?? ""}
-                      onChange={(event) => setReasons((current) => ({ ...current, [`${item.kind}-${item.id}`]: event.target.value }))}
+                      onChange={(event) => { setReasons((current) => ({ ...current, [`${item.kind}-${item.id}`]: event.target.value })); setFieldErrors((c) => ({ ...c, [`${item.kind}-${item.id}`]: "" })); }}
                       placeholder={t("reasonPlaceholder")}
-                      className={`${inputClass} mt-4`}
+                      className={`${inputClass} mt-4 ${fieldErrors[`${item.kind}-${item.id}`] ? inputErrorRing : ""}`}
                       aria-label={t("reasonPlaceholder")}
+                      aria-invalid={Boolean(fieldErrors[`${item.kind}-${item.id}`])}
                     />
+                    <FieldError message={fieldErrors[`${item.kind}-${item.id}`]} />
                     <div className="mt-3 flex flex-wrap gap-2">
                       <button type="button" disabled={busy} onClick={() => decide(item, "approve")} className={btnPrimary}>
                         <CheckIcon className="h-4 w-4" />
@@ -328,8 +335,9 @@ export function AdminConsole() {
                           value={reasons[`rule-${rule.id}`] ?? ""}
                           onChange={(event) => setReasons((current) => ({ ...current, [`rule-${rule.id}`]: event.target.value }))}
                           placeholder={t("reasonPlaceholder")}
-                          className={`${inputClass} min-w-56 flex-1`}
+                          className={`${inputClass} min-w-56 flex-1 ${fieldErrors[`rule-${rule.id}`] ? inputErrorRing : ""}`}
                           aria-label={t("reasonPlaceholder")}
+                          aria-invalid={Boolean(fieldErrors[`rule-${rule.id}`])}
                         />
                         <button
                           type="button"
@@ -337,14 +345,14 @@ export function AdminConsole() {
                           className={btnOutline}
                           onClick={async () => {
                             const reason = (reasons[`rule-${rule.id}`] ?? "").trim();
-                            if (reason.length < 3) return setMessage(t("reasonRequired"));
+                            if (reason.length < 3) { setFieldErrors((c) => ({ ...c, [`rule-${rule.id}`]: reason ? tv("minLength", { count: 3 }) : tv("required") })); return; }
                             setBusy(true);
                             try {
                               await archiveRule(rule.id, reason);
-                              setMessage(t("ruleSaved"));
+                              setToast({ message: t("ruleSaved"), tone: "success" });
                               await loadPlatform();
                             } catch {
-                              setMessage(t("error"));
+                              setToast({ message: t("error"), tone: "error" });
                             } finally {
                               setBusy(false);
                             }
@@ -352,6 +360,7 @@ export function AdminConsole() {
                         >
                           {t("archiveRule")}
                         </button>
+                        <FieldError message={fieldErrors[`rule-${rule.id}`]} />
                       </div>
                     ) : null}
                   </article>
@@ -365,10 +374,13 @@ export function AdminConsole() {
                 <SettingsIcon className="h-5 w-5 text-navy" />
                 {t("addRule")}
               </h2>
-              <div className="mt-4 space-y-3">
-                <input value={ruleTitle} onChange={(event) => setRuleTitle(event.target.value)} placeholder={t("ruleTitlePlaceholder")} className={inputClass} aria-label={t("ruleTitlePlaceholder")} />
-                <textarea value={ruleBody} onChange={(event) => setRuleBody(event.target.value)} placeholder={t("ruleBodyPlaceholder")} className={`${inputClass} min-h-24`} aria-label={t("ruleBodyPlaceholder")} />
-                <input value={ruleReason} onChange={(event) => setRuleReason(event.target.value)} placeholder={t("reasonPlaceholder")} className={inputClass} aria-label={t("reasonPlaceholder")} />
+              <div className="mt-4 space-y-1">
+                <input value={ruleTitle} onChange={(event) => { setRuleTitle(event.target.value); setFieldErrors((c) => ({ ...c, ruleTitle: "" })); }} placeholder={t("ruleTitlePlaceholder")} className={`${inputClass} ${fieldErrors.ruleTitle ? inputErrorRing : ""}`} aria-label={t("ruleTitlePlaceholder")} aria-invalid={Boolean(fieldErrors.ruleTitle)} />
+                <FieldError message={fieldErrors.ruleTitle} />
+                <textarea value={ruleBody} onChange={(event) => { setRuleBody(event.target.value); setFieldErrors((c) => ({ ...c, ruleBody: "" })); }} placeholder={t("ruleBodyPlaceholder")} className={`${inputClass} min-h-24 ${fieldErrors.ruleBody ? inputErrorRing : ""}`} aria-label={t("ruleBodyPlaceholder")} aria-invalid={Boolean(fieldErrors.ruleBody)} />
+                <FieldError message={fieldErrors.ruleBody} />
+                <input value={ruleReason} onChange={(event) => { setRuleReason(event.target.value); setFieldErrors((c) => ({ ...c, ruleReason: "" })); }} placeholder={t("reasonPlaceholder")} className={`${inputClass} ${fieldErrors.ruleReason ? inputErrorRing : ""}`} aria-label={t("reasonPlaceholder")} aria-invalid={Boolean(fieldErrors.ruleReason)} />
+                <FieldError message={fieldErrors.ruleReason} />
                 <button type="button" disabled={busy} onClick={submitRule} className={btnPrimary}>{t("addRule")}</button>
               </div>
             </section>
@@ -420,8 +432,9 @@ export function AdminConsole() {
                             value={reasons[`member-${member.id}`] ?? ""}
                             onChange={(event) => setReasons((current) => ({ ...current, [`member-${member.id}`]: event.target.value }))}
                             placeholder={t("memberReasonPlaceholder")}
-                            className={`${inputClass} min-w-48 flex-1 bg-white`}
+                            className={`${inputClass} min-w-48 flex-1 bg-white ${fieldErrors[`member-${member.id}`] ? inputErrorRing : ""}`}
                             aria-label={t("memberReasonPlaceholder")}
+                            aria-invalid={Boolean(fieldErrors[`member-${member.id}`])}
                           />
                           <button
                             type="button"
@@ -431,6 +444,7 @@ export function AdminConsole() {
                           >
                             {member.status === "suspended" ? t("memberReactivate") : t("memberSuspend")}
                           </button>
+                          <FieldError message={fieldErrors[`member-${member.id}`]} />
                         </div>
                       ) : null}
                     </li>

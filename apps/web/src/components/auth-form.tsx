@@ -8,25 +8,28 @@ import { z } from "zod";
 import { Link, useRouter } from "@/i18n/navigation";
 import { login, register } from "@/lib/auth";
 import { EyeIcon, EyeOffIcon, UserIcon } from "./icons";
+import { FieldError, Toast, inputErrorRing } from "./feedback";
+import { fieldErrorsOf } from "@/lib/api-error";
 
-const schema = z.object({
-  name: z.string().min(2).optional(),
-  email: z.string().email(),
-  secret: z.string().min(8),
-  confirmation: z.string().optional(),
-});
-
-type Values = z.infer<typeof schema>;
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const t = useTranslations("auth");
+  const tv = useTranslations("validation");
+  const schema = z.object({
+    name: z.string().min(2, tv("minLength", { count: 2 })).optional().or(z.literal("")),
+    email: z.string().min(1, tv("required")).email(tv("email")),
+    secret: z.string().min(8, tv("passwordMin")),
+    confirmation: z.string().optional(),
+  });
+  type Values = z.infer<typeof schema>;
   const locale = useLocale();
   const router = useRouter();
   const [failed, setFailed] = useState(false);
   const {
     register: field,
     handleSubmit,
-    formState: { isSubmitting },
+    setError,
+    formState: { isSubmitting, errors },
   } = useForm<Values>({ resolver: zodResolver(schema) });
 
   async function onSubmit(values: Values) {
@@ -35,13 +38,23 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       if (mode === "login") {
         await login(values.email, values.secret);
       } else {
-        if (!values.name || values.secret !== values.confirmation) throw new Error("mismatch");
+        if (!values.name) { setError("name", { message: tv("required") }); return; }
+        if (values.secret !== values.confirmation) { setError("confirmation", { message: tv("passwordMismatch") }); return; }
         await register(values.name, values.email, values.secret, locale);
       }
       router.push("/");
       router.refresh();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      const fields = fieldErrorsOf(error);
+      const map: Record<string, "name" | "email" | "secret" | "confirmation"> = {
+        name: "name", email: "email", password: "secret", password_confirmation: "confirmation",
+      };
+      let mapped = false;
+      for (const [field, message] of Object.entries(fields)) {
+        const target = map[field];
+        if (target) { setError(target, { message: field === "email" ? tv("invalid") : message }); mapped = true; }
+      }
+      if (!mapped) setFailed(true);
     }
   }
 
@@ -59,16 +72,18 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         <p className="mt-2 text-sm leading-6 text-ink/70">
           {mode === "login" ? t("loginSubtitle") : t("registerSubtitle")}
         </p>
-        <form className="mt-6 space-y-4" onSubmit={handleSubmit(onSubmit)}>
+        <form className="mt-6 space-y-1" onSubmit={handleSubmit(onSubmit)}>
           {mode === "register" && (
             <label className="block text-sm font-medium text-ink">
               {t("name")}
-              <input className={inputClass} autoComplete="name" placeholder={t("namePlaceholder")} {...field("name")} />
+              <input className={`${inputClass} ${errors.name ? inputErrorRing : ""}`} autoComplete="name" placeholder={t("namePlaceholder")} aria-invalid={Boolean(errors.name)} {...field("name")} />
+              <FieldError message={errors.name?.message} />
             </label>
           )}
           <label className="block text-sm font-medium text-ink">
             {t("email")}
-            <input className={inputClass} type="email" autoComplete="email" placeholder={t("emailPlaceholder")} {...field("email")} />
+            <input className={`${inputClass} ${errors.email ? inputErrorRing : ""}`} type="email" autoComplete="email" placeholder={t("emailPlaceholder")} aria-invalid={Boolean(errors.email)} {...field("email")} />
+            <FieldError message={errors.email?.message} />
           </label>
           <label className="block text-sm font-medium text-ink">
             {t("password")}
@@ -80,6 +95,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
               hideLabel={t("hidePassword")}
               fieldProps={field("secret")}
             />
+            <FieldError message={errors.secret?.message} />
           </label>
           {mode === "register" && (
             <label className="block text-sm font-medium text-ink">
@@ -92,9 +108,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
                 hideLabel={t("hidePassword")}
                 fieldProps={field("confirmation")}
               />
+              <FieldError message={errors.confirmation?.message} />
             </label>
           )}
-          {failed && <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{t("error")}</p>}
+          <Toast message={failed ? t("error") : null} tone="error" onClose={() => setFailed(false)} />
           <button
             type="submit"
             disabled={isSubmitting}

@@ -1,3 +1,4 @@
+import { throwIfFailed } from "./api-error";
 export type GateCriterion = { key: string; title: string; passed: boolean; next_action: string | null; missing_fields?: string[] };
 export type Gate = { passed: boolean; criteria: GateCriterion[]; next_missing: GateCriterion | null } | null;
 export type Evidence = { id: number; kind: string; title: string; description: string | null; trust_label: string; user?: { name: string }; confirmed_by?: { name: string } | null };
@@ -24,7 +25,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { Accept: "application/json", "Content-Type": "application/json", "X-XSRF-TOKEN": csrfToken(), "X-Requested-With": "XMLHttpRequest" },
     ...init,
   });
-  if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+  await throwIfFailed(response);
   return (await response.json()) as T;
 }
 export const fetchProjects = () => request<ProjectLists>("/api/projects");

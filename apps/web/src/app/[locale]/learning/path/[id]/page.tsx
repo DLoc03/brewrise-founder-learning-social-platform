@@ -1,6 +1,7 @@
 "use client";
 
 import { PathDetailShell } from "@/components/skeletons";
+import { Toast } from "@/components/feedback";
 import { readPageCache, writePageCache } from "@/lib/page-cache";
 
 import { useTranslations } from "next-intl";
@@ -43,7 +44,7 @@ export default function PathDetailPage({ params }: { params: Promise<{ id: strin
   const [enrollmentId, setEnrollmentId] = useState<number | null>(cached?.enrollmentId ?? null);
   const [cohortId, setCohortId] = useState<string>("");
   const [openModule, setOpenModule] = useState<number | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
   const [loaded, setLoaded] = useState(Boolean(cached));
 
   const refresh = useCallback(async () => {
@@ -112,10 +113,10 @@ export default function PathDetailPage({ params }: { params: Promise<{ id: strin
     if (!cohortId) return;
     try {
       await enroll(Number(cohortId));
-      setMessage(t("enrolled"));
+      setToast({ message: t("enrolled"), tone: "success" });
       await refresh();
     } catch {
-      setMessage(t("error"));
+      setToast({ message: t("error"), tone: "error" });
     }
   }
 
@@ -217,7 +218,7 @@ export default function PathDetailPage({ params }: { params: Promise<{ id: strin
         <span className="ml-auto">{enrollCta}</span>
       </div>
 
-      {message ? <p className="mt-4 rounded-2xl bg-white px-4 py-3 text-sm font-medium text-teal-brand">{message}</p> : null}
+      <Toast message={toast?.message ?? null} tone={toast?.tone} onClose={() => setToast(null)} />
 
       <section className="mt-6 grid gap-4 lg:grid-cols-2">
         <div className="rounded-[1.75rem] bg-white p-6">

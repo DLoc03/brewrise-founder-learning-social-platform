@@ -70,7 +70,7 @@ export function Header({ initialSnapshot = null, sessionHint = false }: { initia
             ),
           )}
         </nav>
-        <div ref={menuRef} className="relative ml-auto shrink-0">
+        <div ref={menuRef} className="relative ml-auto hidden shrink-0 md:block">
           <button type="button" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-mist text-navy" aria-label={t("menu")}>
             <span className="grid grid-cols-3 gap-0.5" aria-hidden>
               {Array.from({ length: 9 }).map((_, i) => (

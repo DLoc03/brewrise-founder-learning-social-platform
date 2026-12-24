@@ -40,6 +40,7 @@
 - BR-009 — Separate administration workspace (`apps/admin`, port 3004): approvals with reasons, platform rules, moderation, audit log, organization-admin tenant scope; main platform carries no administration route.
 
 ## In review
+- BR-010 acceptance fix batch — validation/toast system, sequential lesson workspace, global grading queue with revision flow, mobile menu de-duplication (assignment CRUD, scores/rubric, deadlines, file submission, grouped notifications deferred to deep LMS phase).
 - BR-010 — Slice 1 total acceptance: automated full-loop test (learner to confirmed commitment, badges/journey/profile, audit, tenant isolation), organization-picker flash fix, total acceptance checklist in docs/SLICE_1_ACCEPTANCE.md. Slice 1 foundation complete pending acceptance.
 
 ## Deferred

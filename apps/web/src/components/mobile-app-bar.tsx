@@ -32,9 +32,7 @@ export function MobileAppBar({ initialSnapshot = null }: { initialSnapshot?: Use
     { label: t("myCourses"), desc: t("myCoursesDesc"), href: "/learning/my", Icon: LayersIcon },
     { label: t("explorePaths"), desc: t("explorePathsDesc"), href: "/learning/explore", Icon: CompassIcon },
     { label: t("profile"), desc: t("profileDesc"), href: profileHref, Icon: UserIcon },
-    { label: t("dashboard"), desc: t("dashboardDesc"), href: "/me", Icon: DashboardIcon },
     { label: t("switchRole"), desc: t("switchRoleDesc"), href: "/me/switch", Icon: UsersIcon },
-    { label: t("createProject"), desc: t("createProjectDesc"), href: "/projects", Icon: RocketIcon },
   ];
 
   return (

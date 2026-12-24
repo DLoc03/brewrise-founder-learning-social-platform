@@ -138,5 +138,16 @@
     "secretPlaceholder": "Password",
     "signIn": "Sign in",
     "signOut": "Sign out"
+  },
+  "validation": {
+    "required": "This field is required.",
+    "email": "Enter a valid email address.",
+    "minLength": "Enter at least {count} characters.",
+    "maxLength": "Enter at most {count} characters.",
+    "passwordMin": "Password must be at least 8 characters.",
+    "passwordMismatch": "Passwords do not match.",
+    "amountPositive": "Enter an amount greater than 0.",
+    "invalid": "This value is not valid. Please check and try again.",
+    "fixFields": "Please fix the highlighted fields."
   }
 }

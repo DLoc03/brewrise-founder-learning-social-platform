@@ -1,3 +1,4 @@
+import { throwIfFailed } from "./api-error";
 export type AdminOverview = {
   pending: { mentors: number; investors: number; organizations: number };
   totals: { users: number; organizations: number; audit_entries: number };
@@ -63,7 +64,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
     ...init,
   });
-  if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+  await throwIfFailed(response);
   return (await response.json()) as T;
 }
 

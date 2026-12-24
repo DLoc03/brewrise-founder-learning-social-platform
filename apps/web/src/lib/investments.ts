@@ -1,4 +1,5 @@
 import type { Project } from "./projects";
+import { throwIfFailed } from "./api-error";
 
 export type Commitment = {
   id: number; investor_connection_id: number; project_id: number; investor_user_id: number;
@@ -26,7 +27,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { Accept: "application/json", "Content-Type": "application/json", "X-XSRF-TOKEN": csrfToken(), "X-Requested-With": "XMLHttpRequest" },
     ...init,
   });
-  if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+  await throwIfFailed(response);
   return (await response.json()) as T;
 }
 export const fetchDiscoverProjects = async (): Promise<DiscoverProject[]> =>

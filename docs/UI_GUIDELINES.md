@@ -113,3 +113,19 @@ The public social profile (`/profile/{id}`) is the LinkedIn-like evidence surfac
 ## Static text first
 
 Static interface text — localized headings, section titles, labels, and navigation — paints on the first frame, including after a cache clear. Skeleton placeholders reserve only regions waiting on server data (cards, lists, timelines, statistics). A loading shell never replaces static text with skeleton bars; route loading states render real static headings above data-region skeletons. Public pages render content on the server for search engines; skeletons never hide indexable content.
+
+## Validation, toasts, and no layout push
+
+Every form shows validation errors clearly at the field that failed, in the interface language, with reserved error-slot height so showing or clearing an error never shifts surrounding elements. Client-side checks run before submit; API 422 field errors map back onto the same fields. Success and failure feedback is an overlay toast that floats above content and auto-dismisses — never an in-flow banner that pushes the page (lesson layout included). Native browser validation bubbles are not the error surface (`noValidate` forms with explicit field errors).
+
+## Lesson workspace and sequential unlock
+
+The course workspace is a curriculum sidebar plus content pane: numbered modules in order, lessons and their module's assignments interleaved in curriculum order, progress summary above. Learning is sequential — the first incomplete lesson is current, later lessons are locked with a lock and the reason shown, completed lessons stay freely revisitable, and an assignment unlocks when its module's lessons are complete. The API enforces the same order; the interface lock is not the only guard. Only the selected lesson or assignment renders in the content pane. A revision request shows the instructor feedback to the learner, who resubmits as a new attempt; attempt history is kept and visible.
+
+## Grading queue
+
+Instructor grading is one global queue across every course taught in the acting organization: status tabs (Pending, Graded, Revision requested, All) with counts, course and assignment filters, learner search, oldest waiting first, one row per current attempt. Review is a two-pane screen — submission with learner, course, module, attempt, and prior reviews beside the feedback form — with approve, request revision (feedback required, error shown at the field), and publish & next keeping the queue scope. Assignment configuration stays inside the course; only grading is centralized.
+
+## One mobile menu layer
+
+Mobile has exactly one menu layer: the bottom app bar and its Menu sheet with secondary destinations only (no duplicates of app-bar destinations). The header grid mega-menu is desktop-only.

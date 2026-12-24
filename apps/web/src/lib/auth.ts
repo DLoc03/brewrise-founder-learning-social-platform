@@ -1,3 +1,4 @@
+import { throwIfFailed } from "./api-error";
 export type ActingContext =
   | { type: "personal" }
   | { type: "role"; role: string }
@@ -135,7 +136,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
     ...init,
   });
-  if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+  await throwIfFailed(response);
   return (await response.json()) as T;
 }
 

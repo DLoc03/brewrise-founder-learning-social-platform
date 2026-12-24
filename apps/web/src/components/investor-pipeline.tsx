@@ -11,6 +11,7 @@ import {
 import { CheckIcon, HandshakeIcon, RocketIcon, SendIcon } from "./icons";
 import { RoleAvatar } from "./role-avatar";
 import { Select, btnOutline, btnPrimary } from "./ui";
+import { FieldError, Toast, inputErrorRing } from "./feedback";
 
 const inputClass = "rounded-full bg-white px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-navy/30";
 
@@ -62,7 +63,9 @@ function ConnectionCard({ connection, user, side, onAct }: {
   onAct: (action: () => Promise<unknown>) => void;
 }) {
   const t = useTranslations("investments");
+  const tv = useTranslations("validation");
   const [amount, setAmount] = useState("");
+  const [amountError, setAmountError] = useState<string | null>(null);
   const [currency, setCurrency] = useState("USD");
   const [type, setType] = useState("equity");
   const [note, setNote] = useState("");
@@ -99,20 +102,26 @@ function ConnectionCard({ connection, user, side, onAct }: {
         </ul>
       ) : null}
       {connection.status === "accepted" ? (
-        <form className="mt-4 space-y-3 rounded-2xl bg-white/60 p-4"
-          onSubmit={(e) => { e.preventDefault(); onAct(async () => {
-            await proposeCommitment(connection.id, { amount: Number(amount), currency, type, note });
-            setAmount(""); setNote("");
-          }); }}>
+        <form noValidate className="mt-4 space-y-1 rounded-2xl bg-white/60 p-4"
+          onSubmit={(e) => { e.preventDefault();
+            const value = Number(amount);
+            if (!amount.trim()) { setAmountError(tv("required")); return; }
+            if (!Number.isFinite(value) || value <= 0) { setAmountError(tv("amountPositive")); return; }
+            setAmountError(null);
+            onAct(async () => {
+              await proposeCommitment(connection.id, { amount: value, currency, type, note });
+              setAmount(""); setNote("");
+            }); }}>
           <p className="text-sm font-bold text-navy">{t("proposeTitle")}</p>
           <div className="flex flex-wrap gap-2">
-            <input value={amount} onChange={(e) => setAmount(e.target.value)} required inputMode="decimal"
-              placeholder={t("amountPlaceholder")} className={`${inputClass} w-36`} />
+            <input value={amount} onChange={(e) => { setAmount(e.target.value); if (amountError) setAmountError(null); }} inputMode="decimal"
+              placeholder={t("amountPlaceholder")} aria-invalid={Boolean(amountError)} className={`${inputClass} w-36 ${amountError ? inputErrorRing : ""}`} />
             <Select value={currency} onChange={setCurrency} ariaLabel={t("currency")}
               options={["USD", "VND", "EUR"].map((c) => ({ value: c, label: c }))} />
             <Select value={type} onChange={setType} ariaLabel={t("typeLabel")}
               options={["equity", "convertible", "grant", "revenue_share"].map((v) => ({ value: v, label: t(`type.${v}`) }))} />
           </div>
+          <FieldError message={amountError} />
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("notePlaceholder")}
             className={`${inputClass} w-full`} />
           <button className={btnPrimary}><SendIcon className="h-4 w-4" />{t("propose")}</button>
@@ -128,7 +137,7 @@ export function InvestorPipeline({ user, projectId, discoverOnly }: { user: Curr
   const [discover, setDiscover] = useState<DiscoverProject[]>([]);
   const [lists, setLists] = useState<ConnectionLists | null>(null);
   const [portfolio, setPortfolio] = useState<Portfolio | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
   const [connectMessage, setConnectMessage] = useState<Record<number, string>>({});
   const isInvestor = user.role_profiles.some(
     (p) => p.role === "investor" && p.verification_status === "verified");
@@ -145,8 +154,8 @@ export function InvestorPipeline({ user, projectId, discoverOnly }: { user: Curr
   useEffect(() => { refresh().catch(() => undefined); }, [refresh]);
 
   async function act(action: () => Promise<unknown>) {
-    try { await action(); setMessage(t("done")); await refresh(); }
-    catch { setMessage(t("error")); }
+    try { await action(); setToast({ message: t("done"), tone: "success" }); await refresh(); }
+    catch { setToast({ message: t("error"), tone: "error" }); }
   }
 
   const incoming = discoverOnly ? [] : (lists?.incoming ?? []).filter((c) => !projectId || c.project_id === projectId);
@@ -159,7 +168,7 @@ export function InvestorPipeline({ user, projectId, discoverOnly }: { user: Curr
         <HandshakeIcon className="h-5 w-5 text-navy" />{t("title")}
       </h3>
       <p className="mt-1 text-sm text-ink/60">{t("subtitle")}</p>
-      {message ? <p className="mt-3 rounded-2xl bg-mist px-4 py-3 text-sm font-medium text-teal-brand">{message}</p> : null}
+      <Toast message={toast?.message ?? null} tone={toast?.tone} onClose={() => setToast(null)} />
 
       {isInvestor && !projectId ? (
         <>

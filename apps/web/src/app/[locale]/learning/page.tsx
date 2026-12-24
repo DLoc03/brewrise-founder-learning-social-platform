@@ -1,6 +1,7 @@
 "use client";
 
 import { LearningHubShell } from "@/components/skeletons";
+import { Toast } from "@/components/feedback";
 import { readPageCache, writePageCache } from "@/lib/page-cache";
 
 import { useTranslations } from "next-intl";
@@ -22,7 +23,7 @@ export default function LearningHubPage() {
   const [user, setUser] = useState<CurrentUser | null>(cached?.user ?? null);
   const [paths, setPaths] = useState<LearningPath[]>(cached?.paths ?? []);
   const [enrollments, setEnrollments] = useState<Enrollment[]>(cached?.enrollments ?? []);
-  const [message, setMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
   const [loaded, setLoaded] = useState(Boolean(cached));
 
   const refresh = useCallback(async () => {
@@ -52,10 +53,10 @@ export default function LearningHubPage() {
   async function act(action: () => Promise<void>, done: string) {
     try {
       await action();
-      setMessage(done);
+      setToast({ message: done, tone: "success" });
       await refresh();
     } catch {
-      setMessage(t("error"));
+      setToast({ message: t("error"), tone: "error" });
     }
   }
 
@@ -95,7 +96,7 @@ export default function LearningHubPage() {
         {t("title")}
       </h1>
       <p className="mt-2 text-sm text-ink/60">{t("hubSubtitle")}</p>
-      {message ? <p className="mt-4 rounded-2xl bg-white px-4 py-3 text-sm font-medium text-teal-brand">{message}</p> : null}
+      <Toast message={toast?.message ?? null} tone={toast?.tone} onClose={() => setToast(null)} />
 
       {!user ? (
         <section className="mt-6 rounded-[1.75rem] bg-white p-6">

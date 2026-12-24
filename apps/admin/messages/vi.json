@@ -138,5 +138,16 @@
     "secretPlaceholder": "Mật khẩu",
     "signIn": "Đăng nhập",
     "signOut": "Đăng xuất"
+  },
+  "validation": {
+    "required": "Trường này là bắt buộc.",
+    "email": "Nhập địa chỉ email hợp lệ.",
+    "minLength": "Nhập ít nhất {count} ký tự.",
+    "maxLength": "Nhập tối đa {count} ký tự.",
+    "passwordMin": "Mật khẩu phải có ít nhất 8 ký tự.",
+    "passwordMismatch": "Mật khẩu nhập lại chưa khớp.",
+    "amountPositive": "Nhập số tiền lớn hơn 0.",
+    "invalid": "Giá trị chưa hợp lệ. Vui lòng kiểm tra lại.",
+    "fixFields": "Vui lòng sửa các trường được đánh dấu."
   }
 }
