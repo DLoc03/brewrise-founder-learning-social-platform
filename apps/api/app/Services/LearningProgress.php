@@ -77,6 +77,7 @@ class LearningProgress
                     'metadata' => ['learning_path_id' => $enrollment->cohort->learning_path_id, 'cohort_id' => $enrollment->cohort_id],
                 ]
             );
+            app(BadgeAwarder::class)->backfill();
         }
 
         return $summary;

@@ -39,8 +39,8 @@
 ## In review
 - BR-009 — Separate administration workspace (`apps/admin`, port 3004): approvals with reasons, platform rules, moderation, audit log, organization-admin tenant scope; main platform carries no administration route.
 
-## Todo
-- BR-010 — Slice 1 acceptance pass across every role.
+## In review
+- BR-010 — Slice 1 total acceptance: automated full-loop test (learner to confirmed commitment, badges/journey/profile, audit, tenant isolation), organization-picker flash fix, total acceptance checklist in docs/SLICE_1_ACCEPTANCE.md. Slice 1 foundation complete pending acceptance.
 
 ## Deferred
 
