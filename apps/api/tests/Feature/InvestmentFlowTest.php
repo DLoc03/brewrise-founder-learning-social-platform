@@ -3,7 +3,7 @@ use App\Models\{AuditLog,InvestmentCommitment,InvestorConnection,Organization,Pr
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 uses(RefreshDatabase::class);
-beforeEach(fn() => $this->withHeaders(['Origin'=>'http://localhost:3000','Referer'=>'http://localhost:3000/en']));
+beforeEach(fn() => $this->withHeaders(['Origin'=>'http://localhost:3003','Referer'=>'http://localhost:3003/en']));
 
 function invUser(string $name, ?string $role = null, string $verification = 'verified'): User {
     $u = User::create(['name'=>$name,'email'=>strtolower(str_replace(' ','-',$name)).'-'.uniqid().'@brewrise.test',

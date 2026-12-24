@@ -7,7 +7,7 @@ class AuditLog extends Model
     protected $fillable = ['actor_user_id', 'acting_context', 'action', 'subject_type', 'subject_id', 'change_summary', 'reason'];
     protected function casts(): array { return ['acting_context' => 'array', 'change_summary' => 'array']; }
     public function actor(): BelongsTo { return $this->belongsTo(User::class, 'actor_user_id'); }
-    public static function record(?User $actor, ?array $context, string $action, ?string $subjectType = null, ?int $subjectId = null, ?array $summary = null): self
+    public static function record(?User $actor, ?array $context, string $action, ?string $subjectType = null, ?int $subjectId = null, ?array $summary = null, ?string $reason = null): self
     {
         return self::create([
             'actor_user_id' => $actor?->id,
@@ -16,6 +16,7 @@ class AuditLog extends Model
             'subject_type' => $subjectType,
             'subject_id' => $subjectId,
             'change_summary' => $summary,
+            'reason' => $reason,
         ]);
     }
 }

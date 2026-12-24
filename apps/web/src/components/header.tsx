@@ -7,7 +7,7 @@ import { AccountMenu } from "./account-menu";
 import { useOwnProfileHref } from "./use-own-profile";
 import type { UserSnapshot } from "@/lib/auth";
 import { useDismiss } from "./ui";
-import { BookIcon, CompassIcon, DashboardIcon, LayersIcon, PlusIcon, RocketIcon, SearchIcon, UserIcon, UsersIcon } from "./icons";
+import { BookIcon, CompassIcon, DashboardIcon, LayersIcon, PlusIcon, RocketIcon, SearchIcon, ShieldIcon, UserIcon, UsersIcon } from "./icons";
 
 export function Header({ initialSnapshot = null, sessionHint = false }: { initialSnapshot?: UserSnapshot | null; sessionHint?: boolean }) {
   const t = useTranslations("nav");

@@ -58,6 +58,7 @@ class FounderReadyGate {
             ? ['stage'=>$project->stage==='funded' ? 'funded' : 'founder_ready',
                'pitch_status'=>$project->stage==='funded' ? 'funded' : 'pitching']
             : ['stage'=>'building','pitch_status'=>'draft']);
+        if ($passed) app(BadgeAwarder::class)->backfill();
         return ['passed'=>$passed,'criteria'=>$criteria,'evaluation'=>$evaluation,
             'next_missing'=>collect($criteria)->firstWhere('passed',false)];
     }

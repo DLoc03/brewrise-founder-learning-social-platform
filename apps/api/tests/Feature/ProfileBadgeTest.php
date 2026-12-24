@@ -5,7 +5,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 
 uses(RefreshDatabase::class);
-beforeEach(fn () => $this->withHeaders(['Origin' => 'http://localhost:3000', 'Referer' => 'http://localhost:3000/en']));
+beforeEach(fn () => $this->withHeaders(['Origin' => 'http://localhost:3003', 'Referer' => 'http://localhost:3003/en']));
 
 function profUser(string $name, string $visibility = 'public', ?string $role = null): User
 {
@@ -33,7 +33,7 @@ function profBadge(User $user, ?User $confirmedBy = null): BadgeAward
 it('lets the owner edit headline, introduction and visibility, with an audit log', function () {
     $owner = profUser('Owner', 'public', 'learner');
 
-    $this->actingAs($owner)->patchJson("/api/profiles/{$owner->id}", [
+    $this->actingAs($owner, 'sanctum')->patchJson("/api/profiles/{$owner->id}", [
         'headline' => 'Founder in progress', 'introduction' => 'New intro.', 'visibility' => 'members',
     ])->assertOk()
         ->assertJsonPath('data.headline', 'Founder in progress')
@@ -45,7 +45,7 @@ it('lets the owner edit headline, introduction and visibility, with an audit log
     expect($owner->profile->fresh()->visibility)->toBe('members')
         ->and(AuditLog::where('action', 'profile.updated')->where('actor_user_id', $owner->id)->exists())->toBeTrue();
 
-    $this->actingAs($owner)->patchJson("/api/profiles/{$owner->id}", ['visibility' => 'everyone'])
+    $this->actingAs($owner, 'sanctum')->patchJson("/api/profiles/{$owner->id}", ['visibility' => 'everyone'])
         ->assertUnprocessable();
 });
 
@@ -55,9 +55,9 @@ it('forbids editing another user profile, including for a platform admin', funct
     $admin = profUser('Admin');
     $admin->platformAdmin()->create(['status' => 'active']);
 
-    $this->actingAs($other)->patchJson("/api/profiles/{$owner->id}", ['headline' => 'Hijacked'])
+    $this->actingAs($other, 'sanctum')->patchJson("/api/profiles/{$owner->id}", ['headline' => 'Hijacked'])
         ->assertForbidden();
-    $this->actingAs($admin)->patchJson("/api/profiles/{$owner->id}", ['headline' => 'Admin edit'])
+    $this->actingAs($admin, 'sanctum')->patchJson("/api/profiles/{$owner->id}", ['headline' => 'Admin edit'])
         ->assertForbidden();
     expect($owner->profile->fresh()->headline)->toBe('Owner headline');
 });
@@ -87,7 +87,7 @@ it('shows guests only a limited preview and signed-in users the full public prof
         ->assertJsonPath('data.can_edit', false);
 
     // Signed-in visitor: full profile.
-    $this->actingAs($mentor)->getJson("/api/profiles/{$owner->id}")->assertOk()
+    $this->actingAs($mentor, 'sanctum')->getJson("/api/profiles/{$owner->id}")->assertOk()
         ->assertJsonPath('data.name', 'Owner')
         ->assertJsonPath('data.access', 'full')
         ->assertJsonPath('data.visibility', 'public')
@@ -113,11 +113,11 @@ it('hides members-only profiles from guests and private profiles from everyone b
     $this->getJson("/api/profiles/{$members->id}")->assertForbidden();
     $this->getJson("/api/profiles/{$private->id}")->assertNotFound();
 
-    $this->actingAs($other)->getJson("/api/profiles/{$members->id}")->assertOk()
+    $this->actingAs($other, 'sanctum')->getJson("/api/profiles/{$members->id}")->assertOk()
         ->assertJsonPath('data.is_owner', false);
-    $this->actingAs($other)->getJson("/api/profiles/{$private->id}")->assertNotFound();
+    $this->actingAs($other, 'sanctum')->getJson("/api/profiles/{$private->id}")->assertNotFound();
 
-    $this->actingAs($private)->getJson("/api/profiles/{$private->id}")->assertOk()
+    $this->actingAs($private, 'sanctum')->getJson("/api/profiles/{$private->id}")->assertOk()
         ->assertJsonPath('data.visibility', 'private')
         ->assertJsonPath('data.is_owner', true);
 });
@@ -134,10 +134,10 @@ it('shows only public projects to visitors and all own projects to the owner', f
     expect($guestProjects)->toBe([]);
 
     $visitor = profUser('Visitor');
-    $visitorProjects = $this->actingAs($visitor)->getJson("/api/profiles/{$owner->id}")->assertOk()->json('data.projects');
+    $visitorProjects = $this->actingAs($visitor, 'sanctum')->getJson("/api/profiles/{$owner->id}")->assertOk()->json('data.projects');
     expect(collect($visitorProjects)->pluck('name')->all())->toBe(['Public Project']);
 
-    $ownProjects = $this->actingAs($owner)->getJson("/api/profiles/{$owner->id}")->assertOk()->json('data.projects');
+    $ownProjects = $this->actingAs($owner, 'sanctum')->getJson("/api/profiles/{$owner->id}")->assertOk()->json('data.projects');
     expect(collect($ownProjects)->pluck('name')->sort()->values()->all())
         ->toBe(['Private Project', 'Public Project']);
 });
@@ -149,11 +149,11 @@ it('forces external credentials to self_declared and only lets the owner add the
     $this->postJson("/api/profiles/{$owner->id}/credentials", ['title' => 'X', 'issuer' => 'Y'])
         ->assertUnauthorized();
 
-    $this->actingAs($other)->postJson("/api/profiles/{$owner->id}/credentials",
+    $this->actingAs($other, 'sanctum')->postJson("/api/profiles/{$owner->id}/credentials",
         ['title' => 'Fake', 'issuer' => 'Nowhere'])->assertForbidden();
     expect(ExternalCredential::count())->toBe(0);
 
-    $this->actingAs($owner)->postJson("/api/profiles/{$owner->id}/credentials", [
+    $this->actingAs($owner, 'sanctum')->postJson("/api/profiles/{$owner->id}/credentials", [
         'title' => 'Angel Investing Basics', 'issuer' => 'Investor Education Forum',
         'issued_on' => '2026-09-11', 'trust_label' => 'system_recorded', 'user_id' => $other->id,
     ])->assertCreated()
@@ -164,7 +164,7 @@ it('forces external credentials to self_declared and only lets the owner add the
     expect($credential->user_id)->toBe($owner->id)
         ->and($credential->trust_label)->toBe('self_declared');
 
-    $this->actingAs($owner)->postJson("/api/profiles/{$owner->id}/credentials", ['title' => 'No issuer'])
+    $this->actingAs($owner, 'sanctum')->postJson("/api/profiles/{$owner->id}/credentials", ['title' => 'No issuer'])
         ->assertUnprocessable();
 });
 
@@ -175,7 +175,7 @@ it('serves badge provenance with its trust label, respecting profile visibility'
     $other = profUser('Other');
 
     $this->getJson("/api/profiles/{$owner->id}/badges/{$award->id}")->assertForbidden();
-    $this->actingAs($other)->getJson("/api/profiles/{$owner->id}/badges/{$award->id}")->assertOk()
+    $this->actingAs($other, 'sanctum')->getJson("/api/profiles/{$owner->id}/badges/{$award->id}")->assertOk()
         ->assertJsonPath('data.code', 'path_completed')
         ->assertJsonPath('data.trust_label', 'system_recorded')
         ->assertJsonPath('data.evidence.kind', 'learning_path_completed')
@@ -188,8 +188,8 @@ it('serves badge provenance with its trust label, respecting profile visibility'
 
     $owner->profile->update(['visibility' => 'private']);
     $this->getJson("/api/profiles/{$owner->id}/badges/{$award->id}")->assertNotFound();
-    $this->actingAs($other)->getJson("/api/profiles/{$owner->id}/badges/{$award->id}")->assertNotFound();
-    $this->actingAs($owner)->getJson("/api/profiles/{$owner->id}/badges/{$award->id}")->assertOk();
+    $this->actingAs($other, 'sanctum')->getJson("/api/profiles/{$owner->id}/badges/{$award->id}")->assertNotFound();
+    $this->actingAs($owner, 'sanctum')->getJson("/api/profiles/{$owner->id}/badges/{$award->id}")->assertOk();
 });
 
 it('backfills badges from evidence idempotently', function () {
@@ -236,11 +236,11 @@ it('marks only the signed-in owner as able to edit their own profile', function 
     $owner = profUser('Owner');
     $other = profUser('Other');
 
-    $this->actingAs($owner)->getJson("/api/profiles/{$owner->id}")->assertOk()
+    $this->actingAs($owner, 'sanctum')->getJson("/api/profiles/{$owner->id}")->assertOk()
         ->assertJsonPath('data.access', 'full')
         ->assertJsonPath('data.is_owner', true)
         ->assertJsonPath('data.can_edit', true);
-    $this->actingAs($other)->getJson("/api/profiles/{$owner->id}")->assertOk()
+    $this->actingAs($other, 'sanctum')->getJson("/api/profiles/{$owner->id}")->assertOk()
         ->assertJsonPath('data.is_owner', false)
         ->assertJsonPath('data.can_edit', false);
 });

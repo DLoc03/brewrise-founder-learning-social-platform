@@ -11,6 +11,8 @@
 
 ## In review
 
+- BR-009 — Platform and organization administration with audit log: administration zone at `/admin` with its own sidebar layout; platform administration (explicit platform context) approves or rejects pending Mentor, Investor, and organization requests, defines platform rules, and moderates accounts, every decision requiring a reason recorded in the audit log with the acting context; organization administration covers only the administered tenant (member management with reasons, tenant-scoped audit entries) and cannot grant global Mentor/Investor roles, edit badges, define platform rules, or see other tenants, enforced server-side. Sample data seeds pending mentor/investor/organization requests and standing platform rules without reverting decisions on re-seed.
+
 - BR-UI-005 — Profile and role-switching clarity: owner edit action sits under the profile headline; achievements use pill tabs (Brewrise achievements / personal achievements) with provenance labels only inside badge details and no crude system wording in user-facing copy; a role across several organizations shows an organization count in the avatar dropdown and opens a dedicated organization picker page (`/me/switch/{role}`) instead of stacked nested expansion, with a dedicated role picker page (`/me/switch`) for mobile; the reputation explainer card is replaced by a dismissible Brewbase banner in the social zone and the reputation law moves to terms/platform rules (`/terms`); role avatars drop corner glyphs, reserving the corner for a future user-chosen earned-badge mini and avatar frame; the management page carries no direct role-switching controls.
 - BR-UI-005 acceptance fix: server-side profile fetch forwards the page origin so the session cookie is recognized and owner edit controls render reliably (with a client-side owner check as safety net); guests receive a limited profile preview (name, headline, avatar role) plus a sign-in prompt, with full sections enforced in the API payload; profile role display is header chips for active roles only, detailed verification/contribution status stays in personal management.
 
@@ -34,9 +36,11 @@
 
 - BR-UI-001 — (round 3: dismissible dropdowns, shadcn-style selects, link-button Explore actions, localized gate text, nested organization scope in role switching, diverse Learning hub sections, curated Explore collections with filter counts, hybrid enrollment with path detail page and paid-course-ready slots, delivery report/checklist convention) — Learning hub with Continue learning, joined-course preview, and explore highlights; separate My courses and Explore pages with search/filter/sort; per-enrollment course workspace; input placeholders, password eye toggle, slim header bar with wide grouped mega menu, interface icons, localized role switching with pre-designed role avatars, per-role personal dashboards under `/me/{role}`, EN/VI language switcher in the avatar dropdown; run documentation and workflow conventions recorded.
 
-## Todo
-- BR-009 — Platform and organization administration with audit log.
-- BR-010 — Slice 1 acceptance pass across every role.
+## In review
+- BR-009 — Separate administration workspace (`apps/admin`, port 3004): approvals with reasons, platform rules, moderation, audit log, organization-admin tenant scope; main platform carries no administration route.
+
+## In review
+- BR-010 — Slice 1 total acceptance: automated full-loop test (learner to confirmed commitment, badges/journey/profile, audit, tenant isolation), organization-picker flash fix, total acceptance checklist in docs/SLICE_1_ACCEPTANCE.md. Slice 1 foundation complete pending acceptance.
 
 ## Deferred
 

@@ -40,6 +40,7 @@ services:
       DB_USERNAME: brewrise
       DB_PASSWORD: brewrise
       SESSION_DRIVER: file
+      SANCTUM_STATEFUL_DOMAINS: localhost,localhost:3003,localhost:3004,127.0.0.1,127.0.0.1:3003,127.0.0.1:3004
       CACHE_STORE: file
       QUEUE_CONNECTION: sync
       PHP_CLI_SERVER_WORKERS: "8"
@@ -60,8 +61,25 @@ services:
         API_INTERNAL_URL: http://api:8000
     environment:
       API_INTERNAL_URL: http://api:8000
+      NEXT_PUBLIC_ADMIN_URL: http://localhost:3004
     ports:
       - "3003:3000"
+    depends_on:
+      api:
+        condition: service_started
+
+  admin:
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+      args:
+        API_INTERNAL_URL: http://api:8000
+    environment:
+      API_INTERNAL_URL: http://api:8000
+      NEXT_PUBLIC_PLATFORM_URL: http://localhost:3003
+    ports:
+      - "3004:3004"
     depends_on:
       api:
         condition: service_started
