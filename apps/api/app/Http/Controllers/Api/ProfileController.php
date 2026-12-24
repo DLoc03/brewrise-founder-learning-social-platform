@@ -15,7 +15,8 @@ use Illuminate\Http\Request;
 /**
  * BR-008 public profiles.
  *
- * Visibility: public = anyone (including guests), members = any signed-in
+ * Visibility: public = limited preview for guests (name, headline, avatar
+ * role) and full profile for signed-in users, members = any signed-in
  * user, private = owner only. A private profile answers 404 to everyone
  * else so its existence is not confirmed; a members-only profile answers
  * 403 to guests. Editing is owner-only, strictly — a platform admin cannot
@@ -27,7 +28,7 @@ class ProfileController extends Controller
     {
         [$viewer, $isOwner] = $this->authorizeView($request, $user);
 
-        return response()->json(['data' => $this->payload($user, $isOwner)]);
+        return response()->json(['data' => $this->payload($user, $isOwner, $viewer)]);
     }
 
     public function update(Request $request, User $user, ActingContext $contexts): JsonResponse
@@ -51,7 +52,7 @@ class ProfileController extends Controller
             'visibility_to' => $profile->visibility ?? 'public',
         ]);
 
-        return response()->json(['data' => $this->payload($user->fresh(), true)]);
+        return response()->json(['data' => $this->payload($user->fresh(), true, $viewer)]);
     }
 
     public function storeCredential(Request $request, User $user, ActingContext $contexts): JsonResponse
@@ -86,7 +87,8 @@ class ProfileController extends Controller
     public function showBadge(Request $request, User $user, BadgeAward $badgeAward): JsonResponse
     {
         abort_unless($badgeAward->user_id === $user->id, 404);
-        $this->authorizeView($request, $user);
+        [$viewer] = $this->authorizeView($request, $user);
+        abort_unless($viewer, 403, 'Sign in to view the full profile.');
 
         $badgeAward->loadMissing('definition', 'evidence.confirmedBy:id,name');
 
@@ -121,9 +123,33 @@ class ProfileController extends Controller
         return in_array($visibility, UserProfile::VISIBILITIES, true) ? $visibility : 'public';
     }
 
-    private function payload(User $user, bool $isOwner): array
+    private function payload(User $user, bool $isOwner, ?User $viewer = null): array
     {
         $profile = $user->profile;
+
+        // Guests only ever receive a limited preview of a public profile.
+        // Full sections require sign-in, enforced here in the payload —
+        // never by hiding data the API already sent.
+        if (! $viewer) {
+            return [
+                'id' => $user->id,
+                'name' => $user->name,
+                'headline' => $profile?->headline,
+                'introduction' => null,
+                'visibility' => $this->visibility($user),
+                'access' => 'preview',
+                'primary_role' => $user->roleProfiles()
+                    ->where('status', 'active')->orderBy('id')->value('role'),
+                'roles' => [],
+                'organizations' => [],
+                'projects' => [],
+                'badges' => [],
+                'credentials' => [],
+                'journey' => [],
+                'is_owner' => false,
+                'can_edit' => false,
+            ];
+        }
 
         $projects = Project::whereHas('members', fn ($q) => $q
                 ->where('user_id', $user->id)->where('status', 'active'))
@@ -165,6 +191,9 @@ class ProfileController extends Controller
             'headline' => $profile?->headline,
             'introduction' => $profile?->introduction,
             'visibility' => $this->visibility($user),
+            'access' => 'full',
+            'primary_role' => $user->roleProfiles()
+                ->where('status', 'active')->orderBy('id')->value('role'),
             'roles' => $user->roleProfiles()->orderBy('id')->get()
                 ->map(fn ($role) => [
                     'role' => $role->role,

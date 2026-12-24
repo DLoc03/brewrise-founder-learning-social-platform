@@ -62,10 +62,6 @@ export function ProfileBadges({
                 <span className="flex-1" />
               )}
               <p className="mt-3 flex flex-wrap items-center gap-2">
-                <TrustChip
-                  trustLabel={badge.trust_label}
-                  label={trustLabel(badge.trust_label)}
-                />
                 {awarded ? (
                   <span className="text-xs text-ink/55">{t("awardedOn", { date: awarded })}</span>
                 ) : null}

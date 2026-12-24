@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { cache, type ReactNode } from "react";
@@ -11,30 +11,23 @@ import {
   EyeIcon,
   FlagIcon,
   RocketIcon,
-  ShieldIcon,
-  TagIcon,
   UserIcon,
-  UsersIcon,
 } from "@/components/icons";
-import { ProfileBadges } from "@/components/profile-badges";
-import { ProfileAddCredential, ProfileEditForm } from "@/components/profile-owner";
+import { BREWBASE_BANNER_COOKIE, BrewbaseBanner } from "@/components/brewbase-banner";
+import { ProfileAchievements } from "@/components/profile-achievements";
+import { ProfileOwnerControls } from "@/components/profile-owner";
 import { RoleAvatar, RoleIcon, isRoleKey, type RoleKey } from "@/components/role-avatar";
-import { TrustChip } from "@/components/trust-chip";
 import { pageMetadata } from "@/lib/metadata";
 import {
   fetchProfileServer,
-  isTrustLabel,
   type ProfileFetchResult,
   type PublicProfile,
 } from "@/lib/profile";
 
 type Params = { locale: string; id: string };
 
-const VERIFICATION_STATES = ["unverified", "pending", "verified", "confirmed"];
-const GATES = ["starting", "building", "founder_ready", "funded", "verified"];
 const STAGES = ["starting", "building", "founder_ready", "funded"];
 const VISIBILITIES = ["public", "private", "members", "members_only"];
-const ROLE_STATUSES = ["active", "invited", "pending", "suspended"];
 
 /**
  * One API read per request, shared by generateMetadata and the page.
@@ -42,12 +35,18 @@ const ROLE_STATUSES = ["active", "invited", "pending", "suspended"];
  * can_edit) resolve on the server; guests get the public view.
  */
 const loadProfile = cache(async (id: string): Promise<ProfileFetchResult> => {
-  const cookieStore = await cookies();
+  const [cookieStore, headerStore] = await Promise.all([cookies(), headers()]);
   const cookieHeader = cookieStore
     .getAll()
     .map((cookie) => `${cookie.name}=${cookie.value}`)
     .join("; ");
-  return fetchProfileServer(id, cookieHeader || null);
+  // Origin of the page request: required for the API to recognize the
+  // forwarded session cookie (stateful domain check). Without it the
+  // owner resolved as a guest and edit controls never rendered.
+  const host = headerStore.get("x-forwarded-host") ?? headerStore.get("host");
+  const proto = headerStore.get("x-forwarded-proto") ?? "http";
+  const origin = host ? `${proto}://${host}` : null;
+  return fetchProfileServer(id, cookieHeader || null, origin);
 });
 
 function truncate(text: string, max: number): string {
@@ -114,11 +113,10 @@ function Section({
 
 export default async function ProfilePage({ params }: { params: Promise<Params> }) {
   const { locale, id } = await params;
-  const [t, roles, dashboard, trust, result] = await Promise.all([
+  const [t, roles, dashboard, result] = await Promise.all([
     getTranslations({ locale, namespace: "profile" }),
     getTranslations({ locale, namespace: "roles" }),
     getTranslations({ locale, namespace: "dashboard" }),
-    getTranslations({ locale, namespace: "projects" }),
     loadProfile(id),
   ]);
 
@@ -155,12 +153,18 @@ export default async function ProfilePage({ params }: { params: Promise<Params> 
     );
   }
 
+  const cookieStore = await cookies();
+  const bannerDismissed = cookieStore.get(BREWBASE_BANNER_COOKIE)?.value === "1";
   const profile: PublicProfile = result.profile;
   const canEdit = profile.is_owner && profile.can_edit;
   const knownRoles = profile.roles.filter((item) => isRoleKey(item.role));
-  const primaryRole: RoleKey = (knownRoles[0]?.role as RoleKey | undefined) ?? "personal";
-  const trustLabel = (value: string | null) =>
-    isTrustLabel(value) ? trust(`trust.${value}`) : "";
+  const primaryRole: RoleKey =
+    (knownRoles[0]?.role as RoleKey | undefined) ??
+    (profile.primary_role && isRoleKey(profile.primary_role) ? profile.primary_role : "personal");
+  const isPreview = profile.access === "preview";
+  // Header chips only: active roles, verified mark when earned. Detailed
+  // verification/contribution status stays in the owner's management area.
+  const chipRoles = knownRoles.filter((item) => !item.status || item.status === "active");
   const formatDate = (value: string | null) => {
     if (!value) return null;
     const date = new Date(value);
@@ -211,29 +215,21 @@ export default async function ProfilePage({ params }: { params: Promise<Params> 
                   </span>
                 ))}
               </p>
+              <ProfileOwnerControls profile={profile} initialCanEdit={canEdit} hint={t("editHint")} />
             </div>
-            {canEdit ? <ProfileEditForm profile={profile} /> : null}
           </div>
 
-          {knownRoles.length > 0 ? (
+          {chipRoles.length > 0 ? (
             <ul className="mt-5 flex flex-wrap gap-2" aria-label={t("roles")}>
-              {knownRoles.map((item) => (
+              {chipRoles.map((item) => (
                 <li
                   key={item.role}
                   className="inline-flex items-center gap-1.5 rounded-full bg-mist px-3 py-1.5 text-xs font-semibold text-navy"
                 >
                   <RoleIcon role={item.role as RoleKey} className="h-4 w-4" />
                   {roles(item.role)}
-                  {item.verification_status && VERIFICATION_STATES.includes(item.verification_status) ? (
-                    <span
-                      className={
-                        item.verification_status === "verified" || item.verification_status === "confirmed"
-                          ? "text-teal-brand"
-                          : "text-ink/50"
-                      }
-                    >
-                      · {dashboard(`verificationStatus.${item.verification_status}`)}
-                    </span>
+                  {item.verification_status === "verified" || item.verification_status === "confirmed" ? (
+                    <span className="text-teal-brand">· {dashboard(`verificationStatus.${item.verification_status}`)}</span>
                   ) : null}
                 </li>
               ))}
@@ -242,6 +238,20 @@ export default async function ProfilePage({ params }: { params: Promise<Params> 
         </div>
       </section>
 
+      {isPreview ? (
+        <section className="mx-auto mt-6 max-w-2xl rounded-[1.75rem] bg-white p-6 text-center sm:p-8">
+          <h2 className="text-lg font-bold text-ink sm:text-xl">{t("guestTitle", { name: profile.name })}</h2>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink/70">{t("guestBody")}</p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <Link href="/login" className="inline-flex min-h-11 items-center rounded-full bg-navy px-6 text-sm font-semibold text-white">
+              {t("guestLogin")}
+            </Link>
+            <Link href="/register" className="inline-flex min-h-11 items-center rounded-full bg-mist px-6 text-sm font-semibold text-navy">
+              {t("guestRegister")}
+            </Link>
+          </div>
+        </section>
+      ) : (
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-6">
           <Section icon={<UserIcon className="h-5 w-5 text-navy" />} title={t("about")}>
@@ -255,39 +265,13 @@ export default async function ProfilePage({ params }: { params: Promise<Params> 
           </Section>
 
           <Section icon={<AwardIcon className="h-5 w-5 text-navy" />} title={t("badges")}>
-            <ProfileBadges badges={profile.badges} locale={locale} />
-          </Section>
-
-          <Section icon={<BookIcon className="h-5 w-5 text-navy" />} title={t("credentials")}>
-            {profile.credentials.length === 0 ? (
-              <p className="mt-3 text-sm text-ink/60">{t("credentialsEmpty")}</p>
-            ) : (
-              <ul className="mt-4 space-y-3">
-                {profile.credentials.map((credential) => (
-                  <li key={credential.id} className="rounded-3xl bg-mist p-5">
-                    <p className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-ink">{credential.title}</span>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-navy">
-                        <TagIcon className="h-3.5 w-3.5" />
-                        {t("external")}
-                      </span>
-                      <TrustChip
-                        trustLabel={credential.trust_label}
-                        label={trustLabel(credential.trust_label)}
-                      />
-                    </p>
-                    <p className="mt-1.5 text-sm text-ink/60">
-                      {credential.issuer}
-                      {credential.issuer && formatDate(credential.issued_on) ? " · " : ""}
-                      {formatDate(credential.issued_on)
-                        ? t("issuedOn", { date: formatDate(credential.issued_on)! })
-                        : ""}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {canEdit ? <ProfileAddCredential userId={profile.id} /> : null}
+            <ProfileAchievements
+              badges={profile.badges}
+              credentials={profile.credentials}
+              locale={locale}
+              canEdit={canEdit}
+              userId={profile.id}
+            />
           </Section>
 
           <Section icon={<RocketIcon className="h-5 w-5 text-navy" />} title={t("projects")}>
@@ -337,7 +321,6 @@ export default async function ProfilePage({ params }: { params: Promise<Params> 
                     </span>
                     <p className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-ink">{item.title}</span>
-                      <TrustChip trustLabel={item.trust_label} label={trustLabel(item.trust_label)} />
                     </p>
                     {formatDate(item.occurred_at) ? (
                       <p className="mt-0.5 text-xs text-ink/55">{formatDate(item.occurred_at)}</p>
@@ -350,43 +333,6 @@ export default async function ProfilePage({ params }: { params: Promise<Params> 
         </div>
 
         <aside className="space-y-6">
-          <Section icon={<UsersIcon className="h-5 w-5 text-navy" />} title={t("roles")}>
-            {knownRoles.length === 0 ? (
-              <p className="mt-3 text-sm text-ink/60">{t("rolesEmpty")}</p>
-            ) : (
-              <ul className="mt-4 space-y-3">
-                {knownRoles.map((item) => (
-                  <li key={item.role} className="flex items-start gap-3 rounded-3xl bg-mist p-4">
-                    <RoleAvatar role={item.role as RoleKey} size="lg" label={roles(item.role)} />
-                    <div className="min-w-0">
-                      <p className="font-bold text-ink">{roles(item.role)}</p>
-                      <p className="mt-1 flex flex-wrap gap-1.5 text-xs font-semibold">
-                        {item.verification_status &&
-                        VERIFICATION_STATES.includes(item.verification_status) ? (
-                          <span className="rounded-full bg-white px-2.5 py-1 text-teal-brand">
-                            {dashboard("verification")}:{" "}
-                            {dashboard(`verificationStatus.${item.verification_status}`)}
-                          </span>
-                        ) : null}
-                        {item.current_gate && GATES.includes(item.current_gate) ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-navy">
-                            <FlagIcon className="h-3.5 w-3.5" />
-                            {dashboard("currentGate")}: {dashboard(`gate.${item.current_gate}`)}
-                          </span>
-                        ) : null}
-                        {item.status && ROLE_STATUSES.includes(item.status) ? (
-                          <span className="rounded-full bg-white px-2.5 py-1 text-ink/60">
-                            {t(`roleStatus.${item.status}`)}
-                          </span>
-                        ) : null}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
-
           <Section icon={<BuildingIcon className="h-5 w-5 text-navy" />} title={t("organizations")}>
             {profile.organizations.length === 0 ? (
               <p className="mt-3 text-sm text-ink/60">{t("organizationsEmpty")}</p>
@@ -409,15 +355,10 @@ export default async function ProfilePage({ params }: { params: Promise<Params> 
             )}
           </Section>
 
-          <section className="rounded-[1.75rem] bg-navy p-6 text-white">
-            <h2 className="flex items-center gap-2 text-lg font-bold">
-              <ShieldIcon className="h-5 w-5" />
-              {t("reputationTitle")}
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-white/85">{t("reputationBody")}</p>
-          </section>
+          <BrewbaseBanner initialDismissed={bannerDismissed} />
         </aside>
       </div>
+      )}
     </main>
   );
 }

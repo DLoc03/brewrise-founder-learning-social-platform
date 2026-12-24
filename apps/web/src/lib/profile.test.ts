@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTrustLabel, normalizeProfile, ownProfileHref } from "./profile";
+import { isProfileOwner, isTrustLabel, normalizeProfile, ownProfileHref } from "./profile";
 
 describe("normalizeProfile", () => {
   it("unwraps { data } and keeps the full contract shape", () => {
@@ -88,5 +88,30 @@ describe("isTrustLabel", () => {
     expect(isTrustLabel("system_recorded")).toBe(true);
     expect(isTrustLabel("verified")).toBe(false);
     expect(isTrustLabel(null)).toBe(false);
+  });
+});
+
+describe("isProfileOwner", () => {
+  it("matches only the exact owner id, across number/string shapes", () => {
+    expect(isProfileOwner(7, 7)).toBe(true);
+    expect(isProfileOwner("7", 7)).toBe(true);
+    expect(isProfileOwner(7, "7")).toBe(true);
+    expect(isProfileOwner(8, 7)).toBe(false);
+    expect(isProfileOwner(null, 7)).toBe(false);
+    expect(isProfileOwner(undefined, 7)).toBe(false);
+    expect(isProfileOwner(0, 0)).toBe(false);
+    expect(isProfileOwner("nope", 7)).toBe(false);
+  });
+
+  it("normalizes a guest preview payload without full sections", () => {
+    const profile = normalizeProfile({
+      data: { id: 7, name: "Alex", headline: "Founder", access: "preview", primary_role: "learner",
+        introduction: null, roles: [], organizations: [], projects: [], badges: [], credentials: [], journey: [],
+        is_owner: false, can_edit: false },
+    });
+    expect(profile?.access).toBe("preview");
+    expect(profile?.primary_role).toBe("learner");
+    expect(profile?.badges).toEqual([]);
+    expect(profile?.can_edit).toBe(false);
   });
 });

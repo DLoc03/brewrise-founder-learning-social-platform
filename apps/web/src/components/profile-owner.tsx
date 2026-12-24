@@ -1,10 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
-import { addCredential, updateProfile, type PublicProfile } from "@/lib/profile";
-import { CheckIcon, PlusIcon, SettingsIcon } from "./icons";
+import { fetchMe } from "@/lib/auth";
+import { addCredential, fetchProfile, isProfileOwner, updateProfile, type PublicProfile } from "@/lib/profile";
+import { CheckIcon, PencilIcon, PlusIcon } from "./icons";
 import { Select, btnOutline, btnPrimary } from "./ui";
 
 const inputClass =
@@ -66,9 +67,9 @@ export function ProfileEditForm({ profile }: { profile: PublicProfile }) {
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className={btnPrimary}
+        className={`${btnPrimary} min-h-11 px-5`}
       >
-        <SettingsIcon className="h-4 w-4" />
+        <PencilIcon className="h-4 w-4" />
         {t("edit")}
       </button>
       {message && !open ? (
@@ -197,5 +198,51 @@ export function ProfileAddCredential({ userId }: { userId: number }) {
         {t("addCredential")}
       </button>
     </form>
+  );
+}
+
+/**
+ * Owner controls with a client-side safety net. The server page renders
+ * this whenever the profile might be the visitor's own; when SSR already
+ * confirmed ownership the edit form shows immediately. Otherwise the
+ * signed-in user is checked in the browser (same-origin request, session
+ * always recognized) and the form appears only on an exact id match —
+ * guests and other users never see edit controls.
+ */
+export function ProfileOwnerControls({
+  profile,
+  initialCanEdit,
+  hint,
+}: {
+  profile: PublicProfile;
+  initialCanEdit: boolean;
+  hint: string;
+}) {
+  const [ownerProfile, setOwnerProfile] = useState<PublicProfile | null>(
+    initialCanEdit ? profile : null,
+  );
+
+  useEffect(() => {
+    if (initialCanEdit) return;
+    let cancelled = false;
+    void (async () => {
+      const me = await fetchMe();
+      if (cancelled || !isProfileOwner(me?.id, profile.id)) return;
+      const result = await fetchProfile(profile.id);
+      if (!cancelled && result.status === "ok" && result.profile.can_edit) {
+        setOwnerProfile(result.profile);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialCanEdit, profile.id]);
+
+  if (!ownerProfile) return null;
+  return (
+    <div className="mt-4">
+      <ProfileEditForm profile={ownerProfile} />
+      <p className="mt-2 text-xs text-ink/55">{hint}</p>
+    </div>
   );
 }

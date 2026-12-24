@@ -19,7 +19,7 @@
     "learningDesc": "Học tiếp khóa đang học và khám phá lộ trình mới",
     "projectsDesc": "Bằng chứng, phản hồi Mentor và cổng Founder-ready",
     "connectDesc": "Mentor, investor và tổ chức",
-    "profileDesc": "Hồ sơ công khai của bạn: hành trình, badge và bằng chứng",
+    "profileDesc": "Hồ sơ công khai: hành trình, huy hiệu và thành tựu",
     "createProject": "Dự án mới",
     "createProjectDesc": "Bắt đầu hồ sơ dự án và hành trình pitch",
     "comingSoon": "Sắp có",
@@ -31,7 +31,9 @@
     "dashboard": "Trang quản trị của tôi",
     "dashboardDesc": "Quản trị khóa học, dự án và vai trò theo từng vai trò",
     "projectsShort": "Dự án",
-    "manage": "Quản trị"
+    "manage": "Quản trị",
+    "switchRole": "Chuyển vai trò",
+    "switchRoleDesc": "Chọn vai trò và tổ chức muốn làm việc"
   },
   "home": {
     "title": "Học làm founder, dựa trên bằng chứng",
@@ -71,7 +73,16 @@
     "hidePassword": "Ẩn mật khẩu",
     "switchRole": "Chuyển vai trò",
     "currentRole": "Vai trò hiện tại",
-    "myDashboard": "Trang quản trị của tôi"
+    "myDashboard": "Trang quản trị của tôi",
+    "chooseRole": "Chọn vai trò",
+    "chooseRoleSubtitle": "Chọn vai trò muốn làm việc. Vai trò thuộc nhiều tổ chức sẽ mở trang chọn tổ chức.",
+    "chooseOrganization": "Chọn tổ chức",
+    "chooseOrganizationSubtitle": "Chọn tổ chức cho vai trò {role}.",
+    "organizationCount": "{count} tổ chức",
+    "allOrganizationsRole": "Mọi tổ chức",
+    "backToRoles": "Quay lại chọn vai trò",
+    "loginToSwitch": "Đăng nhập để chuyển vai trò.",
+    "noRolesToSwitch": "Chưa có vai trò nào để chuyển."
   },
   "learning": {
     "title": "Học tập",
@@ -162,7 +173,7 @@
     "stageCardsSub": "Chọn một chặng để xem lộ trình phù hợp.",
     "topicTiles": "Xem theo tổ chức",
     "proofTitle": "Học tập để lại bằng chứng",
-    "proofBody": "Hoàn thành lộ trình ghi nhận bằng chứng hệ thống, bài tập đạt được giảng viên xác nhận, badge liên kết về bằng chứng đó. Chứng chỉ và uy tín không mua được.",
+    "proofBody": "Hoàn thành lộ trình được Brewrise ghi nhận, bài tập đạt được giảng viên xác nhận, huy hiệu liên kết về thành quả đó. Chứng chỉ và uy tín không mua được.",
     "proofPaths": "Lộ trình công khai",
     "proofOrganizations": "Tổ chức",
     "proofCohorts": "Cohort đang mở",
@@ -185,7 +196,7 @@
     "whatYouLearn": "Sẽ học được gì",
     "skillsGain": "Kỹ năng đạt được",
     "evidenceCreated": "Bằng chứng lộ trình tạo ra",
-    "evidenceBody": "Hoàn thành lộ trình ghi nhận bằng chứng hệ thống. Bài tập đạt được giảng viên xác nhận. Bằng chứng này nuôi cổng Sẵn sàng gọi vốn; chứng chỉ và uy tín không mua được.",
+    "evidenceBody": "Hoàn thành lộ trình được Brewrise ghi nhận. Bài tập đạt được giảng viên xác nhận. Thành quả này nuôi cổng Sẵn sàng gọi vốn; chứng chỉ và uy tín không mua được.",
     "statModules": "module",
     "statLessons": "bài học",
     "statAssignments": "bài tập",
@@ -200,13 +211,13 @@
     "faqQ2": "Lộ trình này có miễn phí không?",
     "faqA2": "Các lộ trình hiện tại miễn phí. Khóa tính phí sẽ có sau với giá hiện trên thẻ và trang chi tiết trước mọi thanh toán.",
     "faqQ3": "Chứng chỉ có mua được không?",
-    "faqA3": "Không. Thanh toán mua được quyền học và công cụ, không bao giờ mua được chứng chỉ, badge hay uy tín.",
+    "faqA3": "Không. Thanh toán mua được quyền học và công cụ, không bao giờ mua được chứng chỉ, huy hiệu hay uy tín.",
     "backToExplore": "Quay lại Khám phá",
     "pathNotFound": "Lộ trình này không khả dụng.",
     "orgPicker": "Phạm vi tổ chức",
     "allOrganizations": "Mọi tổ chức",
     "switchOrganization": "Chọn tổ chức",
-    "roleScopeHint": "Phạm vi tổ chức chọn bên trong vai trò, nên danh sách vai trò không lặp lại theo từng tổ chức."
+    "roleScopeHint": "Vai trò thuộc nhiều tổ chức sẽ mở trang chọn tổ chức riêng."
   },
   "projects": {
     "title": "Dự án & Pitch",
@@ -244,7 +255,7 @@
       "self_declared": "Tự khai",
       "document_checked": "Đã kiểm tra tài liệu",
       "confirmed_by_related_party": "Được bên liên quan xác nhận",
-      "system_recorded": "Hệ thống ghi nhận"
+      "system_recorded": "Brewrise ghi nhận"
     },
     "criteria": {
       "learning_path_completed": "Hoàn thành lộ trình nền tảng",
@@ -334,7 +345,7 @@
     "completedCourses": "Đã hoàn thành",
     "myProjects": "Dự án của tôi",
     "journey": "Hành trình và cổng giai đoạn",
-    "journeyComing": "Dòng thời gian hành trình, badge và bằng chứng nằm trên hồ sơ công khai của bạn.",
+    "journeyComing": "Dòng thời gian hành trình, huy hiệu và thành tựu nằm trên hồ sơ công khai.",
     "teachingOrganizations": "Tổ chức giảng dạy",
     "organizationPaths": "Lộ trình của tổ chức",
     "openCohorts": "Cohort đang mở",
@@ -363,23 +374,27 @@
   },
   "profile": {
     "title": "Hồ sơ",
-    "metaDescription": "{name} trên Brewrise — vai trò, badge, dự án và hành trình dựa trên bằng chứng.",
+    "metaDescription": "{name} trên Brewrise — vai trò, huy hiệu, dự án và hành trình founder.",
     "notFoundTitle": "Hồ sơ không khả dụng",
     "notFoundBody": "Hồ sơ này không tồn tại hoặc chưa công khai. Kiểm tra lại liên kết, hoặc khám phá lộ trình học và các dự án Founder-ready.",
     "exploreLearning": "Khám phá lộ trình học",
     "errorTitle": "Chưa tải được hồ sơ",
     "errorBody": "Dịch vụ hồ sơ chưa phản hồi. Tài khoản và dữ liệu vẫn nguyên; vui lòng thử lại sau ít phút.",
     "retry": "Thử lại",
+    "guestTitle": "Đăng nhập để xem hồ sơ đầy đủ của {name}",
+    "guestBody": "Huy hiệu, thành tựu, dự án và hành trình chỉ hiển thị với thành viên đã đăng nhập.",
+    "guestLogin": "Đăng nhập",
+    "guestRegister": "Tạo tài khoản",
     "ownerBadge": "Hồ sơ của bạn",
     "about": "Giới thiệu",
     "aboutEmpty": "Chưa có phần giới thiệu.",
-    "roles": "Vai trò & năng lực",
+    "roles": "Vai trò",
     "rolesEmpty": "Chưa ghi nhận năng lực vai trò nào.",
     "organizations": "Tổ chức",
     "organizationsEmpty": "Chưa hiển thị tổ chức nào.",
-    "badges": "Badge & bằng chứng",
-    "badgesEmpty": "Chưa có badge nào. Badge sẽ hiện ở đây kèm bằng chứng phía sau.",
-    "badgeDetail": "Chi tiết badge",
+    "badges": "Huy hiệu và Thành tựu",
+    "badgesEmpty": "Chưa có huy hiệu nào. Huy hiệu đạt được trên Brewrise sẽ hiện ở đây.",
+    "badgeDetail": "Chi tiết huy hiệu",
     "viewEvidence": "Xem bằng chứng",
     "awardedOn": "Trao ngày {date}",
     "evidence": "Bằng chứng",
@@ -387,16 +402,13 @@
     "provenance": "Nguồn gốc",
     "confirmedBy": "Được {name} xác nhận",
     "close": "Đóng",
-    "credentials": "Chứng chỉ bên ngoài",
-    "credentialsEmpty": "Chưa liệt kê chứng chỉ bên ngoài nào.",
-    "external": "Bên ngoài",
+    "credentials": "Thành tựu cá nhân",
+    "credentialsEmpty": "Chưa có thành tựu cá nhân nào được liệt kê.",
     "issuedOn": "Cấp ngày {date}",
     "projects": "Dự án",
     "projectsEmpty": "Chưa hiển thị dự án nào trên hồ sơ này.",
     "journey": "Hành trình",
-    "journeyEmpty": "Chưa ghi nhận cột mốc hành trình nào.",
-    "reputationTitle": "Uy tín không mua được",
-    "reputationBody": "Badge và cổng giai đoạn trên Brewrise đến từ bằng chứng có nhãn nguồn gốc. Thanh toán mua được quyền học và công cụ, không bao giờ mua được badge, chứng chỉ hay uy tín.",
+    "journeyEmpty": "Chưa có cột mốc nào trên hành trình này.",
     "visibility": {
       "public": "Công khai",
       "private": "Riêng tư",
@@ -419,8 +431,8 @@
     "credentialTitlePlaceholder": "Ví dụ: Chứng chỉ Quản lý dự án Google",
     "credentialIssuer": "Đơn vị cấp",
     "credentialIssuerPlaceholder": "Ví dụ: Coursera",
-    "credentialAdded": "Đã thêm chứng chỉ ở nhãn tự khai.",
-    "credentialNote": "Chứng chỉ bên ngoài mang nhãn tự khai cho tới khi tài liệu được kiểm tra. Chứng chỉ bên ngoài không thay thế bằng chứng Brewrise.",
+    "credentialAdded": "Đã thêm thành tựu cá nhân.",
+    "credentialNote": "Thành tựu cá nhân do chủ hồ sơ tự liệt kê và không thay thế huy hiệu đạt được trên Brewrise.",
     "roleStatus": {
       "active": "Đang hoạt động",
       "invited": "Đã được mời",
@@ -432,7 +444,17 @@
       "building": "Đang xây dựng",
       "founder_ready": "Sẵn sàng gọi vốn",
       "funded": "Đã được tài trợ"
-    }
+    },
+    "achievementsBrewrise": "Thành tựu Brewrise",
+    "achievementsPersonal": "Thành tựu cá nhân",
+    "achievementsBrewriseHint": "Huy hiệu đạt được qua học tập, dự án và cột mốc trên Brewrise.",
+    "achievementsPersonalHint": "Chứng chỉ và thành tựu bên ngoài do chủ hồ sơ tự liệt kê.",
+    "editHint": "Chỉ chủ hồ sơ mới chỉnh sửa được phần này.",
+    "brewbaseEyebrow": "Brewbase",
+    "brewbaseTitle": "Từ ý tưởng đến vận hành thật",
+    "brewbaseBody": "Khi dự án bắt đầu vận hành, Brewbase hỗ trợ quản lý khách hàng, dự án và đội ngũ trong một nơi. Hoàn toàn tùy chọn.",
+    "brewbaseCta": "Tìm hiểu quy định nền tảng",
+    "dismissBanner": "Ẩn giới thiệu Brewbase"
   },
   "investments": {
     "title": "Kết nối nhà đầu tư & cam kết đầu tư",
@@ -485,5 +507,17 @@
       "founder_ready": "Sẵn sàng gọi vốn",
       "funded": "Đã được tài trợ"
     }
+  },
+  "terms": {
+    "title": "Điều khoản và quy định nền tảng",
+    "subtitle": "Các nguyên tắc giữ cho huy hiệu, chứng chỉ và uy tín trên Brewrise luôn đến từ thành quả thật.",
+    "reputationTitle": "Uy tín không mua được",
+    "reputationBody": "Huy hiệu và cổng giai đoạn trên Brewrise đến từ bằng chứng có nhãn nguồn gốc. Thanh toán mua được quyền học và công cụ, không bao giờ mua được huy hiệu, chứng chỉ hay uy tín.",
+    "evidenceTitle": "Nguồn gốc bằng chứng",
+    "evidenceBody": "Mỗi bằng chứng mang một nhãn nguồn gốc: tự khai, đã kiểm tra tài liệu, được bên liên quan xác nhận, hoặc Brewrise ghi nhận. Nhãn cho biết bằng chứng đến từ đâu, không phải điểm chất lượng tuyệt đối.",
+    "paidTitle": "Thanh toán mua được gì",
+    "paidBody": "Thanh toán mua được quyền học, sự hiện diện và công cụ trong giới hạn rõ ràng. Điều kiện đạt huy hiệu, chứng chỉ và cổng giai đoạn vẫn phải hoàn thành bằng thành quả thật.",
+    "brewbaseTitle": "Brewbase là tùy chọn",
+    "brewbaseBody": "Brewbase có thể được giới thiệu trong Brewrise để hỗ trợ vận hành, nhưng không bao giờ bắt buộc và không ảnh hưởng tới huy hiệu hay cổng giai đoạn."
   }
 }

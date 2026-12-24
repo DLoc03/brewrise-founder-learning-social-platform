@@ -19,7 +19,7 @@
     "learningDesc": "Continue courses and explore new paths",
     "projectsDesc": "Evidence, mentor feedback and the Founder-ready gate",
     "connectDesc": "Mentors, investors and organizations",
-    "profileDesc": "Your public profile: journey, badges and evidence",
+    "profileDesc": "Your public profile: journey, badges and achievements",
     "createProject": "New project",
     "createProjectDesc": "Start a project profile and pitch journey",
     "comingSoon": "Coming soon",
@@ -31,7 +31,9 @@
     "dashboard": "My dashboard",
     "dashboardDesc": "Manage courses, projects and roles, by role",
     "projectsShort": "Projects",
-    "manage": "Manage"
+    "manage": "Manage",
+    "switchRole": "Switch role",
+    "switchRoleDesc": "Choose the role and organization to work in"
   },
   "home": {
     "title": "Founder learning, backed by evidence",
@@ -71,7 +73,16 @@
     "hidePassword": "Hide password",
     "switchRole": "Switch role",
     "currentRole": "Current role",
-    "myDashboard": "My dashboard"
+    "myDashboard": "My dashboard",
+    "chooseRole": "Choose a role",
+    "chooseRoleSubtitle": "Choose the role to work in. A role across several organizations opens the organization picker.",
+    "chooseOrganization": "Choose an organization",
+    "chooseOrganizationSubtitle": "Choose the organization for the {role} role.",
+    "organizationCount": "{count} organizations",
+    "allOrganizationsRole": "All organizations",
+    "backToRoles": "Back to role picker",
+    "loginToSwitch": "Log in to switch roles.",
+    "noRolesToSwitch": "No role available to switch to yet."
   },
   "learning": {
     "title": "Learning",
@@ -162,7 +173,7 @@
     "stageCardsSub": "Pick a stage to see matching paths.",
     "topicTiles": "Browse by organization",
     "proofTitle": "Learning that leaves evidence",
-    "proofBody": "Every completed path records system evidence, every approved assignment is confirmed by an instructor, and badges link back to that evidence. Certificates and reputation cannot be bought.",
+    "proofBody": "Every completed path is recorded by Brewrise, every approved assignment is confirmed by an instructor, and badges link back to that achievement. Certificates and reputation cannot be bought.",
     "proofPaths": "Public paths",
     "proofOrganizations": "Organizations",
     "proofCohorts": "Open cohorts",
@@ -185,7 +196,7 @@
     "whatYouLearn": "What you will learn",
     "skillsGain": "Skills you will gain",
     "evidenceCreated": "Evidence this path creates",
-    "evidenceBody": "Path completion records system evidence. Approved assignments are confirmed by the instructor. This evidence feeds the Founder-ready gate; certificates and reputation cannot be bought.",
+    "evidenceBody": "Path completion is recorded by Brewrise. Approved assignments are confirmed by the instructor. This achievement feeds the Founder-ready gate; certificates and reputation cannot be bought.",
     "statModules": "modules",
     "statLessons": "lessons",
     "statAssignments": "assignments",
@@ -206,7 +217,7 @@
     "orgPicker": "Organization scope",
     "allOrganizations": "All organizations",
     "switchOrganization": "Choose organization",
-    "roleScopeHint": "Organization scope is chosen inside the role, so the role list never repeats per organization."
+    "roleScopeHint": "A role across several organizations opens a dedicated organization picker."
   },
   "projects": {
     "title": "Projects & Pitch",
@@ -244,7 +255,7 @@
       "self_declared": "Self-declared",
       "document_checked": "Document checked",
       "confirmed_by_related_party": "Confirmed by related party",
-      "system_recorded": "Recorded by system"
+      "system_recorded": "Recorded by Brewrise"
     },
     "criteria": {
       "learning_path_completed": "Foundation learning path completed",
@@ -334,7 +345,7 @@
     "completedCourses": "Completed",
     "myProjects": "My projects",
     "journey": "Journey and gates",
-    "journeyComing": "Your journey timeline, badges and evidence live on your public profile.",
+    "journeyComing": "Your journey timeline, badges and achievements live on your public profile.",
     "teachingOrganizations": "Teaching organizations",
     "organizationPaths": "Organization paths",
     "openCohorts": "Open cohorts",
@@ -363,22 +374,26 @@
   },
   "profile": {
     "title": "Profile",
-    "metaDescription": "{name} on Brewrise — roles, badges, projects and an evidence-backed journey.",
+    "metaDescription": "{name} on Brewrise — roles, badges, projects and a founder journey.",
     "notFoundTitle": "Profile not available",
     "notFoundBody": "This profile does not exist or is not public. Check the link, or explore learning paths and Founder-ready projects instead.",
     "exploreLearning": "Explore learning paths",
     "errorTitle": "Profile could not be loaded",
     "errorBody": "The profile service did not respond. Your account and data are unchanged; try again in a moment.",
     "retry": "Try again",
+    "guestTitle": "Sign in to see {name}'s full profile",
+    "guestBody": "Badges, achievements, projects and journey are visible to signed-in members only.",
+    "guestLogin": "Sign in",
+    "guestRegister": "Create account",
     "ownerBadge": "Your profile",
     "about": "About",
     "aboutEmpty": "No introduction yet.",
-    "roles": "Roles & capabilities",
+    "roles": "Roles",
     "rolesEmpty": "No role capability recorded yet.",
     "organizations": "Organizations",
     "organizationsEmpty": "No organization membership shown.",
-    "badges": "Badges & evidence",
-    "badgesEmpty": "No badge yet. Badges appear here with the evidence behind them.",
+    "badges": "Badges & achievements",
+    "badgesEmpty": "No badge yet. Badges earned on Brewrise will appear here.",
     "badgeDetail": "Badge details",
     "viewEvidence": "View evidence",
     "awardedOn": "Awarded {date}",
@@ -387,16 +402,13 @@
     "provenance": "Provenance",
     "confirmedBy": "Confirmed by {name}",
     "close": "Close",
-    "credentials": "External credentials",
-    "credentialsEmpty": "No external credential listed.",
-    "external": "External",
+    "credentials": "Personal achievements",
+    "credentialsEmpty": "No personal achievement listed yet.",
     "issuedOn": "Issued {date}",
     "projects": "Projects",
     "projectsEmpty": "No project shown on this profile.",
     "journey": "Journey",
-    "journeyEmpty": "No journey milestone recorded yet.",
-    "reputationTitle": "Reputation cannot be bought",
-    "reputationBody": "Badges and gates on Brewrise come from evidence with a provenance label. Payment can buy learning access and tools, never badges, certificates, or reputation.",
+    "journeyEmpty": "No milestone on this journey yet.",
     "visibility": {
       "public": "Public",
       "private": "Private",
@@ -419,8 +431,8 @@
     "credentialTitlePlaceholder": "e.g. Google Project Management Certificate",
     "credentialIssuer": "Issuer",
     "credentialIssuerPlaceholder": "e.g. Coursera",
-    "credentialAdded": "Credential added as self-declared.",
-    "credentialNote": "External credentials are labelled self-declared until their documents are checked. They never replace Brewrise evidence.",
+    "credentialAdded": "Personal achievement added.",
+    "credentialNote": "Personal achievements are listed by the profile owner and never replace badges earned on Brewrise.",
     "roleStatus": {
       "active": "Active",
       "invited": "Invited",
@@ -432,7 +444,17 @@
       "building": "Building",
       "founder_ready": "Founder-ready",
       "funded": "Funded"
-    }
+    },
+    "achievementsBrewrise": "Brewrise achievements",
+    "achievementsPersonal": "Personal achievements",
+    "achievementsBrewriseHint": "Badges earned through learning, projects and milestones on Brewrise.",
+    "achievementsPersonalHint": "External certificates and achievements listed by the profile owner.",
+    "editHint": "Only the profile owner can edit this section.",
+    "brewbaseEyebrow": "Brewbase",
+    "brewbaseTitle": "From idea to real operations",
+    "brewbaseBody": "When a project starts operating, Brewbase helps manage clients, projects and the team in one place. Entirely optional.",
+    "brewbaseCta": "Read the platform rules",
+    "dismissBanner": "Dismiss Brewbase introduction"
   },
   "investments": {
     "title": "Investor connections & commitments",
@@ -485,5 +507,17 @@
       "founder_ready": "Founder-ready",
       "funded": "Funded"
     }
+  },
+  "terms": {
+    "title": "Terms & platform rules",
+    "subtitle": "The principles that keep badges, certificates and reputation on Brewrise earned through real achievement.",
+    "reputationTitle": "Reputation cannot be bought",
+    "reputationBody": "Badges and stage gates on Brewrise come from evidence with a provenance label. Payment can buy learning access and tools, never badges, certificates, or reputation.",
+    "evidenceTitle": "Evidence provenance",
+    "evidenceBody": "Every piece of evidence carries one provenance label: self-declared, document-checked, confirmed by a related party, or recorded by Brewrise. The label says where evidence came from, not an absolute quality score.",
+    "paidTitle": "What payment can buy",
+    "paidBody": "Payment can buy learning access, presence and tools within clear bounds. Badge, certificate and stage-gate requirements still have to be met through real achievement.",
+    "brewbaseTitle": "Brewbase is optional",
+    "brewbaseBody": "Brewbase may be introduced inside Brewrise to support operations, but it is never mandatory and never affects badges or stage gates."
   }
 }

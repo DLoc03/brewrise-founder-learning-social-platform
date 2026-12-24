@@ -11,6 +11,9 @@
 
 ## In review
 
+- BR-UI-005 — Profile and role-switching clarity: owner edit action sits under the profile headline; achievements use pill tabs (Brewrise achievements / personal achievements) with provenance labels only inside badge details and no crude system wording in user-facing copy; a role across several organizations shows an organization count in the avatar dropdown and opens a dedicated organization picker page (`/me/switch/{role}`) instead of stacked nested expansion, with a dedicated role picker page (`/me/switch`) for mobile; the reputation explainer card is replaced by a dismissible Brewbase banner in the social zone and the reputation law moves to terms/platform rules (`/terms`); role avatars drop corner glyphs, reserving the corner for a future user-chosen earned-badge mini and avatar frame; the management page carries no direct role-switching controls.
+- BR-UI-005 acceptance fix: server-side profile fetch forwards the page origin so the session cookie is recognized and owner edit controls render reliably (with a client-side owner check as safety net); guests receive a limited profile preview (name, headline, avatar role) plus a sign-in prompt, with full sections enforced in the API payload; profile role display is header chips for active roles only, detailed verification/contribution status stays in personal management.
+
 - BR-PERF-004 — Bulletproof first-clone boot: every migration is idempotent (guarded table/column/index creation, including the framework tables), so a boot interrupted after creating tables but before the migrations ledger was written re-runs to completion instead of looping on "table already exists"; entrypoint retries migrations (5) and seeding (3) with clear logs and non-zero exit, seeds empty or partially seeded databases via sentinel checks, and the API container restarts on failure at most five times instead of crash-looping. Covered by MigrationIdempotencyTest (ledger-missing re-run, first-migration ledger-missing re-run, seed-twice without duplicates).
 
 - BR-PERF-003 — Docker first-boot race: MySQL healthcheck now runs an authenticated query against the application database (a bare ping passed during first-boot initialization), the API entrypoint waits with bounded logged retries for the database before migrating, and services restart unless stopped, so a fresh clone no longer exits the API container with Connection refused.
@@ -43,3 +46,6 @@
 - Full social feed, groups, and realtime messaging.
 - Tenant self-registration.
 - Live Brewbase data integration.
+- Account settings page for every account.
+- Onboarding survey for new members (discovery source, student/working status, current role, learning goal) feeding path recommendations, after the MVP slice.
+- Avatar badge showcase: a user-chosen earned badge shown as a mini on the avatar corner with a tasteful avatar frame, earned badges only.

@@ -6,53 +6,11 @@ import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { AUTH_CHANGED_EVENT, fetchMeState, hasSessionHint, logout, readUserSnapshot, saveUserSnapshot, switchContext, type ActingContext, type CurrentUser, type UserSnapshot } from "@/lib/auth";
 import { CheckIcon, DashboardIcon, LogoutIcon, UserIcon } from "./icons";
 import { LanguageSwitcher } from "./language-switcher";
-import { Select, useDismiss } from "./ui";
-import { ChevronDownIcon } from "./icons";
-import { RoleAvatar, contextRoleKey, membershipRoleKey, roleDashboardHref, type RoleKey } from "./role-avatar";
+import { useDismiss } from "./ui";
+import { ArrowRightIcon } from "./icons";
+import { RoleAvatar, contextRoleKey, roleDashboardHref } from "./role-avatar";
+import { directEntry, needsOrganizationPicker, roleGroups, type RoleEntry } from "@/lib/role-groups";
 import { ownProfileHref } from "@/lib/profile";
-
-type RoleEntry = { context: ActingContext; role: RoleKey; detail?: string };
-type RoleGroup = {
-  role: RoleKey;
-  /** Main context for the role itself (personal / role profile / platform). */
-  main?: RoleEntry;
-  /** Organization scopes nested under the role; never separate role rows. */
-  organizations: RoleEntry[];
-};
-
-/**
- * Main roles only. Organization memberships nest under their role as a
- * compact scope picker, so many organizations never repeat role rows.
- * The server still validates every acting context before accepting it.
- */
-function roleGroups(user: CurrentUser): RoleGroup[] {
-  const groups = new Map<RoleKey, RoleGroup>();
-  const ensure = (role: RoleKey) => {
-    if (!groups.has(role)) groups.set(role, { role, organizations: [] });
-    return groups.get(role)!;
-  };
-  ensure("personal").main = { context: { type: "personal" }, role: "personal" };
-  for (const profile of user.role_profiles ?? []) {
-    const role = contextRoleKey({ type: "role", role: profile.role });
-    ensure(role).main = { context: { type: "role", role: profile.role }, role };
-  }
-  for (const membership of user.organization_memberships ?? []) {
-    const role = membershipRoleKey(membership.membership_role);
-    ensure(role).organizations.push({
-      context: {
-        type: "organization",
-        organization_id: membership.organization_id,
-        membership_role: membership.membership_role,
-      },
-      role,
-      detail: membership.organization.name,
-    });
-  }
-  if (user.is_platform_admin) {
-    ensure("platform_admin").main = { context: { type: "platform" }, role: "platform_admin" };
-  }
-  return [...groups.values()];
-}
 
 export function AccountMenu({
   initialSnapshot = null,
@@ -63,7 +21,6 @@ export function AccountMenu({
 }) {
   const t = useTranslations("auth");
   const roles = useTranslations("roles");
-  const tLearning = useTranslations("learning");
   const nav = useTranslations("nav");
   const router = useRouter();
   const pathname = usePathname();
@@ -76,7 +33,6 @@ export function AccountMenu({
   // /auth/me revalidates behind it and only swaps when something changed.
   const [snapshot, setSnapshot] = useState<UserSnapshot | null>(initialSnapshot);
   const [open, setOpen] = useState(false);
-  const [expandedRole, setExpandedRole] = useState<RoleKey | null>(null);
   const menuRef = useDismiss(open, () => setOpen(false));
 
   // The header lives in the layout and survives client navigation, so auth
@@ -258,67 +214,39 @@ export function AccountMenu({
             );
             const mainActive = group.main && JSON.stringify(group.main.context) === JSON.stringify(user.acting_context);
             const active = Boolean(mainActive || orgActive);
-            const expanded = expandedRole === group.role;
+            const multiOrg = needsOrganizationPicker(group);
             return (
-              <div key={group.role} className="rounded-2xl">
-                <div className="flex items-center gap-1 pr-2">
-                  <button
-                    type="button"
-                    onClick={() => group.main && choose(group.main)}
-                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-mist"
-                  >
-                    <RoleAvatar role={group.role} size="sm" label={roles(group.role)} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-ink">{roles(group.role)}</span>
-                      {orgActive?.detail ? (
-                        <span className="block truncate text-xs text-ink/55">{orgActive.detail}</span>
-                      ) : group.organizations.length > 0 ? (
-                        <span className="block truncate text-xs text-ink/55">
-                          {group.organizations.length} · {tLearning("orgPicker")}
-                        </span>
-                      ) : null}
+              <button
+                key={group.role}
+                type="button"
+                onClick={() => {
+                  if (multiOrg) {
+                    setOpen(false);
+                    router.push(`/me/switch/${group.role}`);
+                  } else {
+                    const entry = directEntry(group);
+                    if (entry) choose(entry);
+                  }
+                }}
+                className="flex w-full cursor-pointer items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-mist"
+              >
+                <RoleAvatar role={group.role} size="sm" label={roles(group.role)} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-ink">{roles(group.role)}</span>
+                  {orgActive?.detail ? (
+                    <span className="block truncate text-xs text-ink/55">{orgActive.detail}</span>
+                  ) : group.organizations.length > 0 ? (
+                    <span className="block truncate text-xs text-ink/55">
+                      {t("organizationCount", { count: group.organizations.length })}
                     </span>
-                    {active ? <CheckIcon className="h-4 w-4 shrink-0 text-teal-brand" /> : null}
-                  </button>
-                  {group.organizations.length > 0 ? (
-                    <button
-                      type="button"
-                      aria-expanded={expanded}
-                      aria-label={tLearning("switchOrganization")}
-                      onClick={() => setExpandedRole(expanded ? null : group.role)}
-                      className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full text-navy hover:bg-mist"
-                    >
-                      <ChevronDownIcon className={`h-4 w-4 transition ${expanded ? "rotate-180" : ""}`} />
-                    </button>
                   ) : null}
-                </div>
-                {expanded && group.organizations.length > 0 ? (
-                  <div className="px-3 pb-2 pl-14">
-                    <Select
-                      ariaLabel={tLearning("switchOrganization")}
-                      value={orgActive ? String((orgActive.context as { organization_id: number }).organization_id) : "all"}
-                      options={[
-                        { value: "all", label: tLearning("allOrganizations") },
-                        ...group.organizations.map((entry) => ({
-                          value: String((entry.context as { organization_id: number }).organization_id),
-                          label: entry.detail ?? "",
-                        })),
-                      ]}
-                      onChange={(value) => {
-                        const entry = group.organizations.find(
-                          (item) => String((item.context as { organization_id: number }).organization_id) === value,
-                        );
-                        if (entry) choose(entry);
-                        else if (group.main) choose(group.main);
-                      }}
-                    />
-                  </div>
-                ) : null}
-              </div>
+                </span>
+                {active ? <CheckIcon className="h-4 w-4 shrink-0 text-teal-brand" /> : null}
+                {multiOrg ? <ArrowRightIcon className="h-4 w-4 shrink-0 text-navy" /> : null}
+              </button>
             );
           })}
         </div>
-        <p className="px-4 pt-1 text-[11px] leading-4 text-ink/45">{tLearning("roleScopeHint")}</p>
         <div className="mt-2 rounded-2xl bg-mist/70">
           <LanguageSwitcher />
         </div>

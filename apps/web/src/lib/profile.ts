@@ -90,6 +90,9 @@ export type PublicProfile = {
   badges: ProfileBadge[];
   credentials: ProfileCredential[];
   journey: ProfileJourneyItem[];
+  /** preview = guest limited view; full = signed-in complete profile. */
+  access: "preview" | "full";
+  primary_role: string | null;
   is_owner: boolean;
   can_edit: boolean;
 };
@@ -99,6 +102,24 @@ export type ProfilePatch = {
   introduction: string | null;
   visibility: string;
 };
+
+/**
+ * Owner detection tolerant of id shapes (number from the API, string from
+ * a route param or snapshot). Only an exact positive-id match counts —
+ * guests (null/undefined) and other users never match.
+ */
+export function isProfileOwner(
+  viewerId: number | string | null | undefined,
+  profileId: number | string | null | undefined,
+): boolean {
+  const viewer = typeof viewerId === "string" ? Number(viewerId) : viewerId;
+  const profile = typeof profileId === "string" ? Number(profileId) : profileId;
+  return (
+    typeof viewer === "number" && Number.isFinite(viewer) && viewer > 0 &&
+    typeof profile === "number" && Number.isFinite(profile) && profile > 0 &&
+    viewer === profile
+  );
+}
 
 /** Own-profile destination: the public profile when the id is known, else /me. */
 export function ownProfileHref(userId: number | null | undefined): string {
@@ -261,6 +282,8 @@ export function normalizeProfile(payload: unknown): PublicProfile | null {
     badges,
     credentials,
     journey,
+    access: data.access === "preview" ? "preview" : "full",
+    primary_role: asString(data.primary_role),
     is_owner: Boolean(data.is_owner),
     can_edit: Boolean(data.can_edit),
   };
@@ -287,6 +310,7 @@ async function readProfileResponse(response: Response): Promise<ProfileFetchResu
 export async function fetchProfileServer(
   userId: string | number,
   cookieHeader?: string | null,
+  origin?: string | null,
 ): Promise<ProfileFetchResult> {
   const base = (process.env.API_INTERNAL_URL ?? "http://localhost:8000").replace(/\/$/, "");
   try {
@@ -294,6 +318,12 @@ export async function fetchProfileServer(
       headers: {
         Accept: "application/json",
         "X-Requested-With": "XMLHttpRequest",
+        // Sanctum only treats a request as stateful (session cookie auth)
+        // when Origin/Referer matches a stateful domain. A server-side
+        // fetch sends neither by default, so the forwarded session cookie
+        // was ignored, the owner resolved as a guest, and the edit button
+        // never rendered. Forward the page origin to fix owner detection.
+        ...(origin ? { Origin: origin, Referer: `${origin}/` } : {}),
         ...(cookieHeader ? { Cookie: cookieHeader } : {}),
       },
       cache: "no-store",

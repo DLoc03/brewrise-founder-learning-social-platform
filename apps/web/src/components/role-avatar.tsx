@@ -81,8 +81,10 @@ export function RoleIcon({ role, className = "h-5 w-5" }: { role: RoleKey; class
  * Pre-designed role avatars in one consistent flat style: a faceless bust
  * portrait on a solid vibrant background, simple geometric shapes, subtle
  * two-tone shading, and a soft shadow ellipse at the base. Each role varies
- * background, clothing, hair, and one readable accent (cap, glasses, tie,
- * keycard, shield) so roles stay distinguishable down to 32px.
+ * background, clothing, hair, and in-figure details (cap, glasses, tie,
+ * keycard) so roles stay distinguishable down to 32px. The avatar corner
+ * stays empty: it is reserved for a future user-chosen earned-badge
+ * mini and avatar frame, never a fixed role glyph.
  * Never generated from a person's name, initials, or a colour hash.
  */
 type Look = {
@@ -94,28 +96,16 @@ type Look = {
   clothing: string;
   clothingShade: string;
   collar: string;
-  accent: React.ReactNode;
   headwear?: React.ReactNode;
   face?: React.ReactNode;
   chest?: React.ReactNode;
 };
-
-/** Small white badge disc at the lower-right with a simple role glyph. */
-function badge(glyph: React.ReactNode) {
-  return (
-    <>
-      <circle cx="79" cy="79" r="13" fill="#ffffff" />
-      {glyph}
-    </>
-  );
-}
 
 const LOOKS: Record<RoleKey, Look> = {
   // Reference look: amber ground, teal sweater, white collar.
   personal: {
     bg: "#F2A33C", shadow: "#D9822B", skin: "#F4C39A", skinShade: "#E8A878",
     hair: "#3E2723", clothing: "#14919B", clothingShade: "#0E6E77", collar: "#ffffff",
-    accent: badge(<path d="M79 71l2.4 5 5.6.7-4.1 3.9 1.1 5.5-5-2.8-5 2.8 1.1-5.5-4.1-3.9 5.6-.7Z" fill="#F2A33C" />),
   },
   learner: {
     bg: "#0F766E", shadow: "#0A5751", skin: "#EFB98C", skinShade: "#DE9C66",
@@ -129,12 +119,6 @@ const LOOKS: Record<RoleKey, Look> = {
       </>
     ),
     chest: <path d="M24 100V82l9-3v21Z" fill="#F2A33C" />,
-    accent: badge(
-      <>
-        <path d="M71 74c2.7-1.4 5.3-1.4 8 .4 2.7-1.8 5.3-1.8 8-.4v11c-2.7-1.4-5.3-1.4-8 .4-2.7-1.8-5.3-1.8-8-.4Z" fill="#0F766E" />
-        <path d="M79 74.4v11" stroke="#ffffff" strokeWidth="1.8" />
-      </>,
-    ),
   },
   mentor: {
     bg: "#E8833A", shadow: "#C4641F", skin: "#E8B48C", skinShade: "#D19464",
@@ -146,13 +130,6 @@ const LOOKS: Record<RoleKey, Look> = {
         <path d="M48.5 44h3M33.5 42l-4-2M66.5 42l4-2" stroke="#0B2239" strokeWidth="3" strokeLinecap="round" />
       </>
     ),
-    accent: badge(
-      <>
-        <rect x="70" y="72" width="18" height="12" rx="5" fill="#E8833A" />
-        <path d="M75 84l-2 6 8-6Z" fill="#E8833A" />
-        <circle cx="75" cy="78" r="1.8" fill="#ffffff" /><circle cx="80" cy="78" r="1.8" fill="#ffffff" /><circle cx="85" cy="78" r="1.8" fill="#ffffff" />
-      </>,
-    ),
   },
   instructor: {
     bg: "#3E7CB1", shadow: "#2C5F8A", skin: "#F4C39A", skinShade: "#E8A878",
@@ -163,13 +140,6 @@ const LOOKS: Record<RoleKey, Look> = {
         <path d="M47 68h6l-3 14Z" fill="#F2A33C" />
       </>
     ),
-    accent: badge(
-      <>
-        <rect x="70" y="71" width="18" height="13" rx="2" fill="#123B6D" />
-        <path d="M73.5 75.5h11M73.5 79.5h7" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" />
-        <path d="M75 84v4M83 84v4" stroke="#123B6D" strokeWidth="2.4" strokeLinecap="round" />
-      </>,
-    ),
   },
   investor: {
     bg: "#1E7A46", shadow: "#145C33", skin: "#D99E6A", skinShade: "#C07F4C",
@@ -179,12 +149,6 @@ const LOOKS: Record<RoleKey, Look> = {
         <path d="M42 66h16l-8 16Z" fill="#ffffff" />
         <path d="M47 68h6l-1.5 6L50 88l-1.5-14Z" fill="#0F766E" />
       </>
-    ),
-    accent: badge(
-      <>
-        <circle cx="79" cy="79" r="8" fill="#F2A33C" />
-        <path d="M74 82l3.5-4 2.5 2 4-5" stroke="#7C4A12" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      </>,
     ),
   },
   organization_admin: {
@@ -199,24 +163,11 @@ const LOOKS: Record<RoleKey, Look> = {
         <path d="M61.5 91c1-2.6 5-2.6 6 0Z" fill="#F2A33C" />
       </>
     ),
-    accent: badge(
-      <>
-        <rect x="72" y="76" width="6" height="11" fill="#5B7A99" />
-        <rect x="80" y="71" width="7" height="16" fill="#123B6D" />
-        <path d="M74.5 79.5h2M74.5 83h2M82.5 75h2.5M82.5 78.5h2.5M82.5 82h2.5" stroke="#F2A33C" strokeWidth="1.8" strokeLinecap="round" />
-      </>,
-    ),
   },
   platform_admin: {
     bg: "#123B6D", shadow: "#0A2A4F", skin: "#E8B48C", skinShade: "#D19464",
     hair: "#0B2239", clothing: "#0F766E", clothingShade: "#0A5751", collar: "#0B2239",
     chest: <path d="M42 66h16l-8 13Z" fill="#0B2239" />,
-    accent: badge(
-      <>
-        <path d="M79 70l8 3v6c0 5.5-3.6 9.4-8 11-4.4-1.6-8-5.5-8-11v-6Z" fill="#123B6D" />
-        <path d="m75.5 79 2.6 2.6 4.6-5" stroke="#F2A33C" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      </>,
-    ),
   },
 };
 
@@ -265,7 +216,6 @@ export function RoleAvatar({
         <path d="M41 65l9 9v-9Z" fill={look.collar} opacity="0.82" />
         {look.chest}
         {look.headwear}
-        {look.accent}
       </svg>
     </span>
   );
