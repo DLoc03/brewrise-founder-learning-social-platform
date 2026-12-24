@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #123b6d;
+  --color-ink: #0b2239;
+  --color-mist: #f5f7fa;
+  --color-amber-brand: #f2a33c;
+  --color-teal-brand: #0f766e;
+  --font-heading: "Plus Jakarta Sans", sans-serif;
+  --font-body: "Inter", sans-serif;
+}
+
+body {
+  background: var(--color-mist);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+}
+
+h1, h2, h3 { font-family: var(--font-heading); }
+
+/* Thin rounded scrollbars; secondary containers reveal on hover without layout jump. */
+.scroll-area { scrollbar-gutter: stable; }
+@supports selector(::-webkit-scrollbar) {
+  .scroll-area::-webkit-scrollbar { width: 6px; height: 6px; }
+  .scroll-area::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }
+  .scroll-area:hover::-webkit-scrollbar-thumb { background: rgb(18 59 109 / 0.28); }
+  .scroll-area::-webkit-scrollbar-track { background: transparent; }
+}
+@supports not selector(::-webkit-scrollbar) {
+  .scroll-area { scrollbar-width: thin; scrollbar-color: rgb(18 59 109 / 0.28) transparent; }
+}
+
+/* Interaction conventions: buttons point, link-buttons underline. */
+button:not(:disabled) { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+a { cursor: pointer; }
+
+/* Mobile app feel: no tap flash, comfortable touch, content clears app bar. */
+html { -webkit-tap-highlight-color: transparent; }
+body { touch-action: manipulation; }
+@media (max-width: 767px) {
+  html { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+}
+
+/* No horizontal scroll at any viewport: clip stray overflow, let media
+   and long words shrink instead of pushing the page sideways. */
+html, body { overflow-x: clip; }
+img, svg, video { max-width: 100%; }
+main { min-width: 0; overflow-wrap: break-word; }

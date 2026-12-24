@@ -62,6 +62,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
   const roles = useTranslations("roles");
   const learning = useTranslations("learning");
   const nav = useTranslations("nav");
+  const admin = useTranslations("admin");
   const [user, setUser] = useState<CurrentUser | null>(dashboardCache?.user ?? null);
   const [enrollments, setEnrollments] = useState<Enrollment[]>(dashboardCache?.enrollments ?? []);
   const [paths, setPaths] = useState<LearningPath[]>(dashboardCache?.paths ?? []);
@@ -322,6 +323,12 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
       ) : role === "organization_admin" ? (
         <section className="mt-10">
           <SectionHeader icon={<BuildingIcon className="h-5 w-5 text-navy" />} title={t("managedOrganizations")} />
+          <div className="mt-4">
+            <a href={`${process.env.NEXT_PUBLIC_ADMIN_URL ?? "http://localhost:3004"}`}  className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white transition hover:bg-navy/90">
+              <ShieldIcon className="h-4 w-4" />
+              {admin("openAdmin")}
+            </a>
+          </div>
           {adminOrgs.length === 0 ? (
             <div className="mt-4"><EmptyNote text={t("noManagedOrganizations")} /></div>
           ) : (
@@ -372,7 +379,10 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
             <StatCard label={t("founderReadyProjects")} value={String(projects?.public_founder_ready.length ?? 0)} />
           </div>
           <div className="mt-4">
-            <EmptyNote text={t("platformComing")} />
+            <a href={`${process.env.NEXT_PUBLIC_ADMIN_URL ?? "http://localhost:3004"}`}  className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white transition hover:bg-navy/90">
+              <ShieldIcon className="h-4 w-4" />
+              {admin("openAdmin")}
+            </a>
           </div>
         </section>
       )}

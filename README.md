@@ -51,6 +51,7 @@ docker compose up --build
 Local ports (chosen to avoid collisions with other local stacks):
 
 - Web: http://localhost:3003/en and http://localhost:3003/vi
+- Admin workspace: http://localhost:3004/vi
 - API health: http://127.0.0.1:8003/api/health
 - API documentation: http://127.0.0.1:8003/docs/api
 - MySQL: `127.0.0.1:3313` (database `brewrise`, user `brewrise`), bound to localhost only for database tools.
@@ -90,8 +91,11 @@ Seed data creates sample accounts for acceptance checks. Every sample account us
 | Second Learner | learner2@brewrise.test |
 | Founder-ready sample founder | founder-ready@brewrise.test |
 | Second Investor | investor2@brewrise.test |
+| Mentor Applicant (pending approval) | mentor-applicant@brewrise.test |
+| Investor Applicant (pending approval) | investor-applicant@brewrise.test |
+| Pending Organization Admin | harbor-admin@brewrise.test |
 
-Run `php artisan migrate --seed` inside `apps/api` after configuring the database connection. Under Docker Compose the entrypoint migrates and seeds automatically; the learner sample account lands on the Learning hub with one in-progress course.
+Administration lives in the separate workspace at http://localhost:3004/vi (own domain in deployment): sign in as the platform sample account to work the approval queue (pending mentor, investor, and organization requests), platform rules, and the audit log; sign in as an organization admin to manage only that tenant. Every decision asks for a reason. Run `php artisan migrate --seed` inside `apps/api` after configuring the database connection. Under Docker Compose the entrypoint migrates and seeds automatically; the learner sample account lands on the Learning hub with one in-progress course.
 
 ## Development workflow
 

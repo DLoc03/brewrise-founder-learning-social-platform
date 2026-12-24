@@ -9,6 +9,7 @@ use App\Models\EvidenceItem;
 use App\Models\InvestmentCommitment;
 use App\Models\InvestorConnection;
 use App\Models\Organization;
+use App\Models\PlatformRule;
 use App\Models\Project;
 use App\Services\BadgeAwarder;
 use App\Services\FounderReadyGate;
@@ -42,7 +43,7 @@ class DatabaseSeeder extends Seeder
 
         $learner = $this->user('Learner', 'learner@brewrise.test');
         $learner->roleProfiles()->updateOrCreate(['role' => 'learner'], ['status' => 'active', 'current_gate' => 'starting']);
-        $learner->roleProfiles()->updateOrCreate(['role' => 'mentor'], ['status' => 'active', 'verification_status' => 'pending']);
+        $learner->roleProfiles()->firstOrCreate(['role' => 'mentor'], ['status' => 'active', 'verification_status' => 'pending']);
         $this->membership($learner, $anchor, 'learner');
 
         $mentor = $this->user('Mentor', 'mentor@brewrise.test');
@@ -63,6 +64,51 @@ class DatabaseSeeder extends Seeder
         $this->seedProjects($anchor, $second, $instructor, $learner, $mentor, $secondLearner);
         $this->seedInvestments($anchor, $instructor, $mentor, $investor);
         $this->seedProfilesAndBadges($learner, $mentor, $investor);
+        $this->seedAdministration();
+    }
+
+    /**
+     * BR-009 sample administration queue: one pending mentor request (the
+     * learner sample), one pending investor, one pending organization with
+     * its applicant admin, and the standing platform rules. firstOrCreate
+     * throughout so re-seeding never reverts a decision already made.
+     */
+    private function seedAdministration(): void
+    {
+        $mentorApplicant = $this->user('Mentor Applicant', 'mentor-applicant@brewrise.test');
+        $mentorApplicant->roleProfiles()->firstOrCreate(
+            ['role' => 'mentor'],
+            ['status' => 'active', 'verification_status' => 'pending']
+        );
+
+        $investorApplicant = $this->user('Investor Applicant', 'investor-applicant@brewrise.test');
+        $investorApplicant->roleProfiles()->firstOrCreate(
+            ['role' => 'investor'],
+            ['status' => 'active', 'verification_status' => 'pending']
+        );
+
+        $pendingOrganization = Organization::firstOrCreate(
+            ['slug' => 'harbor-founder-center'],
+            ['name' => 'Harbor Founder Center', 'status' => 'pending',
+             'description' => 'Training organization awaiting platform approval.']
+        );
+        $applicantAdmin = $this->user('Harbor Center Admin', 'harbor-admin@brewrise.test');
+        $applicantAdmin->organizationMemberships()->firstOrCreate(
+            ['organization_id' => $pendingOrganization->id, 'membership_role' => 'organization_admin'],
+            ['status' => 'pending']
+        );
+
+        $rules = [
+            ['reputation-cannot-be-bought', 'Reputation cannot be bought',
+             'Badges, certificates, and reputation come from recorded evidence with a provenance label. Payment buys learning access, presence, and tools, never trust.'],
+            ['evidence-provenance', 'Evidence carries provenance',
+             'Every achievement names where its evidence came from: self-declared, document checked, confirmed by a related party, or recorded by Brewrise.'],
+            ['brewbase-optional', 'Brewbase stays optional',
+             'Brewbase is introduced where it helps founders operate; it is never required to learn, pitch, or receive investment on Brewrise.'],
+        ];
+        foreach ($rules as [$slug, $title, $body]) {
+            PlatformRule::firstOrCreate(['slug' => $slug], ['title' => $title, 'body' => $body, 'status' => 'active']);
+        }
     }
 
     private function seedLearning(Organization $organization, User $instructor, User $learner, bool $isAnchor): void

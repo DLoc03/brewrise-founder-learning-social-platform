@@ -2,13 +2,22 @@
   "name": "brewrise",
   "private": true,
   "version": "0.0.0",
-  "workspaces": ["apps/web", "packages/contracts", "tests/e2e"],
+  "workspaces": [
+    "apps/web",
+    "apps/admin",
+    "packages/contracts",
+    "tests/e2e"
+  ],
   "scripts": {
     "dev:web": "npm run dev --workspace=@brewrise/web",
     "build:web": "npm run build --workspace=@brewrise/web",
-    "test": "npm run test --workspace=@brewrise/contracts && npm run test --workspace=@brewrise/web",
+    "test": "npm run test --workspace=@brewrise/contracts && npm run test --workspace=@brewrise/web && npm run test --workspace=@brewrise/admin",
     "check:i18n": "node scripts/check-i18n.mjs",
-    "typecheck": "npm run typecheck --workspace=@brewrise/contracts && npm run typecheck --workspace=@brewrise/web"
+    "typecheck": "npm run typecheck --workspace=@brewrise/contracts && npm run typecheck --workspace=@brewrise/web && npm run typecheck --workspace=@brewrise/admin",
+    "dev:admin": "npm run dev --workspace=@brewrise/admin",
+    "build:admin": "npm run build --workspace=@brewrise/admin"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }
