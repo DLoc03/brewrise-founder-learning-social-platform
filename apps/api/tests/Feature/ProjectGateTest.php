@@ -4,7 +4,7 @@ use App\Services\FounderReadyGate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 uses(RefreshDatabase::class);
-beforeEach(fn() => $this->withHeaders(['Origin'=>'http://localhost:3000','Referer'=>'http://localhost:3000/en']));
+beforeEach(fn() => $this->withHeaders(['Origin'=>'http://localhost:3003','Referer'=>'http://localhost:3003/en']));
 
 function gateUser(string $name,string $email,?string $role=null,string $verification='verified'): User {
     $u = User::create(['name'=>$name,'email'=>$email,'password'=>Hash::make('password'),'locale'=>'en','status'=>'active']);

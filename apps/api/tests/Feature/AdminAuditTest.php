@@ -198,3 +198,11 @@ it('rejects guests and ordinary members from administration', function () {
     $this->getJson('/api/admin/approvals')->assertForbidden();
     $this->getJson('/api/admin/audit-logs')->assertForbidden();
 });
+
+test('admin workspace origin can log in with a session', function () {
+    $admin = platformAdmin();
+
+    $this->withHeaders(['Origin' => 'http://localhost:3004', 'Referer' => 'http://localhost:3004/vi/login'])
+        ->postJson('/api/auth/login', ['email' => $admin->email, 'password' => 'password'])
+        ->assertOk();
+});

@@ -40,6 +40,7 @@ services:
       DB_USERNAME: brewrise
       DB_PASSWORD: brewrise
       SESSION_DRIVER: file
+      SANCTUM_STATEFUL_DOMAINS: localhost,localhost:3003,localhost:3004,127.0.0.1,127.0.0.1:3003,127.0.0.1:3004
       CACHE_STORE: file
       QUEUE_CONNECTION: sync
       PHP_CLI_SERVER_WORKERS: "8"

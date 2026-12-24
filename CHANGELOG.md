@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed admin workspace sign-in: Sanctum stateful domains now cover both the platform (3003) and admin workspace (3004) origins in config, Compose, and env example; session tests use the correct stateful origin and the full Pest suite is green.
+
 - Moved administration into a separate workspace application (`apps/admin`, port 3004, own domain in deployment); the main platform no longer carries an administration route, and role dashboards link out to the workspace.
 
 - BR-009: administration zone at `/admin` with a dedicated sidebar layout. Platform administration approves or rejects pending Mentor, Investor, and organization requests, defines platform rules, and suspends or reactivates accounts; organization administration manages members inside its own tenant only. Every decision requires a reason and writes an audit entry carrying the acting context; the audit log shows actor, context, action, subject, reason, and time, scoped to the tenant for organization administration. Tenant isolation and the ban on organization-level global role grants are enforced by the API and covered by AdminAuditTest. Sample data adds pending mentor/investor/organization requests and standing platform rules; re-seeding never reverts a decision.
