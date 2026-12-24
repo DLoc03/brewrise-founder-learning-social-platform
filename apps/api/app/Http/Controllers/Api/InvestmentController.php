@@ -2,7 +2,7 @@
 namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\{AuditLog,ConnectionEvent,InvestmentCommitment,InvestorConnection,Project,User,UserNotification};
-use App\Services\ActingContext;
+use App\Services\{ActingContext,BadgeAwarder};
 use Illuminate\Http\{JsonResponse,Request};
 
 class InvestmentController extends Controller
@@ -149,6 +149,7 @@ class InvestmentController extends Controller
         if ($both) {
             $commitment->confirmed_at = now();
             $project->update(['stage' => 'funded', 'pitch_status' => 'funded']);
+            app(BadgeAwarder::class)->backfill();
         }
         $commitment->save();
         $this->event('investment_commitment', $commitment->id, $user, $from, $commitment->status);

@@ -38,7 +38,7 @@ Laravel remains the business core. Realtime capabilities are added gradually aro
 
 ## Status
 
-BR-001 to BR-007 and the BR-UI-001 to BR-UI-004, BR-PERF-001, and BR-PERF-002 batches are merged. BR-008 (public social profile, badges, trust labels, and journey) is in review.
+Slice 1 foundation (BR-001 to BR-009 with UI and performance batches) is implemented; BR-010 total acceptance is in review. See [docs/SLICE_1_ACCEPTANCE.md](docs/SLICE_1_ACCEPTANCE.md) for the per-role acceptance walkthrough.
 
 ## Local development
 
