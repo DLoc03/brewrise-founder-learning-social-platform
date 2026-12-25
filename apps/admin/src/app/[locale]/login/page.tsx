@@ -11,15 +11,17 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [secret, setSecret] = useState("");
   const [error, setError] = useState(false);
+  const [fixToast, setFixToast] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   async function submit(event: React.FormEvent) {
-    event.preventDefault(); setError(false);
+    event.preventDefault(); setError(false); setFixToast(false);
     const errors: Record<string, string> = {};
-    if (!email.trim()) errors.email = tv("required");
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors.email = tv("email");
-    if (!secret) errors.secret = tv("required");
+    if (!email.trim()) errors.email = tv("enterEmail");
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors.email = tv("enterValidEmail");
+    else if (email.length > 190) errors.email = tv("emailTooLong");
+    if (!secret) errors.secret = tv("enterPassword");
     setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) return;
+    if (Object.keys(errors).length > 0) { setFixToast(true); return; }
     try { await login(email.trim(), secret); router.push("/"); router.refresh(); } catch { setError(true); }
   }
   const inputClass = "w-full rounded-2xl bg-mist px-4 py-3 outline-none focus:ring-2 focus:ring-navy/30";
@@ -32,7 +34,8 @@ export default function LoginPage() {
         <FieldError message={fieldErrors.email} />
         <input value={secret} onChange={e=>{setSecret(e.target.value); setFieldErrors(c=>({...c,secret:""}));}} placeholder={t("secretPlaceholder")} type="password" aria-invalid={Boolean(fieldErrors.secret)} className={`${inputClass} ${fieldErrors.secret ? inputErrorRing : ""}`} />
         <FieldError message={fieldErrors.secret} />
-        <Toast message={error ? t("error") : null} tone="error" onClose={() => setError(false)} />
+        {error ? <Toast title={t("toastLoginFailedTitle")} message={t("toastLoginFailedMessage")} tone="error" onClose={() => setError(false)} /> : null}
+        {fixToast ? <Toast title={t("toastAdminLoginFixTitle")} message={tv("fixFields")} tone="warning" onClose={() => setFixToast(false)} /> : null}
         <button className="mt-3 w-full cursor-pointer rounded-full bg-navy px-4 py-3 font-semibold text-white">{t("signIn")}</button>
       </form>
     </main>

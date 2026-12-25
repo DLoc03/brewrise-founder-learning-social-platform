@@ -69,7 +69,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
   const [paths, setPaths] = useState<LearningPath[]>(dashboardCache?.paths ?? []);
   const [projects, setProjects] = useState<ProjectLists | null>(dashboardCache?.projects ?? null);
   const [members, setMembers] = useState<Record<number, OrganizationMember[]>>({});
-  const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
+  const [toast, setToast] = useState<{ title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null>(null);
   const [loaded, setLoaded] = useState(Boolean(dashboardCache));
 
   const refresh = useCallback(async () => {
@@ -127,7 +127,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
       const list = await fetchOrganizationMembers(organizationId);
       setMembers((current) => ({ ...current, [organizationId]: list }));
     } catch {
-      setToast({ message: t("error"), tone: "error" });
+      setToast({ title: t("toastMembersLoadFailedTitle"), message: t("toastMembersLoadFailedMessage"), tone: "error" });
     }
   }
 
@@ -170,7 +170,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
         </div>
       </div>
 
-      <Toast message={toast?.message ?? null} tone={toast?.tone} onClose={() => setToast(null)} />
+      {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
 
       {!hasRole ? (
         <div className="mt-8">

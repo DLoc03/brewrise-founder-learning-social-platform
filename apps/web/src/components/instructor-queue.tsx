@@ -31,7 +31,7 @@ export function InstructorQueue({ user }: { user: CurrentUser }) {
   const [reviewing, setReviewing] = useState<Submission | null>(null);
   const [feedback, setFeedback] = useState("");
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
+  const [toast, setToast] = useState<{ title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null>(null);
   const memberships = user.organization_memberships.filter((item) => item.membership_role === "instructor");
 
   const load = useCallback(async (filters: { status: Tab; courseId: string; assignmentId: string; search: string }) => {
@@ -46,7 +46,7 @@ export function InstructorQueue({ user }: { user: CurrentUser }) {
   useEffect(() => {
     if (organizationId === null) return;
     const timer = setTimeout(() => {
-      load({ status: tab, courseId, assignmentId, search }).catch(() => setToast({ message: t("error"), tone: "error" }));
+      load({ status: tab, courseId, assignmentId, search }).catch(() => setToast({ title: t("toastQueueLoadFailedTitle"), message: t("toastQueueLoadFailedMessage"), tone: "error" }));
     }, 250);
     return () => clearTimeout(timer);
   }, [organizationId, tab, courseId, assignmentId, search, load, t]);
@@ -69,14 +69,16 @@ export function InstructorQueue({ user }: { user: CurrentUser }) {
       setOrganizationId(orgId);
       setReviewing(null);
     } catch {
-      setToast({ message: t("error"), tone: "error" });
+      setToast({ title: t("toastQueueOpenFailedTitle"), message: t("toastQueueOpenFailedMessage"), tone: "error" });
     }
   }
 
   async function review(decision: "approved" | "revision_requested", advance: boolean) {
     if (!reviewing) return;
     if (decision === "revision_requested" && feedback.trim().length < 3) {
-      setFeedbackError(feedback.trim() ? tv("minLength", { count: 3 }) : tv("required"));
+      const message = feedback.trim() ? tv("feedbackForRevisionMinLength") : tv("enterFeedbackForRevision");
+      setFeedbackError(message);
+      setToast({ title: t("toastReviewFixTitle"), message, tone: "warning" });
       return;
     }
     setFeedbackError(null);
@@ -84,7 +86,9 @@ export function InstructorQueue({ user }: { user: CurrentUser }) {
     const index = currentList.findIndex((item) => item.id === reviewing.id);
     try {
       await reviewSubmission(reviewing.id, decision, feedback.trim());
-      setToast({ message: t("reviewed"), tone: "success" });
+      setToast(decision === "approved"
+        ? { title: t("toastReviewApprovedTitle"), message: t("toastReviewApprovedMessage"), tone: "success" }
+        : { title: t("toastRevisionRequestedTitle"), message: t("toastRevisionRequestedMessage"), tone: "success" });
       setFeedback("");
       await load({ status: tab, courseId, assignmentId, search });
       if (advance && tab === "pending") {
@@ -94,8 +98,13 @@ export function InstructorQueue({ user }: { user: CurrentUser }) {
       }
     } catch (error) {
       const fields = fieldErrorsOf(error);
-      if (fields.feedback) setFeedbackError(tv("required"));
-      else setToast({ message: t("error"), tone: "error" });
+      if (fields.feedback) {
+        const message = feedback.trim() ? tv("feedbackForRevisionMinLength") : tv("enterFeedbackForRevision");
+        setFeedbackError(message);
+        setToast({ title: t("toastReviewFixTitle"), message, tone: "warning" });
+      } else {
+        setToast({ title: t("toastReviewFailedTitle"), message: t("toastReviewFailedMessage"), tone: "error" });
+      }
     }
   }
 
@@ -108,7 +117,7 @@ export function InstructorQueue({ user }: { user: CurrentUser }) {
     <section className="rounded-[1.75rem] bg-white p-6">
       <h2 className="text-xl font-bold text-navy">{t("gradingQueue")}</h2>
       <p className="mt-1 text-sm text-ink/60">{t("gradingSubtitle")}</p>
-      <Toast message={toast?.message ?? null} tone={toast?.tone} onClose={() => setToast(null)} />
+      {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
 
       <div className="mt-4 flex flex-wrap gap-2">
         {memberships.map((membership) => (

@@ -34,8 +34,7 @@ export function ProfileEditForm({ profile }: { profile: PublicProfile }) {
         ? profile.visibility
         : "public",
   );
-  const [message, setMessage] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [toast, setToast] = useState<{ title: string; message: string; tone: "success" | "error" | "warning" } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
@@ -47,21 +46,38 @@ export function ProfileEditForm({ profile }: { profile: PublicProfile }) {
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
+    const errors: Record<string, string> = {};
+    if (headline.length > 255) errors.headline = tv("headlineTooLong");
+    if (introduction.length > 5000) errors.introduction = tv("introductionTooLong");
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      setToast({ title: t("toastProfileFixTitle"), message: tv("fixFields"), tone: "warning" });
+      return;
+    }
     setSaving(true);
-    setFailed(false);
+    setToast(null);
     try {
       await updateProfile(profile.id, {
         headline: headline.trim() || null,
         introduction: introduction.trim() || null,
         visibility,
       });
-      setMessage(t("saved"));
+      setToast({ title: t("toastProfileSavedTitle"), message: t("saved"), tone: "success" });
       setOpen(false);
       router.refresh();
     } catch (error) {
       const fields = fieldErrorsOf(error);
-      if (Object.keys(fields).length > 0) setFieldErrors(Object.fromEntries(Object.keys(fields).map((k) => [k, tv("invalid")])));
-      else setFailed(true);
+      if (Object.keys(fields).length > 0) {
+        const specific: Record<string, string> = {
+          headline: tv("headlineTooLong"),
+          introduction: tv("introductionTooLong"),
+          visibility: tv("checkProfileVisibility"),
+        };
+        setFieldErrors(Object.fromEntries(Object.keys(fields).map((k) => [k, specific[k] ?? tv("headlineTooLong")])));
+        setToast({ title: t("toastProfileFixTitle"), message: tv("fixFields"), tone: "warning" });
+      } else {
+        setToast({ title: t("toastProfileSaveFailedTitle"), message: t("toastProfileSaveFailedMessage"), tone: "error" });
+      }
     } finally {
       setSaving(false);
     }
@@ -78,7 +94,7 @@ export function ProfileEditForm({ profile }: { profile: PublicProfile }) {
         <PencilIcon className="h-4 w-4" />
         {t("edit")}
       </button>
-      <Toast message={message} onClose={() => setMessage(null)} />
+      {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
       {open ? (
         <form
           onSubmit={save}
@@ -90,9 +106,9 @@ export function ProfileEditForm({ profile }: { profile: PublicProfile }) {
             {t("headline")}
             <input
               value={headline}
-              onChange={(event) => setHeadline(event.target.value)}
+              onChange={(event) => { setHeadline(event.target.value); if (fieldErrors.headline) setFieldErrors((c) => ({ ...c, headline: "" })); }}
               placeholder={t("headlinePlaceholder")}
-              maxLength={160}
+              maxLength={255}
               aria-invalid={Boolean(fieldErrors.headline)}
               className={`${inputClass} ${fieldErrors.headline ? inputErrorRing : ""}`}
             />
@@ -102,7 +118,7 @@ export function ProfileEditForm({ profile }: { profile: PublicProfile }) {
             {t("introduction")}
             <textarea
               value={introduction}
-              onChange={(event) => setIntroduction(event.target.value)}
+              onChange={(event) => { setIntroduction(event.target.value); if (fieldErrors.introduction) setFieldErrors((c) => ({ ...c, introduction: "" })); }}
               placeholder={t("introductionPlaceholder")}
               rows={5}
               aria-invalid={Boolean(fieldErrors.introduction)}
@@ -119,7 +135,6 @@ export function ProfileEditForm({ profile }: { profile: PublicProfile }) {
               options={visibilityOptions}
             />
           </div>
-          <Toast message={failed ? t("error") : null} tone="error" onClose={() => setFailed(false)} />
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={saving} className={btnPrimary}>
               <CheckIcon className="h-4 w-4" />
@@ -145,30 +160,42 @@ export function ProfileAddCredential({ userId }: { userId: number }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [issuer, setIssuer] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [toast, setToast] = useState<{ title: string; message: string; tone: "success" | "error" | "warning" } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const errors: Record<string, string> = {};
-    if (!title.trim()) errors.title = tv("required");
-    if (!issuer.trim()) errors.issuer = tv("required");
+    if (!title.trim()) errors.title = tv("enterCredentialTitle");
+    else if (title.length > 255) errors.title = tv("credentialTitleTooLong");
+    if (!issuer.trim()) errors.issuer = tv("enterCredentialIssuer");
+    else if (issuer.length > 255) errors.issuer = tv("credentialIssuerTooLong");
     setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) return;
+    if (Object.keys(errors).length > 0) {
+      setToast({ title: t("toastCredentialFixTitle"), message: tv("fixFields"), tone: "warning" });
+      return;
+    }
     setSaving(true);
-    setFailed(false);
+    setToast(null);
     try {
       await addCredential(userId, { title: title.trim(), issuer: issuer.trim() });
       setTitle("");
       setIssuer("");
-      setMessage(t("credentialAdded"));
+      setToast({ title: t("toastCredentialAddedTitle"), message: t("credentialAdded"), tone: "success" });
       router.refresh();
     } catch (error) {
       const fields = fieldErrorsOf(error);
-      if (Object.keys(fields).length > 0) setFieldErrors(Object.fromEntries(Object.keys(fields).map((k) => [k, tv("invalid")])));
-      else setFailed(true);
+      if (Object.keys(fields).length > 0) {
+        setFieldErrors(Object.fromEntries(Object.keys(fields).map((k) => [k,
+          k === "issuer"
+            ? (issuer.trim() ? tv("credentialIssuerTooLong") : tv("enterCredentialIssuer"))
+            : (title.trim() ? tv("credentialTitleTooLong") : tv("enterCredentialTitle")),
+        ])));
+        setToast({ title: t("toastCredentialFixTitle"), message: tv("fixFields"), tone: "warning" });
+      } else {
+        setToast({ title: t("toastCredentialAddFailedTitle"), message: t("toastCredentialAddFailedMessage"), tone: "error" });
+      }
     } finally {
       setSaving(false);
     }
@@ -182,7 +209,7 @@ export function ProfileAddCredential({ userId }: { userId: number }) {
           {t("credentialTitle")}
           <input
             value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(event) => { setTitle(event.target.value); if (fieldErrors.title) setFieldErrors((c) => ({ ...c, title: "" })); }}
             placeholder={t("credentialTitlePlaceholder")}
             aria-invalid={Boolean(fieldErrors.title)}
             className={`${inputClass} bg-white ${fieldErrors.title ? inputErrorRing : ""}`}
@@ -193,7 +220,7 @@ export function ProfileAddCredential({ userId }: { userId: number }) {
           {t("credentialIssuer")}
           <input
             value={issuer}
-            onChange={(event) => setIssuer(event.target.value)}
+            onChange={(event) => { setIssuer(event.target.value); if (fieldErrors.issuer) setFieldErrors((c) => ({ ...c, issuer: "" })); }}
             placeholder={t("credentialIssuerPlaceholder")}
             aria-invalid={Boolean(fieldErrors.issuer)}
             className={`${inputClass} bg-white ${fieldErrors.issuer ? inputErrorRing : ""}`}
@@ -202,8 +229,7 @@ export function ProfileAddCredential({ userId }: { userId: number }) {
         </label>
       </div>
       <p className="mt-3 text-xs leading-5 text-ink/55">{t("credentialNote")}</p>
-      <Toast message={message} onClose={() => setMessage(null)} />
-      <Toast message={failed ? t("error") : null} tone="error" onClose={() => setFailed(false)} />
+      {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
       <button type="submit" disabled={saving} className={`${btnPrimary} mt-4`}>
         <PlusIcon className="h-4 w-4" />
         {t("addCredential")}

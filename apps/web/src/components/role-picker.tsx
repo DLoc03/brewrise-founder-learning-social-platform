@@ -12,13 +12,15 @@ import {
 import {
   directEntry,
   needsOrganizationPicker,
+  organizationPickerHref,
   roleGroups,
   type RoleEntry,
   type RoleGroup,
 } from "@/lib/role-groups";
 import { ArrowRightIcon, BuildingIcon, CheckIcon } from "./icons";
 import { RoleAvatar, roleDashboardHref, type RoleKey } from "./role-avatar";
-import { DelayedSkeleton, SkelBar } from "./skeletons";
+import { PickerRowsSkeleton } from "./skeletons";
+import { Toast } from "./feedback";
 
 /**
  * Dedicated role / organization picker pages. The avatar dropdown stays a
@@ -33,6 +35,7 @@ export function RolePicker({ organizationRole }: { organizationRole?: RoleKey })
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [switchFailed, setSwitchFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,27 +56,28 @@ export function RolePicker({ organizationRole }: { organizationRole?: RoleKey })
       saveUserSnapshot({ ...user, acting_context: next });
       router.push(roleDashboardHref(entry.role));
       router.refresh();
+    } catch {
+      setSwitchFailed(true);
     } finally {
       setBusy(false);
     }
   }
 
   if (!loaded) {
-    return (
-      <DelayedSkeleton>
-        <div className="mt-6 space-y-3" aria-hidden>
-          {[0, 1, 2].map((index) => (
-            <div key={index} className="flex min-h-[5.5rem] items-center gap-4 rounded-[1.75rem] bg-white p-5">
-              <SkelBar className="h-16 w-16 rounded-full" />
-              <div className="flex-1">
-                <SkelBar className="h-4 w-40 max-w-full" />
-                <SkelBar className="mt-2.5 h-3.5 w-56 max-w-full" />
-              </div>
-            </div>
-          ))}
+    // Same geometry as the route loading shells, so the loading.tsx
+    // frame, this frame, and the landed list never shift. The back
+    // link is static text and paints immediately on the org picker.
+    if (organizationRole) {
+      return (
+        <div className="mt-6">
+          <Link href="/me/switch" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy underline-offset-4 hover:underline">
+            ← {t("backToRoles")}
+          </Link>
+          <PickerRowsSkeleton variant="organization" />
         </div>
-      </DelayedSkeleton>
-    );
+      );
+    }
+    return <PickerRowsSkeleton variant="role" />;
   }
 
   if (!user) {
@@ -91,6 +95,10 @@ export function RolePicker({ organizationRole }: { organizationRole?: RoleKey })
   const isActive = (entry?: RoleEntry) =>
     Boolean(entry && JSON.stringify(entry.context) === JSON.stringify(user.acting_context));
 
+  const switchToast = switchFailed ? (
+    <Toast title={t("toastSwitchRoleFailedTitle")} message={t("toastSwitchRoleFailedMessage")} tone="error" onClose={() => setSwitchFailed(false)} />
+  ) : null;
+
   if (organizationRole) {
     const group: RoleGroup | undefined = groups.find((item) => item.role === organizationRole);
     const entries: RoleEntry[] = group
@@ -98,6 +106,7 @@ export function RolePicker({ organizationRole }: { organizationRole?: RoleKey })
       : [];
     return (
       <div className="mt-6">
+        {switchToast}
         <Link href="/me/switch" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy underline-offset-4 hover:underline">
           ← {t("backToRoles")}
         </Link>
@@ -132,6 +141,7 @@ export function RolePicker({ organizationRole }: { organizationRole?: RoleKey })
 
   return (
     <ul className="mt-6 space-y-3">
+      {switchToast}
       {groups.map((group) => {
         const active = isActive(group.main) || group.organizations.some((entry) => isActive(entry));
         const activeOrg = group.organizations.find((entry) => isActive(entry));
@@ -141,7 +151,7 @@ export function RolePicker({ organizationRole }: { organizationRole?: RoleKey })
               type="button"
               disabled={busy}
               onClick={() => {
-                if (needsOrganizationPicker(group)) router.push(`/me/switch/${group.role}`);
+                if (needsOrganizationPicker(group)) router.push(organizationPickerHref(group.role));
                 else {
                   const entry = directEntry(group);
                   if (entry) choose(entry);

@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "@/i18n/navigation";
-import { ArrowLeftIcon, BuildingIcon, CheckIcon, FileIcon, LockIcon, PlayIcon, SendIcon } from "@/components/icons";
+import { ArrowLeftIcon, ArrowRightIcon, BuildingIcon, CheckIcon, ClockIcon, FileIcon, FlagIcon, GraduationIcon, LockIcon, PlayIcon, SendIcon } from "@/components/icons";
 import { FieldError, Toast, inputErrorRing } from "@/components/feedback";
 import { fieldErrorsOf } from "@/lib/api-error";
 import { fetchMe, type CurrentUser } from "@/lib/auth";
@@ -29,7 +29,8 @@ export default function CourseWorkspacePage() {
   const [selected, setSelected] = useState<Selection | null>(null);
   const [draft, setDraft] = useState("");
   const [draftError, setDraftError] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
+  const [resubmitOpen, setResubmitOpen] = useState(false);
+  const [toast, setToast] = useState<{ title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null>(null);
   const [loaded, setLoaded] = useState(Boolean(cached));
 
   const refresh = useCallback(async () => {
@@ -67,28 +68,41 @@ export default function CourseWorkspacePage() {
     if (!enrollment) return;
     try {
       await completeLesson(enrollment.id, lesson.id);
-      setToast({ message: t("lessonCompleted"), tone: "success" });
+      setToast({ title: t("toastLessonCompletedTitle"), message: t("lessonCompleted"), tone: "success" });
       await refresh();
     } catch {
-      setToast({ message: t("error"), tone: "error" });
+      setToast({ title: t("toastLessonCompleteFailedTitle"), message: t("toastLessonCompleteFailedMessage"), tone: "error" });
     }
   }
 
   async function onSubmitAssignment(assignment: Assignment) {
     if (!enrollment) return;
     const content = draft.trim();
-    if (!content) { setDraftError(tv("required")); return; }
-    if (content.length < 10) { setDraftError(tv("minLength", { count: 10 })); return; }
+    const isResubmit = (enrollment.submissions ?? []).some((item) => item.assignment_id === assignment.id);
+    if (!content || content.length < 10) {
+      const message = content ? tv("submissionContentMinLength") : tv("enterSubmissionContent");
+      setDraftError(message);
+      setToast({ title: t("toastSubmissionFixTitle"), message, tone: "warning" });
+      return;
+    }
     setDraftError(null);
     try {
       await submitAssignment(enrollment.id, assignment.id, content);
       setDraft("");
-      setToast({ message: t("submitted"), tone: "success" });
+      setResubmitOpen(false);
+      setToast(isResubmit
+        ? { title: t("toastResubmittedTitle"), message: t("toastResubmittedMessage"), tone: "success" }
+        : { title: t("toastSubmittedTitle"), message: t("submitted"), tone: "success" });
       await refresh();
     } catch (error) {
       const fields = fieldErrorsOf(error);
-      if (fields.content) setDraftError(tv("minLength", { count: 10 }));
-      else setToast({ message: t("error"), tone: "error" });
+      if (fields.content) {
+        const message = tv("submissionContentMinLength");
+        setDraftError(message);
+        setToast({ title: t("toastSubmissionFixTitle"), message, tone: "warning" });
+      } else {
+        setToast({ title: t("toastSubmissionFailedTitle"), message: t("toastSubmissionFailedMessage"), tone: "error" });
+      }
     }
   }
 
@@ -106,13 +120,50 @@ export default function CourseWorkspacePage() {
     ? assignmentModule.lessons.some((lesson) => !enrollment?.completed_lesson_ids.includes(lesson.id))
     : false;
 
+  // Curriculum order mirrors the sidebar: each module's lessons, then its
+  // assignments. The next step after a completed lesson is the first later
+  // item that is unlocked and still needs work (incomplete lesson, or an
+  // assignment not yet approved); if everything later is already done, fall
+  // back to the first later unlocked item for review.
+  const curriculum: Selection[] = modules.flatMap((module) => [
+    ...module.lessons.map((lesson): Selection => ({ kind: "lesson", lesson })),
+    ...module.assignments.map((assignment): Selection => ({ kind: "assignment", assignment, moduleId: module.id })),
+  ]);
+  const itemUnlocked = (item: Selection) => item.kind === "lesson"
+    ? !lockedIds.has(item.lesson.id)
+    : !(modules.find((m) => m.id === item.moduleId)?.lessons.some(
+        (lesson) => !enrollment?.completed_lesson_ids.includes(lesson.id)) ?? false);
+  const itemNeedsWork = (item: Selection) => item.kind === "lesson"
+    ? !enrollment?.completed_lesson_ids.includes(item.lesson.id)
+    : enrollment?.submissions.find((sub) => sub.assignment_id === item.assignment.id)?.status !== "approved";
+  const selectedIndex = selected
+    ? curriculum.findIndex((item) => item.kind === selected.kind
+        && (item.kind === "lesson" && selected.kind === "lesson"
+          ? item.lesson.id === selected.lesson.id
+          : item.kind === "assignment" && selected.kind === "assignment"
+            ? item.assignment.id === selected.assignment.id
+            : false))
+    : -1;
+  const laterItems = selectedIndex >= 0 ? curriculum.slice(selectedIndex + 1) : [];
+  const nextItem = laterItems.find((item) => itemUnlocked(item) && itemNeedsWork(item))
+    ?? laterItems.find((item) => itemUnlocked(item))
+    ?? null;
+  const allContentDone = Boolean(enrollment) && curriculum.every((item) => !itemNeedsWork(item));
+  function goToNext() {
+    if (!nextItem) return;
+    setSelected(nextItem);
+    setDraft("");
+    setDraftError(null);
+    setResubmitOpen(false);
+  }
+
   return (
     <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">
       <Link href="/learning" className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy">
         <ArrowLeftIcon className="h-4 w-4" />
         {t("backToHub")}
       </Link>
-      <Toast message={toast?.message ?? null} tone={toast?.tone} onClose={() => setToast(null)} />
+      {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
 
       {!user ? (
         <section className="mt-6 rounded-[1.75rem] bg-white p-6">
@@ -177,7 +228,7 @@ export default function CourseWorkspacePage() {
                           disabled={locked}
                           title={locked ? t("lockedLesson") : undefined}
                           aria-current={active ? "true" : undefined}
-                          onClick={() => { setSelected({ kind: "lesson", lesson }); setDraftError(null); }}
+                          onClick={() => { setSelected({ kind: "lesson", lesson }); setDraftError(null); setResubmitOpen(false); }}
                           className={`flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left text-sm ${
                             locked
                               ? "cursor-not-allowed text-ink/40"
@@ -203,7 +254,7 @@ export default function CourseWorkspacePage() {
                           key={assignment.id}
                           type="button"
                           aria-current={active ? "true" : undefined}
-                          onClick={() => { setSelected({ kind: "assignment", assignment, moduleId: module.id }); setDraft(""); setDraftError(null); }}
+                          onClick={() => { setSelected({ kind: "assignment", assignment, moduleId: module.id }); setDraft(""); setDraftError(null); setResubmitOpen(false); }}
                           className={`flex w-full cursor-pointer items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left text-sm hover:bg-mist ${active ? "bg-mist font-semibold text-navy" : "text-ink/80"}`}
                         >
                           <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${latestForAssignment?.status === "approved" ? "bg-teal-brand text-white" : "bg-amber-brand/20 text-amber-700"}`}>
@@ -211,7 +262,15 @@ export default function CourseWorkspacePage() {
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate">{assignment.title}</span>
-                            <span className="block text-xs text-ink/50">
+                            <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                              latestForAssignment?.status === "approved"
+                                ? "bg-teal-brand/10 text-teal-brand"
+                                : latestForAssignment?.status === "revision_requested"
+                                  ? "bg-amber-brand/25 text-amber-800"
+                                  : latestForAssignment?.status === "submitted"
+                                    ? "bg-navy/10 text-navy"
+                                    : "bg-mist text-ink/50"
+                            }`}>
                               {latestForAssignment ? t(`status.${latestForAssignment.status}`) : t("status.notSubmitted")}
                             </span>
                           </span>
@@ -230,9 +289,25 @@ export default function CourseWorkspacePage() {
                   <h2 className="text-2xl font-bold text-ink">{selected.lesson.title}</h2>
                   <p className="mt-3 leading-7 text-ink/75">{selected.lesson.content}</p>
                   {enrollment.completed_lesson_ids.includes(selected.lesson.id) ? (
-                    <p className="mt-5 inline-flex items-center gap-2 rounded-full bg-teal-brand/10 px-4 py-2 text-sm font-semibold text-teal-brand">
-                      <CheckIcon className="h-4 w-4" /> {t("completedBadge")}
-                    </p>
+                    <div className="mt-5 flex flex-wrap items-center gap-3">
+                      <p className="inline-flex items-center gap-2 rounded-full bg-teal-brand/10 px-4 py-2 text-sm font-semibold text-teal-brand">
+                        <CheckIcon className="h-4 w-4" /> {t("completedBadge")}
+                      </p>
+                      {nextItem ? (
+                        <button type="button" onClick={goToNext} className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-navy px-5 py-2.5 text-sm font-semibold text-white">
+                          {nextItem.kind === "assignment" ? t("nextAssignment") : t("nextLesson")}
+                          <ArrowRightIcon className="h-4 w-4" />
+                        </button>
+                      ) : allContentDone ? (
+                        <p className="flex items-start gap-2.5 rounded-3xl bg-teal-brand/10 px-5 py-4 text-sm text-ink">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-teal-brand text-white"><CheckIcon className="h-4 w-4" /></span>
+                          <span>
+                            <span className="block font-bold text-teal-brand">{t("courseContentCompletedTitle")}</span>
+                            <span className="mt-0.5 block leading-6 text-ink/75">{t("courseContentCompletedMessage")}</span>
+                          </span>
+                        </p>
+                      ) : null}
+                    </div>
                   ) : (
                     <button type="button" onClick={() => onCompleteLesson(selected.lesson)} className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-full bg-navy px-5 py-2.5 text-sm font-semibold text-white">
                       <CheckIcon className="h-4 w-4" />
@@ -250,15 +325,19 @@ export default function CourseWorkspacePage() {
 
                   {latest ? (
                     <div className="mt-5 rounded-3xl bg-mist p-5">
-                      <p className="text-sm font-semibold text-navy">
-                        {t("latestSubmission")} · {t("attempt", { version: latest.version })} · {t(`status.${latest.status}`)}
+                      <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-navy">
+                        {t("latestSubmission")} · {t("attempt", { version: latest.version })}
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${
+                          latest.status === "approved"
+                            ? "bg-teal-brand/10 text-teal-brand"
+                            : latest.status === "revision_requested"
+                              ? "bg-amber-brand/25 text-amber-800"
+                              : "bg-navy/10 text-navy"
+                        }`}>
+                          {t(`status.${latest.status}`)}
+                        </span>
                       </p>
-                      {latest.status === "revision_requested" ? (
-                        <p className="mt-2 text-sm font-medium text-amber-800">{t("revisionRequestedNote")}</p>
-                      ) : null}
-                      {latestReview?.feedback ? (
-                        <p className="mt-2 text-sm text-ink/75">{t("instructorFeedback")}: {latestReview.feedback}</p>
-                      ) : null}
+                      <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-ink/80">{latest.content}</p>
                       {attempts.length > 1 ? (
                         <details className="mt-3">
                           <summary className="cursor-pointer text-sm font-semibold text-navy">{t("attemptHistory")}</summary>
@@ -267,7 +346,7 @@ export default function CourseWorkspacePage() {
                               <li key={attempt.id} className="rounded-2xl bg-white p-3 text-sm text-ink/75">
                                 <span className="font-semibold text-ink">{t("attempt", { version: attempt.version })}</span>
                                 {" · "}{t(`status.${attempt.status}`)}
-                                <span className="mt-1 block">{attempt.content}</span>
+                                <span className="mt-1 block whitespace-pre-wrap">{attempt.content}</span>
                               </li>
                             ))}
                           </ul>
@@ -276,11 +355,91 @@ export default function CourseWorkspacePage() {
                     </div>
                   ) : null}
 
+                  {/* Waiting-for-grading copy shows only while pending:
+                      approved and revision-requested show their own
+                      status/feedback card below, never this message. */}
+                  {latest?.status === "submitted" ? (
+                    <div className="mt-4 flex items-start gap-3 rounded-3xl bg-navy/5 p-5" role="status" aria-label={t("waitingForGradingTitle")}>
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-navy text-white">
+                        <ClockIcon className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold uppercase tracking-wide text-navy">{t("status.submitted")}</p>
+                        <p className="mt-0.5 font-bold text-ink">{t("waitingForGradingTitle")}</p>
+                        <p className="mt-1 text-sm leading-6 text-ink/75">{t("waitingForGradingMessage")}</p>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {latest && (latestReview?.feedback || latest.status === "revision_requested" || latest.status === "approved") ? (
+                    <div className={`mt-4 flex items-start gap-3 rounded-3xl p-5 ${
+                      latest.status === "revision_requested"
+                        ? "bg-amber-brand/15"
+                        : latest.status === "approved"
+                          ? "bg-teal-brand/10"
+                          : "bg-navy/5"
+                    }`} role="note" aria-label={t("instructorFeedback")}>
+                      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-white ${
+                        latest.status === "revision_requested" ? "bg-amber-brand" : latest.status === "approved" ? "bg-teal-brand" : "bg-navy"
+                      }`}>
+                        {latest.status === "revision_requested"
+                          ? <FlagIcon className="h-5 w-5" />
+                          : latest.status === "approved"
+                            ? <CheckIcon className="h-5 w-5" />
+                            : <GraduationIcon className="h-5 w-5" />}
+                      </span>
+                      <div className="min-w-0">
+                        <p className={`text-xs font-bold uppercase tracking-wide ${
+                          latest.status === "revision_requested" ? "text-amber-800" : latest.status === "approved" ? "text-teal-brand" : "text-navy"
+                        }`}>
+                          {t("instructorFeedback")}
+                        </p>
+                        <p className="mt-0.5 font-bold text-ink">
+                          {latest.status === "revision_requested"
+                            ? t("feedbackRevisionTitle")
+                            : latest.status === "approved"
+                              ? t("feedbackApprovedTitle")
+                              : t(`status.${latest.status}`)}
+                        </p>
+                        {latest.status === "revision_requested" ? (
+                          <p className="mt-1 text-sm font-medium text-amber-900">{t("revisionRequestedNote")}</p>
+                        ) : null}
+                        {latestReview?.feedback ? (
+                          <p className="mt-1.5 whitespace-pre-wrap text-[15px] leading-7 text-ink">{latestReview.feedback}</p>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : null}
+
                   {assignmentLocked ? (
                     <p className="mt-5 flex items-center gap-2 rounded-2xl bg-mist px-4 py-3 text-sm font-medium text-ink/70">
                       <LockIcon className="h-4 w-4 shrink-0" /> {t("assignmentLocked")}
                     </p>
-                  ) : latest?.status === "approved" ? null : (
+                  ) : latest?.status === "approved" ? (
+                    <p className="mt-5 flex items-center gap-2 rounded-2xl bg-teal-brand/10 px-4 py-3 text-sm font-semibold text-teal-brand">
+                      <CheckIcon className="h-4 w-4 shrink-0" /> {t("approvedSubmissionNote")}
+                    </p>
+                  ) : latest && !resubmitOpen ? (
+                    <div className="mt-5 flex flex-wrap items-center gap-3">
+                      <p className="min-w-0 flex-1 text-sm leading-6 text-ink/70">
+                        {latest.status === "revision_requested"
+                          ? t("revisionRequestedNote")
+                          : latest.status === "submitted"
+                            ? t("submittedWaitingNote")
+                            : ""}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setResubmitOpen(true)}
+                        className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold ${
+                          latest.status === "revision_requested" ? "bg-navy text-white" : "bg-mist text-navy hover:bg-navy/10"
+                        }`}
+                      >
+                        <SendIcon className="h-4 w-4" />
+                        {t("resubmitButton")}
+                      </button>
+                    </div>
+                  ) : (
                     <div className="mt-5">
                       <label htmlFor="submission-content" className="text-sm font-semibold text-ink">
                         {latest ? t("resubmit") : t("submitAssignment")}
@@ -296,10 +455,21 @@ export default function CourseWorkspacePage() {
                         className={`mt-2 w-full rounded-2xl bg-mist p-3 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2 ${draftError ? inputErrorRing : ""}`}
                       />
                       <FieldError id="submission-content-error" message={draftError} />
-                      <button type="button" onClick={() => onSubmitAssignment(selectedAssignment)} className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-navy px-5 py-2.5 text-sm font-semibold text-white">
-                        <SendIcon className="h-4 w-4" />
-                        {latest ? t("resubmit") : t("submitAssignment")}
-                      </button>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={() => onSubmitAssignment(selectedAssignment)} className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-navy px-5 py-2.5 text-sm font-semibold text-white">
+                          <SendIcon className="h-4 w-4" />
+                          {latest ? t("resubmitButton") : t("submitAssignment")}
+                        </button>
+                        {latest ? (
+                          <button
+                            type="button"
+                            onClick={() => { setResubmitOpen(false); setDraftError(null); }}
+                            className="cursor-pointer rounded-full bg-mist px-5 py-2.5 text-sm font-semibold text-navy hover:bg-navy/10"
+                          >
+                            {t("cancel")}
+                          </button>
+                        ) : null}
+                      </div>
                     </div>
                   )}
                 </>

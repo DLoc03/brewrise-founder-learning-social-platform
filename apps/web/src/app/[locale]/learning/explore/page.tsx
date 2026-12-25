@@ -30,7 +30,7 @@ function ExplorePaths() {
   const [gate, setGate] = useState(searchParams.get("gate") ?? "all");
   const [openOnly, setOpenOnly] = useState(false);
   const [sort, setSort] = useState<SortKey>("title");
-  const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
+  const [toast, setToast] = useState<{ title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null>(null);
   const [loaded, setLoaded] = useState(Boolean(cached));
 
   const refresh = useCallback(async () => {
@@ -77,10 +77,10 @@ function ExplorePaths() {
   async function handleEnroll(cohortId: number) {
     try {
       await enroll(cohortId);
-      setToast({ message: t("enrolled"), tone: "success" });
+      setToast({ title: t("toastEnrolledTitle"), message: t("enrolled"), tone: "success" });
       await refresh();
     } catch {
-      setToast({ message: t("error"), tone: "error" });
+      setToast({ title: t("toastEnrollFailedTitle"), message: t("toastEnrollFailedMessage"), tone: "error" });
     }
   }
 
@@ -97,7 +97,7 @@ function ExplorePaths() {
         {t("explorePaths")}
       </h1>
       <p className="mt-2 text-sm text-ink/60">{t("exploreSubtitle")}</p>
-      <Toast message={toast?.message ?? null} tone={toast?.tone} onClose={() => setToast(null)} />
+      {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
 
       <section className="mt-8">
         <SectionHeader icon={<SparkIcon className="h-5 w-5 text-navy" />} title={t("curatedTitle")} />

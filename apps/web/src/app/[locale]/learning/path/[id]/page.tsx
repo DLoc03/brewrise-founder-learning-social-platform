@@ -44,7 +44,7 @@ export default function PathDetailPage({ params }: { params: Promise<{ id: strin
   const [enrollmentId, setEnrollmentId] = useState<number | null>(cached?.enrollmentId ?? null);
   const [cohortId, setCohortId] = useState<string>("");
   const [openModule, setOpenModule] = useState<number | null>(null);
-  const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
+  const [toast, setToast] = useState<{ title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null>(null);
   const [loaded, setLoaded] = useState(Boolean(cached));
 
   const refresh = useCallback(async () => {
@@ -113,10 +113,10 @@ export default function PathDetailPage({ params }: { params: Promise<{ id: strin
     if (!cohortId) return;
     try {
       await enroll(Number(cohortId));
-      setToast({ message: t("enrolled"), tone: "success" });
+      setToast({ title: t("toastEnrolledTitle"), message: t("enrolled"), tone: "success" });
       await refresh();
     } catch {
-      setToast({ message: t("error"), tone: "error" });
+      setToast({ title: t("toastEnrollFailedTitle"), message: t("toastEnrollFailedMessage"), tone: "error" });
     }
   }
 
@@ -218,7 +218,7 @@ export default function PathDetailPage({ params }: { params: Promise<{ id: strin
         <span className="ml-auto">{enrollCta}</span>
       </div>
 
-      <Toast message={toast?.message ?? null} tone={toast?.tone} onClose={() => setToast(null)} />
+      {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
 
       <section className="mt-6 grid gap-4 lg:grid-cols-2">
         <div className="rounded-[1.75rem] bg-white p-6">
