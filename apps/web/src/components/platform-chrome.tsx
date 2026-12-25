@@ -7,13 +7,13 @@ import { Header } from "./header";
 import { MobileAppBar } from "./mobile-app-bar";
 
 /**
- * Layout layers: the public outer layout (guest showcase, public
- * profile, terms, auth) and the private signed-in layout (social and
- * learning surfaces) share this platform chrome (header + mobile app
- * bar) with identity state adapting to the session. Brewrise Space
- * routes (/me...) are the third layer — a separate role workspace with
- * its own sidebar/topbar shell (space-shell.tsx) — and must never show
- * the shared platform header. No single layout wraps every page.
+ * Layout layers (docs/UI_GUIDELINES.md): Public pages (guest showcase,
+ * public profile, terms, auth) and Private signed-in surfaces (social
+ * and learning) share this platform chrome (header + mobile app bar)
+ * with identity state adapting to the session. Protected role spaces
+ * (/me/{role}) and the standalone switcher (/me/switch...) render
+ * their own shells (space-shell.tsx) and must never show the shared
+ * platform header. No single layout wraps every page.
  */
 export function PlatformChrome({
   initialSnapshot = null,

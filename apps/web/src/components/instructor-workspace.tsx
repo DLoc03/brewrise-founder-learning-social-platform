@@ -10,14 +10,19 @@ import {
   type GradingQueue,
   type InstructorAssignment,
 } from "@/lib/learning";
+import {
+  TEACHING_SECTION_EVENT,
+  isTeachingSection,
+  selectTeachingSection,
+  teachingSectionFromLocation,
+  type TeachingSection,
+} from "@/lib/space-sections";
 import { Toast } from "./feedback";
-import { ArrowRightIcon, BookIcon, BuildingIcon, ChartIcon, FileIcon, GraduationIcon, UsersIcon } from "./icons";
+import { ArrowRightIcon, BookIcon } from "./icons";
 import { AssignmentLearnersPanel, AssignmentStatusBadge, InstructorAssignments, formatDateTime } from "./instructor-assignments";
 import { InstructorQueue } from "./instructor-queue";
 import { Select } from "./ui";
 
-const TABS = ["overview", "courses", "assignments", "queue", "learners"] as const;
-type WorkspaceTab = (typeof TABS)[number];
 
 type OrgOption = { organizationId: number; name: string; role: "instructor" | "organization_admin" };
 
@@ -36,14 +41,33 @@ function StatSkeleton() {
 
 /**
  * Teaching space sections: one job per section — Overview, My courses,
- * Assignments, Grading queue, Learners. The organization scope is the
+ * Assignments, Grading queue, Learners — chosen in the single Protected
+ * sidebar (space-shell.tsx), never a second inner sidebar. The
+ * organization scope is the
  * acting context already chosen in the role/organization switcher; this
  * workspace shows exactly that organization and never re-offers
  * organization switching. Organization admins get a view-only space.
  */
 export function InstructorWorkspace({ user }: { user: CurrentUser }) {
   const t = useTranslations("learning");
-  const [tab, setTab] = useState<WorkspaceTab>("overview");
+  const [tab, setTab] = useState<TeachingSection>("overview");
+
+  // Section comes from the sidebar via ?section= / the section event;
+  // Back/forward re-reads the URL. Overview is the bare URL.
+  useEffect(() => {
+    setTab(teachingSectionFromLocation());
+    const onSection = (event: Event) => {
+      const detail = (event as CustomEvent<TeachingSection>).detail;
+      if (isTeachingSection(detail)) setTab(detail);
+    };
+    const onPop = () => setTab(teachingSectionFromLocation());
+    window.addEventListener(TEACHING_SECTION_EVENT, onSection);
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener(TEACHING_SECTION_EVENT, onSection);
+      window.removeEventListener("popstate", onPop);
+    };
+  }, []);
   const [assignments, setAssignments] = useState<InstructorAssignment[] | null>(null);
   const [queueCourses, setQueueCourses] = useState<GradingQueue["courses"]>([]);
   const [loadError, setLoadError] = useState(false);
@@ -108,20 +132,6 @@ export function InstructorWorkspace({ user }: { user: CurrentUser }) {
 
   if (organizations.length === 0) return null;
 
-  const tabLabel: Record<WorkspaceTab, string> = {
-    overview: t("workspaceTabOverview"),
-    courses: t("workspaceTabCourses"),
-    assignments: t("workspaceTabAssignments"),
-    queue: t("workspaceTabQueue"),
-    learners: t("workspaceTabLearners"),
-  };
-  const tabIcon: Record<WorkspaceTab, React.ReactNode> = {
-    overview: <ChartIcon className="h-4 w-4 shrink-0" />,
-    courses: <BookIcon className="h-4 w-4 shrink-0" />,
-    assignments: <FileIcon className="h-4 w-4 shrink-0" />,
-    queue: <GraduationIcon className="h-4 w-4 shrink-0" />,
-    learners: <UsersIcon className="h-4 w-4 shrink-0" />,
-  };
 
   const list = assignments ?? [];
   const courseIds = new Set([
@@ -163,44 +173,13 @@ export function InstructorWorkspace({ user }: { user: CurrentUser }) {
 
   return (
     <section aria-label={t("workspaceTitle")}>
-      <h2 className="text-xl font-bold text-navy">{t("workspaceTitle")}</h2>
-      <p className="mt-1 text-sm text-ink/60">{t("workspaceSubtitle")}</p>
       {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
-
-      {selectedOrg ? (
-        <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink/65">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 font-semibold text-navy">
-            <BuildingIcon className="h-4 w-4" />
-            {selectedOrg.name}
-          </span>
-          {!isInstructor ? (
-            <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-navy">{t("workspaceViewOnly")}</span>
-          ) : null}
+      {!isInstructor && selectedOrg ? (
+        <p className="mb-4">
+          <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-navy">{t("workspaceViewOnly")}</span>
         </p>
       ) : null}
-
-      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <nav
-          aria-label={t("workspaceTitle")}
-          className="scroll-area -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:rounded-[1.75rem] lg:bg-white lg:p-3 lg:pb-3"
-        >
-          {TABS.map((item) => (
-            <button
-              key={item}
-              type="button"
-              aria-current={tab === item ? "page" : undefined}
-              onClick={() => setTab(item)}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold lg:w-full lg:rounded-2xl ${
-                tab === item ? "bg-navy text-white" : "bg-white text-navy hover:bg-mist lg:bg-transparent"
-              }`}
-            >
-              {tabIcon[item]}
-              {tabLabel[item]}
-            </button>
-          ))}
-        </nav>
-
-        <div className="min-w-0">
+      <div className="min-w-0">
           {organizationId === null ? (
             <section className="rounded-[1.75rem] bg-white p-6">
               <p className="text-sm leading-6 text-ink/70">{t("workspaceSelectOrganization")}</p>
@@ -296,7 +275,7 @@ export function InstructorWorkspace({ user }: { user: CurrentUser }) {
                     </p>
                     <button
                       type="button"
-                      onClick={() => setTab("assignments")}
+                      onClick={() => selectTeachingSection("assignments")}
                       className="mt-4 cursor-pointer rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy hover:bg-navy/10"
                     >
                       {t("workspaceTabAssignments")}
@@ -333,7 +312,6 @@ export function InstructorWorkspace({ user }: { user: CurrentUser }) {
               )}
             </section>
           )}
-        </div>
       </div>
     </section>
   );

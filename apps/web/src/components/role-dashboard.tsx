@@ -13,11 +13,11 @@ import {
 } from "@/lib/auth";
 import { fetchMyLearning, fetchPaths, type Enrollment, type LearningPath } from "@/lib/learning";
 import { fetchProjects, type ProjectLists } from "@/lib/projects";
-import { ArrowRightIcon, AwardIcon, BookIcon, BuildingIcon, ChartIcon, FlagIcon, PlayIcon, RocketIcon, ShieldIcon, UserIcon } from "./icons";
+import { ArrowRightIcon, AwardIcon, BookIcon, BuildingIcon, FlagIcon, PlayIcon, RocketIcon, ShieldIcon, UserIcon } from "./icons";
 import { InstructorWorkspace } from "./instructor-workspace";
 import { InvestorPipeline } from "./investor-pipeline";
 import { EnrollmentCard, PathCard, SectionHeader } from "./learning-cards";
-import { RoleAvatar, RoleIcon, membershipRoleKey, roleDashboardHref, type RoleKey } from "./role-avatar";
+import { RoleAvatar, membershipRoleKey, roleDashboardHref, type RoleKey } from "./role-avatar";
 import { directEntry, needsOrganizationPicker, organizationPickerHref, roleGroups } from "@/lib/role-groups";
 import { useRouter } from "@/i18n/navigation";
 import { DashboardShell } from "./skeletons";
@@ -126,13 +126,8 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
       item.organization_id === user.acting_context.organization_id,
   );
   const actingOrgId = user.acting_context.type === "organization" ? user.acting_context.organization_id : null;
-  const actingOrgName =
-    actingOrgId !== null
-      ? user.organization_memberships.find((item) => item.organization_id === actingOrgId)?.organization.name
-      : undefined;
   // Teaching/organization spaces show exactly the organization chosen in
   // the switcher; other organizations never leak into this space.
-  const instructorPaths = paths.filter((path) => actingOrgId !== null && path.organization.id === actingOrgId);
   const suggestedPaths = paths
     .filter((path) => !enrollments.some((item) => item.cohort.learning_path.id === path.id))
     .slice(0, 3);
@@ -173,38 +168,23 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
   }
 
   return (
-    <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">
-      <div className="flex flex-wrap items-center gap-4">
-        <RoleAvatar role={role} size="lg" label={roles(role)} />
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-wide text-teal-brand">{nav("dashboard")}</p>
-          <h1 className="mt-1 flex flex-wrap items-center gap-2 text-2xl font-bold text-ink sm:text-3xl">
-            <RoleIcon role={role} className="h-7 w-7 shrink-0 text-navy" />
-            {t(`spaceName.${role}`)}
-          </h1>
-          <p className="mt-1 text-sm text-ink/60">
-            {roles(role)}
-            {actingOrgName && (role === "instructor" || role === "organization_admin") ? ` · ${actingOrgName}` : ""}
-            {` · ${user.name}`}
-          </p>
-          {profile ? (
-            <p className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
-              {["unverified", "pending", "verified", "confirmed"].includes(profile.verification_status) ? (
-                <span className="rounded-full bg-white px-3 py-1 text-teal-brand">
-                  {t("verification")}: {t(`verificationStatus.${profile.verification_status}`)}
-                </span>
-              ) : null}
-              {profile.current_gate &&
-              ["starting", "founder_ready", "verified", "building", "funded"].includes(profile.current_gate) ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-navy">
-                  <FlagIcon className="h-3.5 w-3.5" />
-                  {t("currentGate")}: {t(`gate.${profile.current_gate}`)}
-                </span>
-              ) : null}
-            </p>
+    <main className="mx-auto max-w-7xl px-3 pb-6 pt-2 sm:px-6 sm:pb-8">
+      {profile && (["unverified", "pending", "verified", "confirmed"].includes(profile.verification_status) || profile.current_gate) ? (
+        <p className="flex flex-wrap gap-2 text-xs font-semibold">
+          {["unverified", "pending", "verified", "confirmed"].includes(profile.verification_status) ? (
+            <span className="rounded-full bg-white px-3 py-1 text-teal-brand">
+              {t("verification")}: {t(`verificationStatus.${profile.verification_status}`)}
+            </span>
           ) : null}
-        </div>
-      </div>
+          {profile.current_gate &&
+          ["starting", "founder_ready", "verified", "building", "funded"].includes(profile.current_gate) ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-navy">
+              <FlagIcon className="h-3.5 w-3.5" />
+              {t("currentGate")}: {t(`gate.${profile.current_gate}`)}
+            </span>
+          ) : null}
+        </p>
+      ) : null}
 
       {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
 
@@ -287,40 +267,9 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
           </section>
         </>
       ) : role === "instructor" ? (
-        <>
-          <div className="mt-8 grid gap-4 sm:grid-cols-3">
-            <StatCard label={t("currentOrganization")} value={actingOrgName ?? "—"} />
-            <StatCard label={t("organizationPaths")} value={String(instructorPaths.length)} />
-            <StatCard
-              label={t("openCohorts")}
-              value={String(instructorPaths.flatMap((path) => path.cohorts ?? []).filter((cohort) => cohort.status === "open").length)}
-            />
-          </div>
-          <section className="mt-10">
-            <SectionHeader icon={<BookIcon className="h-5 w-5 text-navy" />} title={t("organizationPaths")} />
-            {instructorPaths.length === 0 ? (
-              <div className="mt-4"><EmptyNote text={t("noOrganizationPaths")} /></div>
-            ) : (
-              <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {instructorPaths.map((path) => (
-                  <article key={path.id} className="rounded-[1.75rem] bg-white p-5">
-                    <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-teal-brand">
-                      <BuildingIcon className="h-4 w-4" />
-                      {path.organization.name}
-                    </p>
-                    <h3 className="mt-2 text-lg font-bold text-ink">{path.title}</h3>
-                    <p className="mt-2 text-sm text-ink/60">
-                      {(path.cohorts ?? []).map((cohort) => `${cohort.name} · ${cohort.status === "open" ? learning("cohortOpen") : learning("cohortClosed")}`).join(" · ") || t("noCohorts")}
-                    </p>
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
-          <div className="mt-10">
-            <InstructorWorkspace user={user} />
-          </div>
-        </>
+        <div className="mt-2">
+          <InstructorWorkspace user={user} />
+        </div>
       ) : role === "mentor" ? (
         <>
           <div className="mt-8 grid gap-4 sm:grid-cols-2">

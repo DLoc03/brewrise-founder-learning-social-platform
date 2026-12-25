@@ -217,10 +217,16 @@ export function AccountMenu({
           <UserIcon className="h-4 w-4" />
           {nav("profile")}
         </Link>
-        <Link href={roleDashboardHref(currentRole)} onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-navy hover:bg-mist">
+        <Link href="/me" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-navy hover:bg-mist">
           <DashboardIcon className="h-4 w-4" />
-          {currentRole === "personal" ? t("myDashboard") : dashboard(`spaceName.${currentRole}`)}
+          {t("myDashboard")}
         </Link>
+        {currentRole !== "personal" ? (
+          <Link href={roleDashboardHref(currentRole)} onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-navy hover:bg-mist">
+            <DashboardIcon className="h-4 w-4" />
+            {dashboard(`spaceName.${currentRole}`)}
+          </Link>
+        ) : null}
         <p className="px-4 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-ink/50">{t("switchRole")}</p>
         <div className="scroll-area max-h-80 overflow-y-auto">
           {groups.map((group) => {

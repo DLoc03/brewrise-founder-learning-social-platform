@@ -11,8 +11,10 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 /**
- * Brewrise Space (/me...) is a separate workspace: own sidebar/topbar
- * shell, no shared platform header (PlatformChrome hides it here).
+ * Protected layer: Brewrise Space role spaces (/me/{role}) use the
+ * single-sidebar workspace shell; the switcher (/me/switch...) is
+ * standalone. Neither shows the shared platform header
+ * (PlatformChrome hides it for all /me routes).
  */
 export default async function Layout({ children }: { children: ReactNode }) {
   const cookieStore = await cookies();

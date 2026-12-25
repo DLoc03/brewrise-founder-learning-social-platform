@@ -29,6 +29,14 @@ h1, h2, h3 { font-family: var(--font-heading); }
 @supports not selector(::-webkit-scrollbar) {
   .scroll-area { scrollbar-width: thin; scrollbar-color: rgb(18 59 109 / 0.28) transparent; }
 }
+/* On the navy Protected sidebar the thumb is light; gutter stays
+   reserved (scrollbar-gutter above) so content never jumps. */
+@supports selector(::-webkit-scrollbar) {
+  .scroll-area-light:hover::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.35); }
+}
+@supports not selector(::-webkit-scrollbar) {
+  .scroll-area-light { scrollbar-color: rgb(255 255 255 / 0.35) transparent; }
+}
 
 /* Interaction conventions: buttons point, link-buttons underline. */
 button:not(:disabled) { cursor: pointer; }

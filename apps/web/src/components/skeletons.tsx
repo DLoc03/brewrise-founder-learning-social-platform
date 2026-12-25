@@ -498,42 +498,17 @@ export function ProjectsShell({ copy }: { copy: ProjectsShellCopy }) {
 }
 
 /**
- * Role space (/me/{role}) inside the Brewrise Space shell: the space
- * eyebrow, role avatar and role name are known from the route, so they
- * render for real; only the account data regions skeleton.
+ * Role space (/me/{role}) inside the Protected shell: the sidebar
+ * already names the space, role, and organization, so the content
+ * region carries no repeated hero — only data regions skeleton, in
+ * the same geometry the landed content uses.
  */
-export function DashboardShell({
-  role,
-  roleLabel,
-  dashboardLabel,
-}: {
-  role?: RoleKey;
-  roleLabel?: string;
-  dashboardLabel: string;
-}) {
+export function DashboardShell({ dashboardLabel }: { role?: RoleKey; roleLabel?: string; dashboardLabel: string }) {
   return (
     <Shell>
-      <div className="flex flex-wrap items-center gap-4">
-        {role && roleLabel ? (
-          <RoleAvatar role={role} size="lg" label={roleLabel} />
-        ) : (
-          <SkelAvatar className="h-16 w-16" />
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-wide text-teal-brand">{dashboardLabel}</p>
-          <h1 className="mt-1 flex items-center gap-2 text-2xl font-bold text-ink sm:text-3xl">
-            {role ? <RoleIcon role={role} className="h-7 w-7 shrink-0 text-navy" /> : null}
-            {roleLabel ?? dashboardLabel}
-          </h1>
-          <DelayedSkeleton>
-            <div aria-hidden>
-              <SkelBar className="mt-2.5 h-4 w-56 max-w-full" />
-            </div>
-          </DelayedSkeleton>
-        </div>
-      </div>
+      <span className="sr-only">{dashboardLabel}</span>
       <DelayedSkeleton>
-        <div className="mt-8 grid gap-4 sm:grid-cols-3" aria-hidden>
+        <div className="grid gap-4 sm:grid-cols-3" aria-hidden>
           {[0, 1, 2].map((index) => (
             <div key={index} className="min-h-[6.25rem] rounded-[1.75rem] bg-white p-5">
               <SkelBar className="h-3 w-24" />
@@ -541,7 +516,7 @@ export function DashboardShell({
             </div>
           ))}
         </div>
-        <div className="mt-10 min-h-56 rounded-[1.75rem] bg-white p-6" aria-hidden>
+        <div className="mt-6 min-h-56 rounded-[1.75rem] bg-white p-6" aria-hidden>
           <SkelBar className="h-5 w-48 max-w-full" />
           <SkelBar className="mt-4 h-3.5 w-full" />
           <SkelBar className="mt-2.5 h-3.5 w-4/5" />
@@ -566,7 +541,7 @@ export function PickerRowsSkeleton({ variant }: { variant: "role" | "organizatio
     <DelayedSkeleton>
       <div className={`${variant === "organization" ? "mt-2" : "mt-6"} space-y-3`} aria-hidden>
         {[0, 1, 2].map((index) => (
-          <div key={index} className="flex min-h-[5.5rem] items-center gap-4 rounded-[1.75rem] bg-white p-5">
+          <div key={index} className="flex min-h-[5.5rem] items-center gap-4 rounded-[1.75rem] bg-mist p-5">
             {variant === "organization" ? (
               <span className="block h-12 w-12 shrink-0 rounded-2xl bg-navy/10" />
             ) : (
@@ -587,8 +562,8 @@ export function PickerRowsSkeleton({ variant }: { variant: "role" | "organizatio
 /** /me/switch: static title/subtitle paint; only the role list skeletons. */
 export function RolePickerShell({ title, subtitle }: { title: string; subtitle: string }) {
   return (
-    <main className="mx-auto max-w-3xl px-3 py-6 sm:px-6 sm:py-8">
-      <h1 className="text-2xl font-bold text-ink sm:text-3xl">{title}</h1>
+    <main className="mt-6">
+      <h1 className="text-xl font-bold text-ink sm:text-2xl">{title}</h1>
       <p className="mt-2 text-sm leading-6 text-ink/65">{subtitle}</p>
       <PickerRowsSkeleton variant="role" />
     </main>
@@ -603,8 +578,8 @@ export function RolePickerShell({ title, subtitle }: { title: string; subtitle: 
  */
 export function OrganizationPickerShell({ title, backLabel }: { title: string; backLabel: string }) {
   return (
-    <main className="mx-auto max-w-3xl px-3 py-6 sm:px-6 sm:py-8">
-      <h1 className="text-2xl font-bold text-ink sm:text-3xl">{title}</h1>
+    <main className="mt-6">
+      <h1 className="text-xl font-bold text-ink sm:text-2xl">{title}</h1>
       <DelayedSkeleton>
         <div className="mt-2 flex h-6 items-center" aria-hidden>
           <SkelBar className="h-3.5 w-72 max-w-full" />
