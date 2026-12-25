@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Guest header cleanup: exactly one language switcher is visible (owned by the account slot — compact beside Log in for guests, inside the avatar dropdown when signed in); quick search, mega menu, and mobile app bar list only public destinations for guests (showcase, learning, projects, explore paths) and reveal private destinations (my courses, profile, Brewrise Space, create project, switch role) only after a user is confirmed, never on a bare session hint.
+
 - Limited decorative borders, rings and shadows system-wide; surface separation now relies on background tint, spacing and rounded corners, with borders kept only for focus, error, selected state and faint dividers.
 
 - Private/Protected header shadow removal: headers, flyout panels, and quick-search results separate by background layers and hairline rings only, no shadows; header quick-search input uses a light gray mist fill with a visible border.

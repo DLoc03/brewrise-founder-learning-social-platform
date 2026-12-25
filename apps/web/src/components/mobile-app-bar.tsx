@@ -8,6 +8,7 @@ import { useDismiss } from "./ui";
 import { LanguageSwitcher } from "./language-switcher";
 import type { UserSnapshot } from "@/lib/auth";
 import { useOwnProfileHref } from "./use-own-profile";
+import { useIsAuthenticated } from "./use-authenticated";
 
 /**
  * Mobile app bar: fixed bottom navigation on small screens, app-style.
@@ -21,18 +22,27 @@ export function MobileAppBar({ initialSnapshot = null }: { initialSnapshot?: Use
   const pathname = usePathname();
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheetRef = useDismiss(sheetOpen, () => setSheetOpen(false));
+  const isAuthenticated = useIsAuthenticated(initialSnapshot);
 
   const items = [
     { label: t("showcase"), href: "/", Icon: CompassIcon, active: pathname === "/" },
     { label: t("learning"), href: "/learning", Icon: BookIcon, active: pathname.startsWith("/learning") },
     { label: t("projectsShort"), href: "/projects", Icon: RocketIcon, active: pathname.startsWith("/projects") },
-    { label: t("manage"), href: "/me", Icon: DashboardIcon, active: pathname === "/me" || pathname.startsWith("/me/") },
+    isAuthenticated
+      ? { label: t("manage"), href: "/me", Icon: DashboardIcon, active: pathname === "/me" || pathname.startsWith("/me/") }
+      : { label: t("login"), href: "/login", Icon: UserIcon, active: pathname === "/login" },
   ];
   const sheetItems = [
-    { label: t("myCourses"), desc: t("myCoursesDesc"), href: "/learning/my", Icon: LayersIcon },
+    ...(isAuthenticated
+      ? [{ label: t("myCourses"), desc: t("myCoursesDesc"), href: "/learning/my", Icon: LayersIcon }]
+      : []),
     { label: t("explorePaths"), desc: t("explorePathsDesc"), href: "/learning/explore", Icon: CompassIcon },
-    { label: t("profile"), desc: t("profileDesc"), href: profileHref, Icon: UserIcon },
-    { label: t("switchRole"), desc: t("switchRoleDesc"), href: "/me/switch", Icon: UsersIcon },
+    ...(isAuthenticated
+      ? [
+          { label: t("profile"), desc: t("profileDesc"), href: profileHref, Icon: UserIcon },
+          { label: t("switchRole"), desc: t("switchRoleDesc"), href: "/me/switch", Icon: UsersIcon },
+        ]
+      : []),
   ];
 
   return (
