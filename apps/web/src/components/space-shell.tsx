@@ -140,7 +140,7 @@ export function SpaceShell({
   if (pathname === "/me/switch" || pathname.startsWith("/me/switch/")) {
     return (
       <div className="grid min-h-dvh place-items-center bg-mist px-3 py-8 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-6">
-        <div className="w-full max-w-xl rounded-[2rem] bg-white p-6 shadow-[0_24px_60px_-24px_rgb(11_34_57/0.25)] sm:p-8">
+        <div className="w-full max-w-xl rounded-[2rem] bg-white p-6 ring-1 ring-navy/5 sm:p-8">
           <div className="flex items-center gap-3">
             <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-navy font-heading text-lg font-bold text-white">
               Br
@@ -282,7 +282,7 @@ export function SpaceShell({
         : "lg:pointer-events-none lg:invisible lg:-translate-x-1 lg:opacity-0"
     }`;
   const flyoutCardClass =
-    "contents lg:block lg:max-h-[70dvh] lg:overflow-y-auto lg:rounded-3xl lg:bg-white lg:p-2 lg:shadow-[0_24px_60px_-24px_rgb(11_34_57/0.35)] lg:ring-1 lg:ring-navy/10";
+    "contents lg:block lg:max-h-[70dvh] lg:overflow-y-auto lg:rounded-3xl lg:bg-white lg:p-2 lg:ring-1 lg:ring-navy/10";
 
   const teachingSectionLabel: Record<TeachingSection, string> = {
     overview: learning("workspaceTabOverview"),
@@ -326,7 +326,7 @@ export function SpaceShell({
         {/* Protected header: brand, current space + organization,
             quick-search shortcuts, language, avatar. The sidebar
             below carries navigation only — nothing is named twice. */}
-        <header className="sticky top-3 z-30 mt-3 flex min-h-16 items-center gap-3 rounded-3xl bg-white px-4 py-2 shadow-sm ring-1 ring-navy/5">
+        <header className="sticky top-3 z-30 mt-3 flex min-h-16 items-center gap-3 rounded-3xl bg-white px-4 py-2 ring-1 ring-navy/5">
           <Link href="/" className="flex min-w-0 shrink items-center gap-3" aria-label={nav("dashboard")}>
             <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-navy font-heading text-lg font-bold text-white">
               Br

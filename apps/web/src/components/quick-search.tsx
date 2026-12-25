@@ -51,7 +51,7 @@ export function QuickSearch({ items, className = "" }: { items: QuickSearchItem[
 
   return (
     <div ref={ref} className={`relative ${className}`}>
-      <label className="flex min-h-11 items-center gap-2 rounded-full border border-navy/20 bg-white px-3.5 py-2 text-ink/50 shadow-sm focus-within:border-navy/50 focus-within:ring-2 focus-within:ring-navy/15">
+      <label className="flex min-h-11 items-center gap-2 rounded-full border border-navy/15 bg-[#F5F7FA] px-3.5 py-2 text-ink/50 focus-within:border-navy/50 focus-within:ring-2 focus-within:ring-navy/15">
         <SearchIcon className="h-4 w-4 shrink-0" />
         <input
           value={query}
@@ -79,7 +79,7 @@ export function QuickSearch({ items, className = "" }: { items: QuickSearchItem[
         />
       </label>
       {open ? (
-        <div className="absolute inset-x-0 top-[calc(100%+0.5rem)] z-40 max-h-[70dvh] overflow-y-auto rounded-3xl bg-white p-2 shadow-[0_24px_60px_-24px_rgb(11_34_57/0.35)] ring-1 ring-navy/10 sm:inset-x-auto sm:right-0 sm:w-80">
+        <div className="absolute inset-x-0 top-[calc(100%+0.5rem)] z-40 max-h-[70dvh] overflow-y-auto rounded-3xl bg-white p-2 ring-1 ring-navy/10 sm:inset-x-auto sm:right-0 sm:w-80">
           {visible.length === 0 ? (
             <p className="px-3 py-3 text-sm text-ink/60">{t("quickSearchEmpty")}</p>
           ) : (
