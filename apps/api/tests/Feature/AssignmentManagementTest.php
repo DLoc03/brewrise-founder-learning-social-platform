@@ -329,3 +329,27 @@ it('does not let optional or draft assignments block completion', function () {
         ->and($mine->json('enrollments.0.progress.completed'))->toBeTrue()
         ->and($mine->json('enrollments.0.progress.next_missing'))->toBeNull();
 });
+
+it('updates late policy to lock_after_due and lists course learners by course and cohort', function () {
+    $t = makeA1Tenant();
+    a1CompleteLesson($t);
+    a1ActAs($this, $t['instructor'], $t['organization'], 'instructor');
+
+    $this->patchJson("/api/instructor/assignments/{$t['assignment']->id}", ['late_policy' => 'lock_after_due'])
+        ->assertOk()->assertJsonPath('assignment.late_policy', 'lock_after_due');
+
+    $learners = $this->getJson('/api/instructor/learners')->assertOk()
+        ->assertJsonPath('counts.total', 2)
+        ->assertJsonPath('courses.0.title', 'Founder Path')
+        ->assertJsonPath('courses.0.cohorts.0.name', 'Cohort 1');
+    $one = collect($learners->json('learners'))->firstWhere('user.name', 'Learner One');
+    expect($one['course']['title'])->toBe('Founder Path')
+        ->and($one['cohort']['name'])->toBe('Cohort 1')
+        ->and($one['lessons_completed'])->toBe(1)
+        ->and($one['progress_percent'])->toBe(50);
+
+    $this->getJson("/api/instructor/learners?learning_path_id={$t['path']->id}&cohort_id={$t['cohort']->id}&search=Two")
+        ->assertOk()->assertJsonCount(1, 'learners')->assertJsonPath('learners.0.user.name', 'Learner Two');
+    $this->getJson('/api/instructor/learners?learning_path_id=999999')
+        ->assertOk()->assertJsonCount(0, 'learners');
+});

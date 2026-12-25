@@ -9,8 +9,10 @@ use App\Models\Cohort;
 use App\Models\CohortAssignmentDeadline;
 use App\Models\Enrollment;
 use App\Models\InstructorReview;
+use App\Models\LearningPath;
 use App\Models\PathModule;
 use App\Services\ActingContext;
+use App\Services\LearningProgress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -305,6 +307,7 @@ class AssignmentController extends Controller
                 'enrollment_status' => $enrollment->status,
                 'completed' => $enrollment->status === 'completed',
                 'state' => $latest ? 'submitted' : 'not_submitted',
+                'latest_status' => $latest?->status,
                 'attempts_used' => $attemptsUsed,
                 'attempts_left' => $attemptsLeft,
                 'latest_submission' => $latest,
@@ -327,6 +330,88 @@ class AssignmentController extends Controller
             'assignment' => $this->payload($assignment),
             'learners' => $learners->values(),
             'counts' => $counts,
+        ]);
+    }
+
+
+    /**
+     * Learner statistics by course/cohort for the teaching space.
+     * This is separate from the per-assignment submitted list: one row
+     * per enrollment in the acting organization, with course progress.
+     */
+    public function courseLearners(Request $request, ActingContext $contexts, LearningProgress $progress): JsonResponse
+    {
+        [$organizationId] = $this->readContext($request, $contexts);
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:120'],
+            'learning_path_id' => ['nullable', 'integer'],
+            'cohort_id' => ['nullable', 'integer'],
+            'status' => ['nullable', 'in:active,completed,all'],
+        ]);
+
+        $courses = LearningPath::query()
+            ->where('organization_id', $organizationId)
+            ->with('cohorts:id,organization_id,learning_path_id,name,status')
+            ->orderBy('id')
+            ->get(['id', 'organization_id', 'title'])
+            ->map(fn (LearningPath $path) => [
+                'id' => $path->id,
+                'title' => $path->title,
+                'cohorts' => $path->cohorts->map(fn (Cohort $cohort) => [
+                    'id' => $cohort->id, 'name' => $cohort->name, 'status' => $cohort->status,
+                ])->values(),
+            ])->values();
+
+        $query = Enrollment::query()
+            ->where('enrollments.organization_id', $organizationId)
+            ->whereIn('enrollments.status', ['active', 'completed'])
+            ->whereHas('cohort', function ($q) use ($filters, $organizationId) {
+                $q->where('organization_id', $organizationId);
+                if (! empty($filters['learning_path_id'])) {
+                    $q->where('learning_path_id', $filters['learning_path_id']);
+                }
+            })
+            ->with(['user:id,name,email', 'cohort:id,name,learning_path_id', 'cohort.learningPath:id,title'])
+            ->orderBy('enrollments.id');
+        if (! empty($filters['cohort_id'])) {
+            $query->where('enrollments.cohort_id', $filters['cohort_id']);
+        }
+        if (! empty($filters['status']) && $filters['status'] !== 'all') {
+            $query->where('enrollments.status', $filters['status']);
+        }
+        if (! empty($filters['search'])) {
+            $term = '%'.$filters['search'].'%';
+            $query->whereHas('user', fn ($q) => $q->where('name', 'like', $term)->orWhere('email', 'like', $term));
+        }
+
+        $learners = $query->get()
+            ->filter(fn (Enrollment $enrollment) => $enrollment->user !== null && $enrollment->cohort !== null)
+            ->map(function (Enrollment $enrollment) use ($progress) {
+                $summary = $progress->summary($enrollment);
+
+                return [
+                    'enrollment_id' => $enrollment->id,
+                    'user' => ['id' => $enrollment->user->id, 'name' => $enrollment->user->name, 'email' => $enrollment->user->email],
+                    'course' => ['id' => $enrollment->cohort->learning_path_id, 'title' => $enrollment->cohort->learningPath?->title],
+                    'cohort' => ['id' => $enrollment->cohort->id, 'name' => $enrollment->cohort->name],
+                    'enrollment_status' => $enrollment->status,
+                    'progress_percent' => $summary['percent'],
+                    'lessons_completed' => $summary['lessons_completed'],
+                    'lessons_total' => $summary['lessons_total'],
+                    'assignments_approved' => $summary['assignments_approved'],
+                    'assignments_total' => $summary['assignments_total'],
+                    'completed' => $summary['completed'],
+                ];
+            })->values();
+
+        return response()->json([
+            'courses' => $courses,
+            'learners' => $learners,
+            'counts' => [
+                'total' => $learners->count(),
+                'active' => $learners->where('enrollment_status', 'active')->count(),
+                'completed' => $learners->where('enrollment_status', 'completed')->count(),
+            ],
         ]);
     }
 

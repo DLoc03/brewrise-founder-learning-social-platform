@@ -153,7 +153,7 @@ export function SpaceEntry() {
               {current.cohort.name} · {learning("progress")}: {current.progress.lessons_completed}/{current.progress.lessons_total}
             </p>
             <Link
-              href={`/learning/${current.id}`}
+              href={`/learning/${current.id}?from=brewrise-space`}
               className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy"
             >
               {learning("continueTitle")}
@@ -187,11 +187,6 @@ export function SpaceEntry() {
               <li key={`profile-${profile.id}`} className="flex items-center gap-3 rounded-3xl bg-mist px-4 py-3">
                 <RoleAvatar role={profile.role as RoleKey} size="sm" label={roles(profile.role as RoleKey)} />
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{roles(profile.role as RoleKey)}</span>
-                <span className="text-xs font-semibold text-teal-brand">
-                  {["unverified", "pending", "verified", "confirmed"].includes(profile.verification_status)
-                    ? t(`verificationStatus.${profile.verification_status}`)
-                    : ""}
-                </span>
               </li>
             ))}
             {user.organization_memberships.map((membership) => (

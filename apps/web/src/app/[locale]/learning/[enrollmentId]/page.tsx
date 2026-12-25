@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
+import { SOURCE_TARGETS, useNavigationSource } from "@/lib/navigation-context";
 import { ArrowLeftIcon, ArrowRightIcon, BookmarkIcon, BuildingIcon, CheckIcon, ClockIcon, FileIcon, FlagIcon, GraduationIcon, LockIcon, MessageIcon, PlayIcon, SendIcon, UsersIcon } from "@/components/icons";
 import { FieldError, Toast, inputErrorRing } from "@/components/feedback";
 import { fieldErrorsOf } from "@/lib/api-error";
@@ -20,6 +21,8 @@ type Selection = { kind: "lesson"; lesson: Lesson } | { kind: "assignment"; assi
 
 export default function CourseWorkspacePage() {
   const t = useTranslations("learning");
+  const source = useNavigationSource();
+  const backTarget = source ? SOURCE_TARGETS[source] : { href: "/learning", labelKey: "backToHub" };
   const tv = useTranslations("validation");
   const params = useParams<{ enrollmentId: string }>();
   const enrollmentId = Number(params.enrollmentId);
@@ -130,7 +133,7 @@ export default function CourseWorkspacePage() {
     }
   }
 
-  if (!loaded) return <CourseWorkspaceShell backLabel={t("backToHub")} />;
+  if (!loaded) return <CourseWorkspaceShell backLabel={t(backTarget.labelKey)} />;
 
   const modules = enrollment?.cohort.learning_path.modules ?? [];
   const selectedAssignment = selected?.kind === "assignment" ? selected.assignment : null;
@@ -196,9 +199,9 @@ export default function CourseWorkspacePage() {
 
   return (
     <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">
-      <Link href="/learning" className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy">
+      <Link href={backTarget.href} className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy">
         <ArrowLeftIcon className="h-4 w-4" />
-        {t("backToHub")}
+        {t(backTarget.labelKey)}
       </Link>
       {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
 
@@ -492,7 +495,7 @@ export default function CourseWorkspacePage() {
                         : `${t("deadlineLabel")}: ${t("noDeadline")}`}
                     </span>
                     <span className="rounded-full bg-mist px-2.5 py-1 text-xs font-semibold text-ink/70">
-                      {t("latePolicyLabel")}: {selectedAssignment.late_policy === "block_late" ? t("latePolicyBlock") : t("latePolicyAllow")}
+                      {t("latePolicyLabel")}: {selectedAssignment.late_policy === "lock_after_due" ? t("latePolicyBlock") : t("latePolicyAllow")}
                     </span>
                     <span className="rounded-full bg-mist px-2.5 py-1 text-xs font-semibold text-ink/70">
                       {selectedAssignment.max_attempts === null || selectedAssignment.max_attempts === undefined

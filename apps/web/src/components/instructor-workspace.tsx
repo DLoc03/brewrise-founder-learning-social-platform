@@ -5,8 +5,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CurrentUser } from "@/lib/auth";
 import { Link } from "@/i18n/navigation";
 import {
+  fetchCourseLearners,
   fetchInstructorAssignments,
   fetchInstructorQueue,
+  type CourseLearnersPayload,
   type GradingQueue,
   type InstructorAssignment,
 } from "@/lib/learning";
@@ -18,8 +20,8 @@ import {
   type TeachingSection,
 } from "@/lib/space-sections";
 import { Toast } from "./feedback";
-import { ArrowRightIcon, BookIcon } from "./icons";
-import { AssignmentLearnersPanel, AssignmentStatusBadge, InstructorAssignments, formatDateTime } from "./instructor-assignments";
+import { ArrowRightIcon, BookIcon, SearchIcon } from "./icons";
+import { AssignmentStatusBadge, InstructorAssignments, formatDateTime } from "./instructor-assignments";
 import { InstructorQueue } from "./instructor-queue";
 import { Select } from "./ui";
 
@@ -71,7 +73,12 @@ export function InstructorWorkspace({ user }: { user: CurrentUser }) {
   const [assignments, setAssignments] = useState<InstructorAssignment[] | null>(null);
   const [queueCourses, setQueueCourses] = useState<GradingQueue["courses"]>([]);
   const [loadError, setLoadError] = useState(false);
-  const [learnerAssignmentId, setLearnerAssignmentId] = useState("");
+  const [courseLearners, setCourseLearners] = useState<CourseLearnersPayload | null>(null);
+  const [learnersError, setLearnersError] = useState(false);
+  const [learnerCourseId, setLearnerCourseId] = useState("");
+  const [learnerCohortId, setLearnerCohortId] = useState("");
+  const [learnerStatus, setLearnerStatus] = useState("");
+  const [learnerSearch, setLearnerSearch] = useState("");
   const [toast, setToast] = useState<{ title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null>(null);
 
   const organizations = useMemo<OrgOption[]>(() => {
@@ -110,13 +117,6 @@ export function InstructorWorkspace({ user }: { user: CurrentUser }) {
       ]);
       setQueueCourses(queue?.courses ?? []);
       setAssignments(data.assignments);
-      setLearnerAssignmentId((current) =>
-        data.assignments.some((item) => String(item.id) === current)
-          ? current
-          : data.assignments[0]
-            ? String(data.assignments[0].id)
-            : "",
-      );
     } catch {
       setLoadError(true);
       setToast({ title: t("workspaceLoadFailedTitle"), message: t("workspaceLoadFailedMessage"), tone: "error" });
@@ -129,6 +129,27 @@ export function InstructorWorkspace({ user }: { user: CurrentUser }) {
     setQueueCourses([]);
     load();
   }, [organizationId, load]);
+
+  const loadLearners = useCallback(async () => {
+    setLearnersError(false);
+    try {
+      setCourseLearners(await fetchCourseLearners({
+        search: learnerSearch.trim() || undefined,
+        courseId: learnerCourseId || undefined,
+        cohortId: learnerCohortId || undefined,
+        status: learnerStatus || undefined,
+      }));
+    } catch {
+      setLearnersError(true);
+      setToast({ title: t("toastLearnersLoadFailedTitle"), message: t("toastLearnersLoadFailedMessage"), tone: "error" });
+    }
+  }, [learnerSearch, learnerCourseId, learnerCohortId, learnerStatus, t]);
+
+  useEffect(() => {
+    if (organizationId === null || tab !== "learners") return;
+    const timer = setTimeout(loadLearners, 250);
+    return () => clearTimeout(timer);
+  }, [organizationId, tab, loadLearners]);
 
   if (organizations.length === 0) return null;
 
@@ -169,7 +190,6 @@ export function InstructorWorkspace({ user }: { user: CurrentUser }) {
     };
   });
 
-  const learnerAssignment = list.find((assignment) => String(assignment.id) === learnerAssignmentId) ?? null;
 
   return (
     <section aria-label={t("workspaceTitle")}>
@@ -225,9 +245,9 @@ export function InstructorWorkspace({ user }: { user: CurrentUser }) {
                       </div>
                     ))}
                   </div>
-                  <section className="mt-5 rounded-[1.75rem] bg-white p-5 sm:p-6">
-                    <h3 className="text-base font-bold text-navy">{t("overviewRecentAssignments")}</h3>
-                    <ul className="mt-3 divide-y divide-navy/5">
+                  <h3 className="mt-6 text-base font-bold text-navy">{t("overviewRecentAssignments")}</h3>
+                  <section className="mt-3 rounded-[1.75rem] bg-white px-5 py-2 sm:px-6">
+                    <ul className="divide-y divide-navy/5">
                       {list.slice(0, 5).map((assignment) => (
                         <li key={assignment.id} className="flex flex-wrap items-center gap-2 py-3">
                           <span className="min-w-0 flex-1">
@@ -285,29 +305,126 @@ export function InstructorWorkspace({ user }: { user: CurrentUser }) {
               </div>
             )
           ) : (
-            <section className="rounded-[1.75rem] bg-white p-5 sm:p-6" aria-label={t("workspaceTabLearners")}>
-              <h3 className="text-lg font-bold text-navy">{t("workspaceTabLearners")}</h3>
+            <section aria-label={t("workspaceTabLearners")}>
+              <h3 className="text-xl font-bold text-navy">{t("workspaceTabLearners")}</h3>
               <p className="mt-1 text-sm text-ink/60">{t("learnersTabHint")}</p>
-              {list.length === 0 ? (
-                <p className="mt-4 rounded-3xl bg-mist px-5 py-6 text-center text-sm font-medium text-ink/65">
-                  {t("learnersNoAssignments")}
-                </p>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <label className="relative min-w-52 flex-1 sm:max-w-72">
+                  <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/40" />
+                  <input
+                    value={learnerSearch}
+                    onChange={(event) => setLearnerSearch(event.target.value)}
+                    placeholder={t("searchLearner")}
+                    aria-label={t("searchLearner")}
+                    className="w-full rounded-full bg-white py-2.5 pl-10 pr-4 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2"
+                  />
+                </label>
+                <Select
+                  value={learnerCourseId}
+                  ariaLabel={t("learnersSelectCourse")}
+                  onChange={(value) => { setLearnerCourseId(value); setLearnerCohortId(""); }}
+                  options={[
+                    { value: "", label: t("learnersAllCourses") },
+                    ...(courseLearners?.courses ?? []).map((course) => ({ value: String(course.id), label: course.title })),
+                  ]}
+                />
+                <Select
+                  value={learnerCohortId}
+                  ariaLabel={t("colCohort")}
+                  onChange={setLearnerCohortId}
+                  options={[
+                    { value: "", label: t("learnersAllCohorts") },
+                    ...(courseLearners?.courses ?? [])
+                      .filter((course) => !learnerCourseId || String(course.id) === learnerCourseId)
+                      .flatMap((course) => course.cohorts.map((cohort) => ({
+                        value: String(cohort.id),
+                        label: learnerCourseId ? cohort.name : `${cohort.name} · ${course.title}`,
+                      }))),
+                  ]}
+                />
+                <Select
+                  value={learnerStatus}
+                  ariaLabel={t("filterStatus")}
+                  onChange={setLearnerStatus}
+                  options={[
+                    { value: "", label: t("learnersAllStates") },
+                    { value: "active", label: t("learnersActive") },
+                    { value: "completed", label: t("filterCompleted") },
+                  ]}
+                />
+              </div>
+              {learnersError ? (
+                <div className="mt-5 rounded-3xl bg-white px-5 py-6 text-center">
+                  <p className="text-sm font-medium text-ink/70">{t("learnersLoadError")}</p>
+                  <button type="button" onClick={loadLearners} className="mt-3 cursor-pointer rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
+                    {t("retry")}
+                  </button>
+                </div>
+              ) : courseLearners === null ? (
+                <div className="mt-5 space-y-2" aria-busy="true">
+                  {[0, 1, 2].map((index) => (
+                    <div key={index} className="h-14 animate-pulse rounded-2xl bg-white" />
+                  ))}
+                </div>
               ) : (
                 <>
-                  <div className="mt-4">
-                    <Select
-                      value={learnerAssignmentId}
-                      ariaLabel={t("learnersSelectAssignment")}
-                      onChange={setLearnerAssignmentId}
-                      options={list.map((assignment) => ({
-                        value: String(assignment.id),
-                        label: `${assignment.title} · ${assignment.module.learning_path.title}`,
-                      }))}
-                    />
+                  <div className="mt-5 grid gap-4 sm:grid-cols-3">
+                    {[
+                      { label: t("learnersTotalCount"), value: courseLearners.counts.total },
+                      { label: t("learnersActive"), value: courseLearners.counts.active },
+                      { label: t("learnersCompletedCount"), value: courseLearners.counts.completed },
+                    ].map((stat) => (
+                      <div key={stat.label} className="rounded-[1.75rem] bg-white p-5">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-ink/50">{stat.label}</p>
+                        <p className="mt-1 text-2xl font-bold text-ink">{stat.value}</p>
+                      </div>
+                    ))}
                   </div>
-                  {learnerAssignment ? (
-                    <AssignmentLearnersPanel key={learnerAssignment.id} assignment={learnerAssignment} />
-                  ) : null}
+                  {courseLearners.learners.length === 0 ? (
+                    <p className="mt-5 rounded-3xl bg-white px-5 py-6 text-center text-sm font-medium text-ink/65">{t("learnersEmpty")}</p>
+                  ) : (
+                    <div className="mt-5 overflow-x-auto rounded-3xl bg-white p-2">
+                      <table className="w-full min-w-[720px] text-left text-sm">
+                        <thead>
+                          <tr className="text-xs uppercase tracking-wide text-ink/45">
+                            <th className="px-3 py-2 font-semibold">{t("colLearner")}</th>
+                            <th className="px-3 py-2 font-semibold">{t("colCourse")}</th>
+                            <th className="px-3 py-2 font-semibold">{t("colCohort")}</th>
+                            <th className="px-3 py-2 font-semibold">{t("filterStatus")}</th>
+                            <th className="px-3 py-2 font-semibold">{t("colProgress")}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {courseLearners.learners.map((learner) => (
+                            <tr key={learner.enrollment_id} className="border-t border-navy/5">
+                              <td className="px-3 py-3">
+                                <span className="block font-semibold text-ink">{learner.user.name}</span>
+                                <span className="block text-xs text-ink/50">{learner.user.email}</span>
+                              </td>
+                              <td className="px-3 py-3 text-ink/75">{learner.course.title ?? "—"}</td>
+                              <td className="px-3 py-3 text-ink/75">{learner.cohort.name}</td>
+                              <td className="px-3 py-3">
+                                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${learner.enrollment_status === "completed" ? "bg-teal-brand/10 text-teal-brand" : "bg-navy/10 text-navy"}`}>
+                                  {learner.enrollment_status === "completed" ? t("filterCompleted") : t("learnersActive")}
+                                </span>
+                              </td>
+                              <td className="px-3 py-3">
+                                <span className="font-bold text-ink">{learner.progress_percent}%</span>
+                                <span className="block text-xs text-ink/50">
+                                  {t("learnersProgressDetail", {
+                                    lessonsDone: learner.lessons_completed,
+                                    lessonsTotal: learner.lessons_total,
+                                    assignmentsDone: learner.assignments_approved,
+                                    assignmentsTotal: learner.assignments_total,
+                                  })}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </>
               )}
             </section>

@@ -211,6 +211,14 @@ export function AccountMenu({
               {roles(currentRole)}
               {currentDetail ? ` · ${currentDetail}` : ""}
             </p>
+            {(() => {
+              const profile = user.role_profiles.find((item) => item.role === currentRole);
+              return profile && ["unverified", "pending", "verified", "confirmed"].includes(profile.verification_status) ? (
+                <p className="mt-0.5 text-xs font-medium text-ink/60">
+                  {dashboard("verification")}: {dashboard(`verificationStatus.${profile.verification_status}`)}
+                </p>
+              ) : null;
+            })()}
           </div>
         </div>
         <Link href={ownProfileHref(user.id)} onClick={() => setOpen(false)} className="mt-2 flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-navy hover:bg-mist">

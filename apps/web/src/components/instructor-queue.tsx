@@ -127,7 +127,7 @@ export function InstructorQueue({
   };
 
   return (
-    <section className="rounded-[1.75rem] bg-white p-6">
+    <section>
       <h2 className="text-xl font-bold text-navy">{t("gradingQueue")}</h2>
       <p className="mt-1 text-sm text-ink/60">{t("gradingSubtitle")}</p>
       {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
@@ -153,7 +153,7 @@ export function InstructorQueue({
       {organizationId !== null && queue === null && !reviewing ? (
         <div className="mt-5 space-y-2" aria-busy="true">
           {[0, 1, 2].map((index) => (
-            <div key={index} className="h-14 animate-pulse rounded-2xl bg-mist" />
+            <div key={index} className="h-14 animate-pulse rounded-2xl bg-white" />
           ))}
         </div>
       ) : null}
@@ -206,11 +206,11 @@ export function InstructorQueue({
           </div>
 
           {queue.submissions.length === 0 ? (
-            <p className="mt-6 rounded-3xl bg-mist px-5 py-6 text-center text-sm font-medium text-ink/65">
+            <p className="mt-6 rounded-3xl bg-white px-5 py-6 text-center text-sm font-medium text-ink/65">
               {tab === "pending" ? t("queueDone") : t("queueEmpty")}
             </p>
           ) : (
-            <div className="mt-4 overflow-x-auto">
+            <div className="mt-4 overflow-x-auto rounded-3xl bg-white p-2">
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead>
                   <tr className="text-xs uppercase tracking-wide text-ink/45">
@@ -285,7 +285,7 @@ export function InstructorQueue({
           <h3 className="mt-1 text-lg font-bold text-ink">{reviewing.assignment?.title}</h3>
 
           <div className="mt-4 grid items-start gap-5 lg:grid-cols-[1fr_360px]">
-            <article className="rounded-3xl bg-mist p-5">
+            <article className="rounded-3xl bg-white p-5">
               <p className="text-sm font-semibold text-ink">{reviewing.user?.name}</p>
               <p className="text-xs text-ink/55">
                 {reviewing.user?.email} · {t("attempt", { version: reviewing.version })}
@@ -299,7 +299,7 @@ export function InstructorQueue({
               {(reviewing.reviews ?? []).length > 0 ? (
                 <div className="mt-4 space-y-2">
                   {(reviewing.reviews ?? []).map((item) => (
-                    <p key={item.id} className="rounded-2xl bg-white p-3 text-sm text-ink/75">
+                    <p key={item.id} className="rounded-2xl bg-mist p-3 text-sm text-ink/75">
                       <span className="font-semibold text-ink">{t(`status.${item.decision === "approved" ? "approved" : "revision_requested"}`)}</span>
                       {item.instructor?.name ? ` · ${item.instructor.name}` : ""}
                       {item.feedback ? <span className="mt-1 block">{item.feedback}</span> : null}
@@ -309,7 +309,7 @@ export function InstructorQueue({
               ) : null}
             </article>
 
-            <div className="rounded-3xl bg-mist p-5">
+            <div className="rounded-3xl bg-white p-5">
               <label htmlFor="review-feedback" className="text-sm font-semibold text-ink">{t("feedbackLabel")}</label>
               <textarea
                 id="review-feedback"
@@ -319,7 +319,7 @@ export function InstructorQueue({
                 rows={4}
                 aria-invalid={Boolean(feedbackError)}
                 aria-describedby="review-feedback-error"
-                className={`mt-2 w-full rounded-2xl bg-white p-3 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2 ${feedbackError ? inputErrorRing : ""}`}
+                className={`mt-2 w-full rounded-2xl bg-mist p-3 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2 ${feedbackError ? inputErrorRing : ""}`}
               />
               <FieldError id="review-feedback-error" message={feedbackError} />
               <div className="flex flex-wrap gap-2">
@@ -327,10 +327,10 @@ export function InstructorQueue({
                   <CheckIcon className="h-4 w-4" />
                   {t("publishAndNext")}
                 </button>
-                <button type="button" onClick={() => review("approved", false)} className="cursor-pointer rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy">
+                <button type="button" onClick={() => review("approved", false)} className="cursor-pointer rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy">
                   {t("approve")}
                 </button>
-                <button type="button" onClick={() => review("revision_requested", true)} className="cursor-pointer rounded-full bg-white px-4 py-2 text-sm font-semibold text-amber-800">
+                <button type="button" onClick={() => review("revision_requested", true)} className="cursor-pointer rounded-full bg-mist px-4 py-2 text-sm font-semibold text-amber-800">
                   {t("requestRevision")}
                 </button>
               </div>

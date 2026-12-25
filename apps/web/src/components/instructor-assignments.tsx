@@ -53,7 +53,7 @@ function AssignmentsSkeleton() {
   return (
     <div className="mt-4 space-y-3" aria-busy="true">
       {[0, 1, 2].map((index) => (
-        <div key={index} className="animate-pulse rounded-3xl bg-mist p-5">
+        <div key={index} className="animate-pulse rounded-3xl bg-white p-5">
           <div className="h-4 w-2/5 rounded-full bg-navy/10" />
           <div className="mt-3 h-3 w-3/5 rounded-full bg-navy/10" />
           <div className="mt-4 flex gap-2">
@@ -99,7 +99,7 @@ export function AssignmentLearnersPanel({ assignment }: { assignment: Instructor
   }, [load]);
 
   return (
-    <div className="mt-4 rounded-3xl bg-mist p-4 sm:p-5">
+    <div className="mt-4 border-t border-navy/10 pt-4">
       {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative min-w-52 flex-1 sm:max-w-72">
@@ -134,7 +134,7 @@ export function AssignmentLearnersPanel({ assignment }: { assignment: Instructor
       </div>
 
       {error ? (
-        <div className="mt-4 rounded-2xl bg-white px-4 py-5 text-center">
+        <div className="mt-4 rounded-2xl bg-mist px-4 py-5 text-center">
           <p className="text-sm font-medium text-ink/70">{t("learnersLoadError")}</p>
           <button type="button" onClick={load} className="mt-3 cursor-pointer rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
             {t("retry")}
@@ -143,13 +143,13 @@ export function AssignmentLearnersPanel({ assignment }: { assignment: Instructor
       ) : learners === null ? (
         <div className="mt-4 space-y-2" aria-busy="true">
           {[0, 1, 2].map((index) => (
-            <div key={index} className="h-12 animate-pulse rounded-2xl bg-white" />
+            <div key={index} className="h-12 animate-pulse rounded-2xl bg-mist" />
           ))}
         </div>
       ) : learners.length === 0 ? (
-        <p className="mt-4 rounded-2xl bg-white px-4 py-5 text-center text-sm font-medium text-ink/65">{t("learnersEmpty")}</p>
+        <p className="mt-4 rounded-2xl bg-mist px-4 py-5 text-center text-sm font-medium text-ink/65">{t("learnersEmpty")}</p>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded-2xl bg-white">
+        <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead>
               <tr className="text-xs uppercase tracking-wide text-ink/45">
@@ -268,7 +268,7 @@ function CohortDeadlinesEditor({
   }
 
   return (
-    <div className="mt-4 rounded-3xl bg-mist p-4 sm:p-5">
+    <div className="mt-4 border-t border-navy/10 pt-4">
       <h4 className="flex items-center gap-1.5 text-sm font-bold text-navy">
         <ClockIcon className="h-4 w-4" /> {t("cohortDeadlines")}
       </h4>
@@ -277,14 +277,14 @@ function CohortDeadlinesEditor({
         {t("dueLabel")}: {formatDateTime(assignment.due_at) ?? t("noDeadline")}
       </p>
       {assignment.cohorts.length === 0 ? (
-        <p className="mt-3 rounded-2xl bg-white px-4 py-4 text-sm text-ink/65">{t("cohortsEmpty")}</p>
+        <p className="mt-3 rounded-2xl bg-mist px-4 py-4 text-sm text-ink/65">{t("cohortsEmpty")}</p>
       ) : (
-        <div className="mt-3 space-y-3">
+        <div className="mt-2 divide-y divide-navy/5">
           {assignment.cohorts.map((cohort) => {
             const override = assignment.cohort_deadlines.find((item) => item.cohort_id === cohort.id);
             const errorId = `cohort-deadline-${assignment.id}-${cohort.id}-error`;
             return (
-              <div key={cohort.id} className="rounded-2xl bg-white p-4">
+              <div key={cohort.id} className="py-3">
                 <div className="flex flex-wrap items-end gap-3">
                   <div className="min-w-44 flex-1">
                     <label htmlFor={`cohort-deadline-${assignment.id}-${cohort.id}`} className="text-sm font-semibold text-ink">
@@ -466,7 +466,7 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
     if (form.maxAttempts.trim() && !/^[1-9]\d*$/.test(form.maxAttempts.trim())) {
       errors.max_attempts = tv("assignmentMaxAttemptsInvalid");
     }
-    if (form.latePolicy !== "allow_late" && form.latePolicy !== "block_late") {
+    if (form.latePolicy !== "allow_late" && form.latePolicy !== "lock_after_due") {
       errors.late_policy = tv("assignmentLatePolicyInvalid");
     }
     return errors;
@@ -552,8 +552,172 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
   const inputClass = (field: string) =>
     `mt-2 w-full rounded-2xl bg-mist px-3 py-2.5 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2 ${fieldErrors[field] ? inputErrorRing : ""}`;
 
+  function renderAssignmentForm() {
+    if (!formTarget) return null;
+    return (
+      <div className={`mt-5 rounded-3xl p-5 ${formTarget === "new" ? "bg-white" : "bg-mist"}`}>
+        <h3 className="text-base font-bold text-ink">
+          {formTarget === "new" ? t("assignmentFormCreateTitle") : t("assignmentFormEditTitle")}
+        </h3>
+        {modules.length === 0 ? (
+          <div className="mt-3 rounded-2xl bg-mist p-4">
+            <p className="text-sm font-semibold text-ink">{t("assignmentNoModules")}</p>
+            <p className="mt-1 text-sm leading-6 text-ink/65">{t("assignmentNoModulesNote")}</p>
+          </div>
+        ) : null}
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <span className="text-sm font-semibold text-ink">{t("fieldModule")}</span>
+            <div className="mt-2">
+              <Select
+                value={form.pathModuleId}
+                ariaLabel={t("fieldModule")}
+                onChange={(value) => {
+                  setForm((current) => ({ ...current, pathModuleId: value }));
+                  setFieldErrors((current) => ({ ...current, path_module_id: null }));
+                }}
+                options={modules.map((module) => ({ value: String(module.id), label: module.label }))}
+              />
+            </div>
+            <FieldError id="assignment-module-error" message={fieldErrors.path_module_id} />
+          </div>
+          <div>
+            <label htmlFor="assignment-title" className="text-sm font-semibold text-ink">{t("fieldAssignmentTitle")}</label>
+            <input
+              id="assignment-title"
+              value={form.title}
+              onChange={(event) => {
+                setForm((current) => ({ ...current, title: event.target.value }));
+                setFieldErrors((current) => ({ ...current, title: null }));
+              }}
+              aria-invalid={Boolean(fieldErrors.title)}
+              aria-describedby="assignment-title-error"
+              className={inputClass("title")}
+            />
+            <FieldError id="assignment-title-error" message={fieldErrors.title} />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="assignment-instructions" className="text-sm font-semibold text-ink">{t("fieldInstructions")}</label>
+            <textarea
+              id="assignment-instructions"
+              value={form.instructions}
+              rows={4}
+              onChange={(event) => {
+                setForm((current) => ({ ...current, instructions: event.target.value }));
+                setFieldErrors((current) => ({ ...current, instructions: null }));
+              }}
+              aria-invalid={Boolean(fieldErrors.instructions)}
+              aria-describedby="assignment-instructions-error"
+              className={inputClass("instructions")}
+            />
+            <FieldError id="assignment-instructions-error" message={fieldErrors.instructions} />
+          </div>
+          <div>
+            <label htmlFor="assignment-due-at" className="text-sm font-semibold text-ink">{t("fieldDueAt")}</label>
+            <input
+              id="assignment-due-at"
+              type="datetime-local"
+              value={form.dueAt}
+              onChange={(event) => {
+                setForm((current) => ({ ...current, dueAt: event.target.value }));
+                setFieldErrors((current) => ({ ...current, due_at: null }));
+              }}
+              aria-invalid={Boolean(fieldErrors.due_at)}
+              aria-describedby="assignment-due-at-error"
+              className={inputClass("due_at")}
+            />
+            <p className="text-xs text-ink/55">{t("fieldDueAtHint")}</p>
+            <FieldError id="assignment-due-at-error" message={fieldErrors.due_at} />
+          </div>
+          <div>
+            <span className="text-sm font-semibold text-ink">{t("fieldLatePolicy")}</span>
+            <div className="mt-2">
+              <Select
+                value={form.latePolicy}
+                ariaLabel={t("fieldLatePolicy")}
+                onChange={(value) => {
+                  setForm((current) => ({ ...current, latePolicy: value as LatePolicy }));
+                  setFieldErrors((current) => ({ ...current, late_policy: null }));
+                }}
+                options={[
+                  { value: "allow_late", label: t("latePolicyAllow") },
+                  { value: "lock_after_due", label: t("latePolicyBlock") },
+                ]}
+              />
+            </div>
+            <FieldError id="assignment-late-policy-error" message={fieldErrors.late_policy} />
+          </div>
+          <div>
+            <label htmlFor="assignment-sort-order" className="text-sm font-semibold text-ink">{t("fieldSortOrder")}</label>
+            <input
+              id="assignment-sort-order"
+              inputMode="numeric"
+              value={form.sortOrder}
+              onChange={(event) => {
+                setForm((current) => ({ ...current, sortOrder: event.target.value }));
+                setFieldErrors((current) => ({ ...current, sort_order: null }));
+              }}
+              aria-invalid={Boolean(fieldErrors.sort_order)}
+              aria-describedby="assignment-sort-order-error"
+              className={inputClass("sort_order")}
+            />
+            <FieldError id="assignment-sort-order-error" message={fieldErrors.sort_order} />
+          </div>
+          <div>
+            <label htmlFor="assignment-max-attempts" className="text-sm font-semibold text-ink">{t("fieldMaxAttempts")}</label>
+            <input
+              id="assignment-max-attempts"
+              inputMode="numeric"
+              value={form.maxAttempts}
+              onChange={(event) => {
+                setForm((current) => ({ ...current, maxAttempts: event.target.value }));
+                setFieldErrors((current) => ({ ...current, max_attempts: null }));
+              }}
+              aria-invalid={Boolean(fieldErrors.max_attempts)}
+              aria-describedby="assignment-max-attempts-error"
+              className={inputClass("max_attempts")}
+            />
+            <p className="text-xs text-ink/55">{t("fieldMaxAttemptsHint")}</p>
+            <FieldError id="assignment-max-attempts-error" message={fieldErrors.max_attempts} />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-mist p-4">
+              <input
+                type="checkbox"
+                checked={form.required}
+                onChange={(event) => setForm((current) => ({ ...current, required: event.target.checked }))}
+                className="mt-0.5 h-4 w-4 accent-[#16265c]"
+              />
+              <span>
+                <span className="block text-sm font-semibold text-ink">{t("fieldRequired")}</span>
+                <span className="mt-0.5 block text-sm text-ink/60">{t("fieldRequiredHint")}</span>
+              </span>
+            </label>
+          </div>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={saving || modules.length === 0}
+            onClick={saveForm}
+            className="cursor-pointer rounded-full bg-navy px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {t("saveAssignment")}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFormTarget(null)}
+            className="cursor-pointer rounded-full bg-mist px-5 py-2.5 text-sm font-semibold text-navy"
+          >
+            {t("cancel")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <section className="rounded-[1.75rem] bg-white p-5 sm:p-6" aria-label={t("assignmentsTitle")}>
+    <section aria-label={t("assignmentsTitle")}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-xl font-bold text-navy">{t("assignmentsTitle")}</h2>
@@ -596,169 +760,10 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
         />
       </div>
 
-      {formTarget ? (
-        <div className="mt-5 rounded-3xl bg-mist p-5">
-          <h3 className="text-base font-bold text-ink">
-            {formTarget === "new" ? t("assignmentFormCreateTitle") : t("assignmentFormEditTitle")}
-          </h3>
-          {modules.length === 0 ? (
-            <div className="mt-3 rounded-2xl bg-white p-4">
-              <p className="text-sm font-semibold text-ink">{t("assignmentNoModules")}</p>
-              <p className="mt-1 text-sm leading-6 text-ink/65">{t("assignmentNoModulesNote")}</p>
-            </div>
-          ) : null}
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <div>
-              <span className="text-sm font-semibold text-ink">{t("fieldModule")}</span>
-              <div className="mt-2">
-                <Select
-                  value={form.pathModuleId}
-                  ariaLabel={t("fieldModule")}
-                  onChange={(value) => {
-                    setForm((current) => ({ ...current, pathModuleId: value }));
-                    setFieldErrors((current) => ({ ...current, path_module_id: null }));
-                  }}
-                  options={modules.map((module) => ({ value: String(module.id), label: module.label }))}
-                />
-              </div>
-              <FieldError id="assignment-module-error" message={fieldErrors.path_module_id} />
-            </div>
-            <div>
-              <label htmlFor="assignment-title" className="text-sm font-semibold text-ink">{t("fieldAssignmentTitle")}</label>
-              <input
-                id="assignment-title"
-                value={form.title}
-                onChange={(event) => {
-                  setForm((current) => ({ ...current, title: event.target.value }));
-                  setFieldErrors((current) => ({ ...current, title: null }));
-                }}
-                aria-invalid={Boolean(fieldErrors.title)}
-                aria-describedby="assignment-title-error"
-                className={`${inputClass("title")} bg-white`}
-              />
-              <FieldError id="assignment-title-error" message={fieldErrors.title} />
-            </div>
-            <div className="sm:col-span-2">
-              <label htmlFor="assignment-instructions" className="text-sm font-semibold text-ink">{t("fieldInstructions")}</label>
-              <textarea
-                id="assignment-instructions"
-                value={form.instructions}
-                rows={4}
-                onChange={(event) => {
-                  setForm((current) => ({ ...current, instructions: event.target.value }));
-                  setFieldErrors((current) => ({ ...current, instructions: null }));
-                }}
-                aria-invalid={Boolean(fieldErrors.instructions)}
-                aria-describedby="assignment-instructions-error"
-                className={`${inputClass("instructions")} bg-white`}
-              />
-              <FieldError id="assignment-instructions-error" message={fieldErrors.instructions} />
-            </div>
-            <div>
-              <label htmlFor="assignment-due-at" className="text-sm font-semibold text-ink">{t("fieldDueAt")}</label>
-              <input
-                id="assignment-due-at"
-                type="datetime-local"
-                value={form.dueAt}
-                onChange={(event) => {
-                  setForm((current) => ({ ...current, dueAt: event.target.value }));
-                  setFieldErrors((current) => ({ ...current, due_at: null }));
-                }}
-                aria-invalid={Boolean(fieldErrors.due_at)}
-                aria-describedby="assignment-due-at-error"
-                className={`${inputClass("due_at")} bg-white`}
-              />
-              <p className="text-xs text-ink/55">{t("fieldDueAtHint")}</p>
-              <FieldError id="assignment-due-at-error" message={fieldErrors.due_at} />
-            </div>
-            <div>
-              <span className="text-sm font-semibold text-ink">{t("fieldLatePolicy")}</span>
-              <div className="mt-2">
-                <Select
-                  value={form.latePolicy}
-                  ariaLabel={t("fieldLatePolicy")}
-                  onChange={(value) => {
-                    setForm((current) => ({ ...current, latePolicy: value as LatePolicy }));
-                    setFieldErrors((current) => ({ ...current, late_policy: null }));
-                  }}
-                  options={[
-                    { value: "allow_late", label: t("latePolicyAllow") },
-                    { value: "block_late", label: t("latePolicyBlock") },
-                  ]}
-                />
-              </div>
-              <FieldError id="assignment-late-policy-error" message={fieldErrors.late_policy} />
-            </div>
-            <div>
-              <label htmlFor="assignment-sort-order" className="text-sm font-semibold text-ink">{t("fieldSortOrder")}</label>
-              <input
-                id="assignment-sort-order"
-                inputMode="numeric"
-                value={form.sortOrder}
-                onChange={(event) => {
-                  setForm((current) => ({ ...current, sortOrder: event.target.value }));
-                  setFieldErrors((current) => ({ ...current, sort_order: null }));
-                }}
-                aria-invalid={Boolean(fieldErrors.sort_order)}
-                aria-describedby="assignment-sort-order-error"
-                className={`${inputClass("sort_order")} bg-white`}
-              />
-              <FieldError id="assignment-sort-order-error" message={fieldErrors.sort_order} />
-            </div>
-            <div>
-              <label htmlFor="assignment-max-attempts" className="text-sm font-semibold text-ink">{t("fieldMaxAttempts")}</label>
-              <input
-                id="assignment-max-attempts"
-                inputMode="numeric"
-                value={form.maxAttempts}
-                onChange={(event) => {
-                  setForm((current) => ({ ...current, maxAttempts: event.target.value }));
-                  setFieldErrors((current) => ({ ...current, max_attempts: null }));
-                }}
-                aria-invalid={Boolean(fieldErrors.max_attempts)}
-                aria-describedby="assignment-max-attempts-error"
-                className={`${inputClass("max_attempts")} bg-white`}
-              />
-              <p className="text-xs text-ink/55">{t("fieldMaxAttemptsHint")}</p>
-              <FieldError id="assignment-max-attempts-error" message={fieldErrors.max_attempts} />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-white p-4">
-                <input
-                  type="checkbox"
-                  checked={form.required}
-                  onChange={(event) => setForm((current) => ({ ...current, required: event.target.checked }))}
-                  className="mt-0.5 h-4 w-4 accent-[#16265c]"
-                />
-                <span>
-                  <span className="block text-sm font-semibold text-ink">{t("fieldRequired")}</span>
-                  <span className="mt-0.5 block text-sm text-ink/60">{t("fieldRequiredHint")}</span>
-                </span>
-              </label>
-            </div>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={saving || modules.length === 0}
-              onClick={saveForm}
-              className="cursor-pointer rounded-full bg-navy px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {t("saveAssignment")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setFormTarget(null)}
-              className="cursor-pointer rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-navy"
-            >
-              {t("cancel")}
-            </button>
-          </div>
-        </div>
-      ) : null}
+      {formTarget === "new" ? renderAssignmentForm() : null}
 
       {loadError ? (
-        <div className="mt-5 rounded-3xl bg-mist px-5 py-6 text-center">
+        <div className="mt-5 rounded-3xl bg-white px-5 py-6 text-center">
           <p className="text-sm font-medium text-ink/70">{t("assignmentsLoadError")}</p>
           <button type="button" onClick={load} className="mt-3 cursor-pointer rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
             {t("retry")}
@@ -767,7 +772,7 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
       ) : assignments === null ? (
         <AssignmentsSkeleton />
       ) : grouped.length === 0 ? (
-        <p className="mt-5 rounded-3xl bg-mist px-5 py-6 text-center text-sm font-medium text-ink/65">{t("assignmentsEmpty")}</p>
+        <p className="mt-5 rounded-3xl bg-white px-5 py-6 text-center text-sm font-medium text-ink/65">{t("assignmentsEmpty")}</p>
       ) : (
         grouped.map(([courseTitle, items]) => (
           <div key={courseTitle} className="mt-6">
@@ -776,7 +781,7 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
               {items.map((assignment) => {
                 const manage = assignment.can_manage ?? canManage;
                 return (
-                  <article key={assignment.id} className="rounded-3xl bg-mist p-5">
+                  <article key={assignment.id} className="rounded-3xl bg-white p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="flex flex-wrap items-center gap-2">
@@ -794,7 +799,7 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
                             <ClockIcon className="h-4 w-4" />
                             {t("dueLabel")}: {formatDateTime(assignment.due_at) ?? t("noDeadline")}
                           </span>
-                          <span>{assignment.late_policy === "block_late" ? t("latePolicyBlock") : t("latePolicyAllow")}</span>
+                          <span>{assignment.late_policy === "lock_after_due" ? t("latePolicyBlock") : t("latePolicyAllow")}</span>
                           <span>
                             {assignment.max_attempts === null
                               ? t("unlimitedAttempts")
@@ -810,7 +815,7 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
                       <button
                         type="button"
                         onClick={() => setLearnersFor(learnersFor === assignment.id ? null : assignment.id)}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy"
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy"
                       >
                         <UsersIcon className="h-4 w-4" />
                         {learnersFor === assignment.id ? t("hideLearners") : t("viewLearners")}
@@ -820,14 +825,14 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
                           <button
                             type="button"
                             onClick={() => openEdit(assignment)}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy"
                           >
                             <PencilIcon className="h-4 w-4" /> {t("assignmentEdit")}
                           </button>
                           <button
                             type="button"
                             onClick={() => setDeadlinesFor(deadlinesFor === assignment.id ? null : assignment.id)}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy"
                           >
                             <ClockIcon className="h-4 w-4" /> {t("cohortDeadlines")}
                           </button>
@@ -837,7 +842,7 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
                             </button>
                           ) : null}
                           {assignment.status === "published" ? (
-                            <button type="button" onClick={() => transition(assignment, "archive")} className="cursor-pointer rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy">
+                            <button type="button" onClick={() => transition(assignment, "archive")} className="cursor-pointer rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy">
                               {t("assignmentArchive")}
                             </button>
                           ) : null}
@@ -847,17 +852,18 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
                             </button>
                           ) : null}
                           {assignment.submissions_count === 0 ? (
-                            <button type="button" onClick={() => setDeleteTarget(assignment)} className="cursor-pointer rounded-full bg-white px-4 py-2 text-sm font-semibold text-red-700">
+                            <button type="button" onClick={() => setDeleteTarget(assignment)} className="cursor-pointer rounded-full bg-mist px-4 py-2 text-sm font-semibold text-red-700">
                               {t("assignmentDelete")}
                             </button>
                           ) : (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-medium text-ink/50">
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-mist px-4 py-2 text-sm font-medium text-ink/50">
                               <FileIcon className="h-4 w-4" /> {t("assignmentDeleteBlocked")}
                             </span>
                           )}
                         </>
                       ) : null}
                     </div>
+                    {formTarget !== "new" && formTarget?.id === assignment.id ? renderAssignmentForm() : null}
                     {deadlinesFor === assignment.id && manage ? (
                       <CohortDeadlinesEditor
                         key={assignment.id}

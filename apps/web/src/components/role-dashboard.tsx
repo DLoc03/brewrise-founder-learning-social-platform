@@ -169,13 +169,8 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
 
   return (
     <main className="mx-auto max-w-7xl px-3 pb-6 pt-2 sm:px-6 sm:pb-8">
-      {profile && (["unverified", "pending", "verified", "confirmed"].includes(profile.verification_status) || profile.current_gate) ? (
+      {profile?.current_gate ? (
         <p className="flex flex-wrap gap-2 text-xs font-semibold">
-          {["unverified", "pending", "verified", "confirmed"].includes(profile.verification_status) ? (
-            <span className="rounded-full bg-white px-3 py-1 text-teal-brand">
-              {t("verification")}: {t(`verificationStatus.${profile.verification_status}`)}
-            </span>
-          ) : null}
           {profile.current_gate &&
           ["starting", "founder_ready", "verified", "building", "funded"].includes(profile.current_gate) ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-navy">
@@ -225,7 +220,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
             <SectionHeader
               icon={<BookIcon className="h-5 w-5 text-navy" />}
               title={learning("myCourses")}
-              href="/learning/my"
+              href="/learning/my?from=learning-space"
               actionLabel={learning("exploreAll")}
             />
             {enrollments.length === 0 ? (
@@ -233,7 +228,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
             ) : (
               <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {enrollments.slice(0, 3).map((enrollment) => (
-                  <EnrollmentCard key={enrollment.id} enrollment={enrollment} />
+                  <EnrollmentCard key={enrollment.id} enrollment={enrollment} source="learning-space" />
                 ))}
               </div>
             )}
@@ -242,7 +237,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
             <SectionHeader
               icon={<FlagIcon className="h-5 w-5 text-navy" />}
               title={t("suggestedPaths")}
-              href="/learning/explore"
+              href="/learning/explore?from=learning-space"
               actionLabel={learning("exploreAll")}
             />
             {suggestedPaths.length === 0 ? (
@@ -250,7 +245,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
             ) : (
               <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {suggestedPaths.map((path) => (
-                  <PathCard key={path.id} path={path} canEnroll={false} />
+                  <PathCard key={path.id} path={path} canEnroll={false} source="learning-space" />
                 ))}
               </div>
             )}
@@ -259,7 +254,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
             <SectionHeader icon={<FlagIcon className="h-5 w-5 text-navy" />} title={t("journey")} />
             <div className="mt-4 rounded-[1.75rem] bg-white p-6">
               <p className="text-sm text-ink/70">{t("journeyComing")}</p>
-              <Link href={ownProfileHref(user.id)} className="mt-4 inline-flex items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
+              <Link href={`${ownProfileHref(user.id)}?from=learning-space`} className="mt-4 inline-flex items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
                 <UserIcon className="h-4 w-4" />
                 {nav("profile")}
               </Link>
@@ -280,7 +275,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
             <SectionHeader
               icon={<RocketIcon className="h-5 w-5 text-navy" />}
               title={t("invitedProjects")}
-              href="/projects"
+              href="/projects?from=mentor-space"
               actionLabel={learning("exploreAll")}
             />
             {!projects || projects.invited_to_mentor.length === 0 ? (
@@ -291,7 +286,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
                   <article key={project.id} className="rounded-[1.75rem] bg-white p-5">
                     <h3 className="text-lg font-bold text-ink">{project.name}</h3>
                     <p className="mt-1 text-sm leading-6 text-ink/70">{project.summary}</p>
-                    <Link href="/projects" className="mt-4 inline-flex items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
+                    <Link href="/projects?from=mentor-space" className="mt-4 inline-flex items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
                       {t("openProjects")}
                       <ArrowRightIcon className="h-4 w-4" />
                     </Link>
@@ -312,7 +307,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
             <SectionHeader
               icon={<RocketIcon className="h-5 w-5 text-navy" />}
               title={t("founderReadyProjects")}
-              href="/projects"
+              href="/projects?from=investor-space"
               actionLabel={learning("exploreAll")}
             />
             {!projects || projects.public_founder_ready.length === 0 ? (

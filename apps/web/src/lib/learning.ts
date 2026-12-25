@@ -1,6 +1,6 @@
 import { throwIfFailed } from "./api-error";
 export type Lesson = { id: number; title: string; content: string | null; sort_order: number };
-export type LatePolicy = "allow_late" | "block_late";
+export type LatePolicy = "allow_late" | "lock_after_due";
 export type AssignmentStatus = "draft" | "published" | "archived";
 export type Assignment = {
   id: number;
@@ -111,6 +111,24 @@ export type AssignmentInput = {
   due_at: string | null;
   late_policy: LatePolicy;
   max_attempts: number | null;
+};
+export type CourseLearner = {
+  enrollment_id: number;
+  user: { id: number; name: string; email: string };
+  course: { id: number; title: string | null };
+  cohort: { id: number; name: string };
+  enrollment_status: string;
+  progress_percent: number;
+  lessons_completed: number;
+  lessons_total: number;
+  assignments_approved: number;
+  assignments_total: number;
+  completed: boolean;
+};
+export type CourseLearnersPayload = {
+  courses: Array<{ id: number; title: string; cohorts: Array<{ id: number; name: string; status: string }> }>;
+  learners: CourseLearner[];
+  counts: { total: number; active: number; completed: number };
 };
 export type AssignmentLearner = {
   enrollment_id: number;
@@ -271,4 +289,21 @@ export async function fetchAssignmentLearners(
     `/api/instructor/assignments/${assignmentId}/learners${query ? `?${query}` : ""}`,
   );
   return Array.isArray(data?.learners) ? data.learners : [];
+}
+
+export async function fetchCourseLearners(
+  filters: { search?: string; courseId?: string; cohortId?: string; status?: string } = {},
+): Promise<CourseLearnersPayload> {
+  const params = new URLSearchParams();
+  if (filters.search) params.set("search", filters.search);
+  if (filters.courseId) params.set("learning_path_id", filters.courseId);
+  if (filters.cohortId) params.set("cohort_id", filters.cohortId);
+  if (filters.status) params.set("status", filters.status);
+  const query = params.toString();
+  const data = await request<CourseLearnersPayload>(`/api/instructor/learners${query ? `?${query}` : ""}`);
+  return {
+    courses: Array.isArray(data?.courses) ? data.courses : [],
+    learners: Array.isArray(data?.learners) ? data.learners : [],
+    counts: data?.counts ?? { total: 0, active: 0, completed: 0 },
+  };
 }

@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
 import type { Enrollment, LearningPath } from "@/lib/learning";
+import { withSource, type NavigationSource } from "@/lib/navigation-context";
 import { ArrowRightIcon, BuildingIcon, CheckIcon, FlagIcon, LayersIcon, PlayIcon, TagIcon } from "./icons";
 import { ConfirmDialog, ExploreLink, btnPrimary, linkButton } from "./ui";
 
@@ -39,7 +40,7 @@ export function SectionHeader({
   );
 }
 
-export function EnrollmentCard({ enrollment }: { enrollment: Enrollment }) {
+export function EnrollmentCard({ enrollment, source }: { enrollment: Enrollment; source?: NavigationSource }) {
   const t = useTranslations("learning");
   const path = enrollment.cohort.learning_path;
   return (
@@ -66,7 +67,7 @@ export function EnrollmentCard({ enrollment }: { enrollment: Enrollment }) {
             : ""}
       </p>
       <Link
-        href={`/learning/${enrollment.id}`}
+        href={withSource(`/learning/${enrollment.id}`, source)}
         className="mt-4 inline-flex w-fit items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white"
       >
         {enrollment.progress.completed ? <CheckIcon className="h-4 w-4" /> : <ArrowRightIcon className="h-4 w-4" />}
@@ -82,12 +83,14 @@ export function PathCard({
   enrollmentId,
   canEnroll,
   onEnroll,
+  source,
 }: {
   path: LearningPath;
   enrolled?: boolean;
   enrollmentId?: number;
   canEnroll: boolean;
   onEnroll?: (cohortId: number) => void;
+  source?: NavigationSource;
 }) {
   const t = useTranslations("learning");
   const gateLabel = useGateLabel();
@@ -101,7 +104,7 @@ export function PathCard({
         {path.organization.name}
       </p>
       <h3 className="mt-2 text-lg font-bold text-ink">
-        <Link href={`/learning/path/${path.id}`} className="underline-offset-4 hover:underline">
+        <Link href={withSource(`/learning/path/${path.id}`, source)} className="underline-offset-4 hover:underline">
           {path.title}
         </Link>
       </h3>
@@ -132,7 +135,7 @@ export function PathCard({
               {t("alreadyEnrolled")}
             </span>
             {enrollmentId ? (
-              <Link href={`/learning/${enrollmentId}`} className={btnPrimary}>
+              <Link href={withSource(`/learning/${enrollmentId}`, source)} className={btnPrimary}>
                 <PlayIcon className="h-4 w-4" />
                 {t("enterCourse")}
               </Link>
@@ -144,7 +147,7 @@ export function PathCard({
             {t("quickEnroll")}
           </button>
         ) : null}
-        <Link href={`/learning/path/${path.id}`} className={linkButton}>
+        <Link href={withSource(`/learning/path/${path.id}`, source)} className={linkButton}>
           {t("viewDetails")}
           <ArrowRightIcon className="h-4 w-4" />
         </Link>

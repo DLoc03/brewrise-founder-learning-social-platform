@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Link } from "@/i18n/navigation";
+import { SOURCE_TARGETS, parseSource } from "@/lib/navigation-context";
 import { ArrowLeftIcon, CompassIcon, SearchIcon } from "@/components/icons";
 import { PathCard, SectionHeader, useGateLabel } from "@/components/learning-cards";
 import { Select, linkButton } from "@/components/ui";
@@ -21,6 +22,8 @@ function ExplorePaths() {
   const t = useTranslations("learning");
   const gateLabel = useGateLabel();
   const searchParams = useSearchParams();
+  const source = parseSource(searchParams.get("from"));
+  const backTarget = source ? SOURCE_TARGETS[source] : { href: "/learning", labelKey: "backToHub" };
   const cached = readPageCache<{ user: CurrentUser | null; paths: LearningPath[]; enrollmentByPath: Map<number, number> }>("learning-explore");
   const [user, setUser] = useState<CurrentUser | null>(cached?.user ?? null);
   const [paths, setPaths] = useState<LearningPath[]>(cached?.paths ?? []);
@@ -88,9 +91,9 @@ function ExplorePaths() {
 
   return (
     <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">
-      <Link href="/learning" className={linkButton}>
+      <Link href={backTarget.href} className={linkButton}>
         <ArrowLeftIcon className="h-4 w-4" />
-        {t("backToHub")}
+        {t(backTarget.labelKey)}
       </Link>
       <h1 className="mt-3 flex items-center gap-3 text-2xl font-bold text-ink sm:text-3xl">
         <span className="grid h-11 w-11 place-items-center rounded-2xl bg-navy text-white"><CompassIcon className="h-6 w-6" /></span>
@@ -103,7 +106,7 @@ function ExplorePaths() {
         <SectionHeader icon={<SparkIcon className="h-5 w-5 text-navy" />} title={t("curatedTitle")} />
         <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {curated.map((path) => (
-            <PathCard key={path.id} path={path} enrolled={enrollmentByPath.has(path.id)} enrollmentId={enrollmentByPath.get(path.id)} canEnroll={Boolean(user)} onEnroll={handleEnroll} />
+            <PathCard key={path.id} path={path} enrolled={enrollmentByPath.has(path.id)} enrollmentId={enrollmentByPath.get(path.id)} canEnroll={Boolean(user)} onEnroll={handleEnroll} source={source ?? undefined} />
           ))}
         </div>
       </section>
@@ -142,7 +145,7 @@ function ExplorePaths() {
       ) : (
         <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {visible.map((path) => (
-            <PathCard key={path.id} path={path} enrolled={enrollmentByPath.has(path.id)} enrollmentId={enrollmentByPath.get(path.id)} canEnroll={Boolean(user)} onEnroll={handleEnroll} />
+            <PathCard key={path.id} path={path} enrolled={enrollmentByPath.has(path.id)} enrollmentId={enrollmentByPath.get(path.id)} canEnroll={Boolean(user)} onEnroll={handleEnroll} source={source ?? undefined} />
           ))}
         </div>
       )}
