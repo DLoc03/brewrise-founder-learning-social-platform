@@ -35,7 +35,10 @@
     "switchRole": "Chuyển vai trò",
     "switchRoleDesc": "Chọn vai trò và tổ chức muốn làm việc",
     "administration": "Quản trị",
-    "administrationDesc": "Phê duyệt, quy định, kiểm duyệt và nhật ký kiểm toán"
+    "administrationDesc": "Phê duyệt, quy định, kiểm duyệt và nhật ký kiểm toán",
+    "quickSearchPlaceholder": "Tìm nhanh menu, trang…",
+    "quickSearchLabel": "Tìm nhanh tới menu hoặc trang",
+    "quickSearchEmpty": "Không có menu hoặc trang nào khớp."
   },
   "home": {
     "title": "Học làm founder, dựa trên bằng chứng",

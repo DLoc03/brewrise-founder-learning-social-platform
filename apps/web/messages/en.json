@@ -35,7 +35,10 @@
     "switchRole": "Switch role",
     "switchRoleDesc": "Choose the role and organization to work in",
     "administration": "Administration",
-    "administrationDesc": "Approvals, rules, moderation and audit log"
+    "administrationDesc": "Approvals, rules, moderation and audit log",
+    "quickSearchPlaceholder": "Quick search menus, pages…",
+    "quickSearchLabel": "Quick search to a menu or page",
+    "quickSearchEmpty": "No menu or page matches."
   },
   "home": {
     "title": "Founder learning, backed by evidence",

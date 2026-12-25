@@ -25,6 +25,7 @@ import { Toast } from "./feedback";
 import {
   ArrowLeftIcon,
   BookIcon,
+  BuildingIcon,
   ChartIcon,
   ChevronDownIcon,
   FileIcon,
@@ -32,7 +33,8 @@ import {
   UsersIcon,
 } from "./icons";
 import { LanguageSwitcher } from "./language-switcher";
-import { RoleAvatar, RoleIcon, contextRoleKey, isRoleKey, roleDashboardHref, type RoleKey } from "./role-avatar";
+import { QuickSearch, type QuickSearchItem } from "./quick-search";
+import { RoleIcon, contextRoleKey, isRoleKey, roleDashboardHref, type RoleKey } from "./role-avatar";
 
 /** Role spaces a user can open; the common personal page is not a menu entry. */
 export function heldRoleSpaces(user: CurrentUser): RoleKey[] {
@@ -56,10 +58,16 @@ const TEACHING_SECTION_ICONS: Record<TeachingSection, ReactNode> = {
 
 /**
  * Protected layout (docs/UI_GUIDELINES.md, Layout layers): role-only
- * management spaces under /me/{role}. Exactly ONE sidebar — grouped,
- * collapsible menu hierarchy holding the role spaces and, for the
- * teaching/organization space, its sections (Overview, My courses,
- * Assignments, Grading queue, Learners). There is no second inner
+ * management spaces under /me/{role}. Alibaba-style centered frame:
+ * sidebar and content share one max-width container on the mist
+ * background — the sidebar never hugs the viewport edge while narrow
+ * content floats in the middle. Exactly ONE sidebar, sticky inside
+ * the container so navigation never drifts away; grouped menus open
+ * as flyout panels to the right on hover/click instead of expanding
+ * downward and pushing content. Groups hold the role spaces and, for
+ * the teaching/organization space, its sections (Overview, My
+ * courses, Assignments, Grading queue, Learners). On mobile the
+ * sidebar becomes a horizontal scrolling menu row. No second inner
  * sidebar and no title topbar repeating what the sidebar already
  * names; the slim top strip carries only language + account actions.
  * Organization scope comes from the acting context chosen in the
@@ -85,15 +93,13 @@ export function SpaceShell({
 }) {
   const t = useTranslations("dashboard");
   const nav = useTranslations("nav");
-  const roles = useTranslations("roles");
   const learning = useTranslations("learning");
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [toast, setToast] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [spacesOpen, setSpacesOpen] = useState(true);
-  const [teachingOpen, setTeachingOpen] = useState(true);
+  const [openGroup, setOpenGroup] = useState<"spaces" | "teaching" | null>(null);
   const [section, setSection] = useState<TeachingSection>("overview");
 
   useEffect(() => {
@@ -181,6 +187,10 @@ export function SpaceShell({
                 </Link>
               ))}
             </nav>
+            <QuickSearch
+              className="hidden w-64 shrink-0 lg:block xl:w-80"
+              items={commonNav.map((item) => ({ label: item.label, href: item.href }))}
+            />
             <span className="hidden shrink-0 md:block">
               <LanguageSwitcher compact />
             </span>
@@ -250,8 +260,29 @@ export function SpaceShell({
     `flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-2xl px-3.5 py-2.5 text-sm font-semibold lg:w-full ${
       active ? "bg-white text-navy" : "text-white/80 hover:bg-white/10 hover:text-white"
     }`;
-  const groupHeaderClass =
-    "flex min-h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-2xl px-3.5 py-2 text-xs font-bold uppercase tracking-wide text-white/55 hover:bg-white/10 hover:text-white lg:w-full";
+  // Flyout panel items: on mobile they sit inline in the horizontal
+  // menu row (navy surface); on desktop they live in the white flyout
+  // panel, so their colours flip at lg.
+  const panelItemClass = (active: boolean) =>
+    `flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-2xl px-3.5 py-2.5 text-left text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 lg:w-full lg:whitespace-normal ${
+      active
+        ? "bg-white text-navy lg:bg-navy lg:text-white"
+        : "text-white/80 hover:bg-white/10 hover:text-white lg:text-navy lg:hover:bg-mist lg:hover:text-navy"
+    }`;
+  const groupHeaderClass = (open: boolean) =>
+    `flex min-h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-2xl px-3.5 py-2 text-sm font-semibold lg:w-full ${
+      open ? "bg-white/15 text-white" : "text-white/85 hover:bg-white/10 hover:text-white"
+    }`;
+  // Flyout wrapper: `contents` on mobile so group header + items join
+  // the horizontal menu row; a positioned anchor on desktop.
+  const flyoutPanelClass = (open: boolean) =>
+    `contents lg:absolute lg:left-full lg:top-0 lg:z-30 lg:block lg:w-64 lg:pl-3 lg:transition-all lg:duration-150 ${
+      open
+        ? "lg:visible lg:translate-x-0 lg:opacity-100"
+        : "lg:pointer-events-none lg:invisible lg:-translate-x-1 lg:opacity-0"
+    }`;
+  const flyoutCardClass =
+    "contents lg:block lg:max-h-[70dvh] lg:overflow-y-auto lg:rounded-3xl lg:bg-white lg:p-2 lg:shadow-[0_24px_60px_-24px_rgb(11_34_57/0.35)] lg:ring-1 lg:ring-navy/10";
 
   const teachingSectionLabel: Record<TeachingSection, string> = {
     overview: learning("workspaceTabOverview"),
@@ -261,115 +292,191 @@ export function SpaceShell({
     learners: learning("workspaceTabLearners"),
   };
 
+  const quickItems: QuickSearchItem[] = [
+    ...(inTeachingSpace
+      ? TEACHING_SECTIONS.map((item) => ({
+          label: teachingSectionLabel[item],
+          desc: t(`spaceName.${routeRole}`),
+          icon: TEACHING_SECTION_ICONS[item],
+          onSelect: () => selectTeachingSection(item),
+        }))
+      : []),
+    ...spaces
+      .filter((role) => role !== routeRole)
+      .map((role) => ({
+        label: t(`spaceName.${role}`),
+        desc: t("mySpaces"),
+        icon: <RoleIcon role={role} className="h-5 w-5" />,
+        onSelect: () => void openSpace(role),
+      })),
+    { label: nav("learning"), desc: nav("learningDesc"), href: "/learning", icon: <BookIcon className="h-5 w-5" /> },
+    { label: nav("projects"), desc: nav("projectsDesc"), href: "/projects", icon: <ChartIcon className="h-5 w-5" /> },
+    { label: nav("switchRole"), desc: nav("switchRoleDesc"), href: "/me/switch", icon: <UsersIcon className="h-5 w-5" /> },
+    { label: t("backToPlatform"), href: "/", icon: <ArrowLeftIcon className="h-5 w-5" /> },
+  ];
+
   return (
-    <div className="min-h-dvh bg-mist lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)]">
+    <div className="min-h-dvh bg-mist">
       {toast ? (
         <Toast title={t("toastSpaceOpenFailedTitle")} message={t("toastSpaceOpenFailedMessage")} tone="error" onClose={() => setToast(false)} />
       ) : null}
-      <aside className="bg-navy text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">
-        <div className="flex items-center gap-3 px-4 pb-1 pt-4 lg:px-5 lg:pt-6">
-          <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white font-heading text-lg font-bold text-navy">
-            Br
-            <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-brand" />
-          </span>
-          <span className="truncate font-heading text-base font-bold">{nav("dashboard")}</span>
-        </div>
-        {displayName ? (
-          <div className="mx-4 mt-3 hidden items-center gap-3 rounded-2xl bg-white/10 px-3.5 py-3 lg:flex">
-            <RoleAvatar role={actingRole} label={roles(actingRole)} />
+      {/* Alibaba-style centered frame: header, sidebar, and content
+          share one max-width container on the mist background. */}
+      <div className="mx-auto w-full max-w-[90rem] px-3 pb-[env(safe-area-inset-bottom)] sm:px-5 lg:px-6">
+        {/* Protected header: brand, current space + organization,
+            quick-search shortcuts, language, avatar. The sidebar
+            below carries navigation only — nothing is named twice. */}
+        <header className="sticky top-3 z-30 mt-3 flex min-h-16 items-center gap-3 rounded-3xl bg-white px-4 py-2 shadow-sm ring-1 ring-navy/5">
+          <Link href="/" className="flex min-w-0 shrink items-center gap-3" aria-label={nav("dashboard")}>
+            <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-navy font-heading text-lg font-bold text-white">
+              Br
+              <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-brand" />
+            </span>
             <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold">{displayName}</span>
-              <span className="block truncate text-xs text-white/65">
-                {roles(actingRole)}
-                {actingOrgName ? ` · ${actingOrgName}` : ""}
+              <span className="block truncate font-heading text-base font-bold text-ink">{t(`spaceName.${routeRole}`)}</span>
+              <span className="flex items-center gap-1 truncate text-xs font-medium text-ink/55">
+                {actingOrgName ? (
+                  <>
+                    <BuildingIcon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{actingOrgName}</span>
+                  </>
+                ) : (
+                  <span className="truncate">
+                    {nav("dashboard")}
+                    {displayName ? ` · ${displayName}` : ""}
+                  </span>
+                )}
               </span>
             </span>
-          </div>
-        ) : null}
-        <nav
-          aria-label={nav("dashboard")}
-          className="scroll-area scroll-area-light flex gap-1 overflow-x-auto px-3 py-3 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:px-4"
-        >
-          {/* Group: the role spaces this account holds. */}
-          <button
-            type="button"
-            aria-expanded={spacesOpen}
-            onClick={() => setSpacesOpen((open) => !open)}
-            className={groupHeaderClass}
-          >
-            <span className="flex-1 text-left">{t("mySpaces")}</span>
-            <ChevronDownIcon className={`h-4 w-4 shrink-0 transition-transform ${spacesOpen ? "" : "-rotate-90"}`} />
-          </button>
-          {spacesOpen
-            ? spaces.map((role) => (
-                <button
-                  key={role}
-                  type="button"
-                  disabled={busy}
-                  aria-current={routeRole === role ? "page" : undefined}
-                  onClick={() => openSpace(role)}
-                  className={`${itemClass(routeRole === role)} cursor-pointer text-left disabled:cursor-not-allowed disabled:opacity-60`}
-                >
-                  <RoleIcon role={role} className="h-5 w-5 shrink-0" />
-                  <span className="truncate">{t(`spaceName.${role}`)}</span>
-                </button>
-              ))
-            : null}
-
-          {/* Group: sections of the current teaching/organization space,
-              merged into this one sidebar — no inner second sidebar. */}
-          {inTeachingSpace ? (
-            <>
-              <button
-                type="button"
-                aria-expanded={teachingOpen}
-                onClick={() => setTeachingOpen((open) => !open)}
-                className={`${groupHeaderClass} lg:mt-3`}
-              >
-                <span className="flex-1 text-left">{t(`spaceName.${routeRole}`)}</span>
-                <ChevronDownIcon className={`h-4 w-4 shrink-0 transition-transform ${teachingOpen ? "" : "-rotate-90"}`} />
-              </button>
-              {teachingOpen
-                ? TEACHING_SECTIONS.map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      aria-current={section === item ? "page" : undefined}
-                      onClick={() => selectTeachingSection(item)}
-                      className={`${itemClass(section === item)} cursor-pointer text-left lg:pl-6`}
-                    >
-                      {TEACHING_SECTION_ICONS[item]}
-                      <span className="truncate">{teachingSectionLabel[item]}</span>
-                    </button>
-                  ))
-                : null}
-            </>
-          ) : null}
-
-          <Link href="/me/switch" className={`${itemClass(false)} lg:mt-3`}>
-            <UsersIcon className="h-5 w-5 shrink-0" />
-            {nav("switchRole")}
           </Link>
-        </nav>
-        {/* Compact footer: one main menu back to the platform. */}
-        <div className="hidden border-t border-white/10 px-4 py-3 lg:block">
-          <Link href="/" className={itemClass(false)}>
-            <ArrowLeftIcon className="h-5 w-5 shrink-0" />
-            {t("backToPlatform")}
-          </Link>
-        </div>
-      </aside>
-      <div className="min-w-0">
-        {/* Actions only — space, role, and organization are named once,
-            in the sidebar, never repeated here. */}
-        <header className="sticky top-0 z-20 flex min-h-14 items-center justify-end gap-3 bg-mist/95 px-3 py-2 backdrop-blur sm:px-6">
-          <span className="hidden shrink-0 md:block">
+          <QuickSearch items={quickItems} className="ml-auto hidden w-72 shrink-0 md:block xl:w-96" />
+          <span className="ml-auto hidden shrink-0 md:ml-0 lg:block">
             <LanguageSwitcher compact />
           </span>
           <AccountMenu initialSnapshot={initialSnapshot} sessionHint={sessionHint} />
         </header>
-        <div className="pb-[env(safe-area-inset-bottom)]">{children}</div>
+
+        <div className="lg:grid lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:items-start lg:gap-5 xl:grid-cols-[16rem_minmax(0,1fr)] xl:gap-6">
+          {/* One sticky sidebar inside the container; grouped menus
+              fly out to the right instead of pushing content down. */}
+          <aside className="mt-3 rounded-3xl bg-navy text-white lg:sticky lg:top-[6.25rem] lg:my-5 lg:flex lg:h-[calc(100dvh-7.75rem)] lg:flex-col lg:rounded-[1.75rem]">
+            <nav
+              aria-label={nav("dashboard")}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setOpenGroup(null);
+              }}
+              className="scroll-area scroll-area-light flex gap-1 overflow-x-auto px-3 py-3 lg:flex-col lg:overflow-visible lg:px-3 lg:py-4"
+            >
+              <div
+                className="contents lg:relative lg:block"
+                onMouseEnter={() => setOpenGroup("spaces")}
+                onMouseLeave={() => setOpenGroup((open) => (open === "spaces" ? null : open))}
+              >
+                <button
+                  type="button"
+                  aria-haspopup="true"
+                  aria-expanded={openGroup === "spaces"}
+                  onClick={() => setOpenGroup((open) => (open === "spaces" ? null : "spaces"))}
+                  className={groupHeaderClass(openGroup === "spaces")}
+                >
+                  <DashboardGlyph />
+                  <span className="flex-1 text-left">{t("mySpaces")}</span>
+                  <ChevronDownIcon className="h-4 w-4 shrink-0 -rotate-90" />
+                </button>
+                <div className={flyoutPanelClass(openGroup === "spaces")}>
+                  <div className={flyoutCardClass}>
+                    <p className="hidden px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-ink/45 lg:block">{t("mySpaces")}</p>
+                    {spaces.map((role) => (
+                      <button
+                        key={role}
+                        type="button"
+                        disabled={busy}
+                        aria-current={routeRole === role ? "page" : undefined}
+                        onClick={() => {
+                          setOpenGroup(null);
+                          void openSpace(role);
+                        }}
+                        className={panelItemClass(routeRole === role)}
+                      >
+                        <RoleIcon role={role} className="h-5 w-5 shrink-0" />
+                        <span className="truncate">{t(`spaceName.${role}`)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {inTeachingSpace ? (
+                <div
+                  className="contents lg:relative lg:block"
+                  onMouseEnter={() => setOpenGroup("teaching")}
+                  onMouseLeave={() => setOpenGroup((open) => (open === "teaching" ? null : open))}
+                >
+                  <button
+                    type="button"
+                    aria-haspopup="true"
+                    aria-expanded={openGroup === "teaching"}
+                    onClick={() => setOpenGroup((open) => (open === "teaching" ? null : "teaching"))}
+                    className={groupHeaderClass(openGroup === "teaching")}
+                  >
+                    <GraduationIcon className="h-5 w-5 shrink-0" />
+                    <span className="min-w-0 flex-1 text-left">
+                      <span className="block truncate">{t(`spaceName.${routeRole}`)}</span>
+                      <span className="hidden truncate text-xs font-medium text-white/60 lg:block">{teachingSectionLabel[section]}</span>
+                    </span>
+                    <ChevronDownIcon className="h-4 w-4 shrink-0 -rotate-90" />
+                  </button>
+                  <div className={flyoutPanelClass(openGroup === "teaching")}>
+                    <div className={flyoutCardClass}>
+                      <p className="hidden px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-ink/45 lg:block">
+                        {t(`spaceName.${routeRole}`)}
+                      </p>
+                      {TEACHING_SECTIONS.map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          aria-current={section === item ? "page" : undefined}
+                          onClick={() => {
+                            setOpenGroup(null);
+                            selectTeachingSection(item);
+                          }}
+                          className={panelItemClass(section === item)}
+                        >
+                          {TEACHING_SECTION_ICONS[item]}
+                          <span className="truncate">{teachingSectionLabel[item]}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              <Link href="/me/switch" className={itemClass(false)}>
+                <UsersIcon className="h-5 w-5 shrink-0" />
+                {nav("switchRole")}
+              </Link>
+            </nav>
+            {/* Compact footer: one main menu back to the platform. */}
+            <div className="mt-auto hidden border-t border-white/10 px-3 py-3 lg:block">
+              <Link href="/" className={itemClass(false)}>
+                <ArrowLeftIcon className="h-5 w-5 shrink-0" />
+                {t("backToPlatform")}
+              </Link>
+            </div>
+          </aside>
+          <div className="min-w-0">{children}</div>
+        </div>
       </div>
     </div>
+  );
+}
+
+function DashboardGlyph() {
+  return (
+    <span className="grid shrink-0 grid-cols-2 gap-0.5" aria-hidden>
+      {Array.from({ length: 4 }).map((_, i) => (
+        <span key={i} className="h-1.5 w-1.5 rounded-[3px] bg-current" />
+      ))}
+    </span>
   );
 }

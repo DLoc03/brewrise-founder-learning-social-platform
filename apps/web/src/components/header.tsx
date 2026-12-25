@@ -4,6 +4,8 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { AccountMenu } from "./account-menu";
+import { LanguageSwitcher } from "./language-switcher";
+import { QuickSearch } from "./quick-search";
 import { useOwnProfileHref } from "./use-own-profile";
 import type { UserSnapshot } from "@/lib/auth";
 import { useDismiss } from "./ui";
@@ -70,7 +72,18 @@ export function Header({ initialSnapshot = null, sessionHint = false }: { initia
             ),
           )}
         </nav>
-        <div ref={menuRef} className="relative ml-auto hidden shrink-0 md:block">
+        <QuickSearch
+          className="ml-auto hidden w-64 shrink-0 lg:block xl:w-80"
+          items={[
+            ...groups.flatMap((group) =>
+              group.items
+                .filter((item) => item.href)
+                .map((item) => ({ label: item.label, desc: item.desc, href: item.href as string, icon: <item.Icon className="h-5 w-5" /> })),
+            ),
+            { label: t("createProject"), desc: t("createProjectDesc"), href: "/projects", icon: <PlusIcon className="h-5 w-5" /> },
+          ]}
+        />
+        <div ref={menuRef} className="relative ml-auto hidden shrink-0 md:block lg:ml-0">
           <button type="button" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-mist text-navy" aria-label={t("menu")}>
             <span className="grid grid-cols-3 gap-0.5" aria-hidden>
               {Array.from({ length: 9 }).map((_, i) => (
@@ -138,6 +151,9 @@ export function Header({ initialSnapshot = null, sessionHint = false }: { initia
           </div>
           ) : null}
         </div>
+        <span className="hidden shrink-0 lg:block">
+          <LanguageSwitcher compact />
+        </span>
         <AccountMenu initialSnapshot={initialSnapshot} sessionHint={sessionHint} />
       </div>
     </header>
