@@ -45,7 +45,10 @@ export function Header({ initialSnapshot = null, sessionHint = false }: { initia
   const availableGroups = groups
     .map((group) => ({ ...group, items: group.items.filter((item) => isAuthenticated || !item.private) }))
     .filter((group) => group.items.length > 0);
-  const needle = query.trim().toLowerCase();
+  // Quick menu search belongs to Private/Protected surfaces only:
+  // guests on Public pages never see it (neither the header box nor
+  // the mega menu's in-menu search), so no query can filter for them.
+  const needle = isAuthenticated ? query.trim().toLowerCase() : "";
   const visible = availableGroups
     .map((group) => ({ ...group, items: group.items.filter((item) => !needle || `${item.label} ${item.desc}`.toLowerCase().includes(needle)) }))
     .filter((group) => group.items.length > 0);
@@ -76,19 +79,19 @@ export function Header({ initialSnapshot = null, sessionHint = false }: { initia
             ),
           )}
         </nav>
-        <QuickSearch
-          className="ml-auto hidden w-56 shrink-0 lg:block xl:w-72"
-          items={[
-            ...availableGroups.flatMap((group) =>
-              group.items
-                .filter((item) => item.href)
-                .map((item) => ({ label: item.label, desc: item.desc, href: item.href as string, icon: <item.Icon className="h-5 w-5" /> })),
-            ),
-            ...(isAuthenticated
-              ? [{ label: t("createProject"), desc: t("createProjectDesc"), href: "/projects", icon: <PlusIcon className="h-5 w-5" /> }]
-              : []),
-          ]}
-        />
+        {isAuthenticated ? (
+          <QuickSearch
+            className="ml-auto hidden w-56 shrink-0 lg:block xl:w-72"
+            items={[
+              ...availableGroups.flatMap((group) =>
+                group.items
+                  .filter((item) => item.href)
+                  .map((item) => ({ label: item.label, desc: item.desc, href: item.href as string, icon: <item.Icon className="h-5 w-5" /> })),
+              ),
+              { label: t("createProject"), desc: t("createProjectDesc"), href: "/projects", icon: <PlusIcon className="h-5 w-5" /> },
+            ]}
+          />
+        ) : null}
         <div ref={menuRef} className="relative ml-auto hidden shrink-0 md:block lg:ml-0">
           <button type="button" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-mist text-navy" aria-label={t("menu")}>
             <span className="grid grid-cols-3 gap-0.5" aria-hidden>
@@ -98,42 +101,52 @@ export function Header({ initialSnapshot = null, sessionHint = false }: { initia
             </span>
           </button>
           {menuOpen ? (
-          <div className={`fixed inset-x-3 top-[4rem] grid max-h-[calc(100dvh-5.5rem)] gap-5 overflow-y-auto rounded-[1.75rem] bg-white p-4 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:max-h-none sm:w-[min(44rem,calc(100vw-2rem))] sm:overflow-visible sm:p-5 ${isAuthenticated ? "md:grid-cols-[1fr_15rem]" : "md:w-[min(28rem,calc(100vw-2rem))]"}`}>
-            <div>
-              <label className="flex items-center gap-2 rounded-full bg-mist px-3.5 py-2.5 text-ink/50">
-                <SearchIcon className="h-4 w-4 shrink-0" />
-                <input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={t("menuSearchPlaceholder")}
-                  className="w-full border-0 bg-transparent text-sm text-ink outline-none placeholder:text-ink/45"
-                />
-              </label>
-              <div className="scroll-area mt-2 max-h-[70vh] overflow-y-auto pr-1">
+          // Compact mega menu: sized to fit one screen without
+          // scrolling (44px rows, one-line descriptions, clear
+          // groups). The outer max-height + scroll is only a safety
+          // net for very short viewports, with bottom padding so
+          // the last item is never cut off.
+          <div className={`scroll-area fixed inset-x-3 top-[4rem] grid max-h-[calc(100dvh-5rem)] gap-3 overflow-y-auto overscroll-contain rounded-3xl bg-white p-3.5 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[min(38rem,calc(100vw-2rem))] ${isAuthenticated ? "md:grid-cols-[minmax(0,1fr)_11.5rem]" : "md:w-[min(22rem,calc(100vw-2rem))]"}`}>
+            <div className="min-w-0">
+              {isAuthenticated ? (
+                <label className="flex items-center gap-2 rounded-full bg-mist px-3 py-2 text-ink/50">
+                  <SearchIcon className="h-4 w-4 shrink-0" />
+                  <input
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder={t("menuSearchPlaceholder")}
+                    className="w-full border-0 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink/45"
+                  />
+                </label>
+              ) : null}
+              <div>
+                {visible.length === 0 ? (
+                  <p className="px-2 py-3 text-[13px] text-ink/60">{t("quickSearchEmpty")}</p>
+                ) : null}
                 {visible.map((group) => (
-                  <div key={group.title} className="mt-2">
-                    <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-ink/45">{group.title}</p>
+                  <div key={group.title}>
+                    <p className="px-2 pb-0.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wide text-ink/45">{group.title}</p>
                     {group.items.map((item) => {
                       const body = (
                         <>
-                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-mist text-navy">
-                            <item.Icon className="h-5 w-5" />
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-mist text-navy">
+                            <item.Icon className="h-[18px] w-[18px]" />
                           </span>
                           <span className="min-w-0">
-                            <span className="flex items-center gap-2 text-sm font-semibold text-ink">
+                            <span className="flex items-center gap-2 text-[13px] font-semibold leading-5 text-ink">
                               {item.label}
-                              {!item.href ? <span className="rounded-full bg-mist px-2 py-0.5 text-[11px] font-semibold text-ink/55">{t("comingSoon")}</span> : null}
+                              {!item.href ? <span className="rounded-full bg-mist px-1.5 py-px text-[10px] font-semibold text-ink/55">{t("comingSoon")}</span> : null}
                             </span>
-                            <span className="mt-0.5 block text-xs leading-5 text-ink/60">{item.desc}</span>
+                            <span title={item.desc} className="block truncate text-[11px] leading-4 text-ink/60">{item.desc}</span>
                           </span>
                         </>
                       );
                       return item.href ? (
-                        <Link key={item.label} href={item.href} onClick={() => setMenuOpen(false)} className="flex items-start gap-3 rounded-2xl px-2 py-2.5 hover:bg-mist">
+                        <Link key={item.label} href={item.href} onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center gap-2.5 rounded-2xl px-2 py-1 hover:bg-mist">
                           {body}
                         </Link>
                       ) : (
-                        <div key={item.label} className="flex items-start gap-3 rounded-2xl px-2 py-2.5 opacity-80">
+                        <div key={item.label} className="flex min-h-11 items-center gap-2.5 rounded-2xl px-2 py-1 opacity-80">
                           {body}
                         </div>
                       );
@@ -143,15 +156,15 @@ export function Header({ initialSnapshot = null, sessionHint = false }: { initia
               </div>
             </div>
             {isAuthenticated ? (
-            <div className="rounded-3xl bg-mist p-4">
-              <p className="px-1 text-xs font-semibold uppercase tracking-wide text-navy">{t("create")}</p>
-              <Link href="/projects" onClick={() => setMenuOpen(false)} className="mt-2 flex items-start gap-2.5 rounded-2xl bg-mist p-3 hover:bg-navy/5">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-navy text-white">
-                  <PlusIcon className="h-5 w-5" />
+            <div className="rounded-2xl bg-mist p-3">
+              <p className="px-1 text-[11px] font-semibold uppercase tracking-wide text-navy">{t("create")}</p>
+              <Link href="/projects" onClick={() => setMenuOpen(false)} className="mt-1.5 flex items-start gap-2.5 rounded-2xl p-2 hover:bg-navy/5">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-navy text-white">
+                  <PlusIcon className="h-[18px] w-[18px]" />
                 </span>
-                <span>
-                  <span className="block text-sm font-semibold text-ink">{t("createProject")}</span>
-                  <span className="mt-0.5 block text-xs leading-5 text-ink/60">{t("createProjectDesc")}</span>
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-semibold leading-5 text-ink">{t("createProject")}</span>
+                  <span className="block text-[11px] leading-4 text-ink/60">{t("createProjectDesc")}</span>
                 </span>
               </Link>
             </div>
