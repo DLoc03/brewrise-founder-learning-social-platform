@@ -498,9 +498,9 @@ export function ProjectsShell({ copy }: { copy: ProjectsShellCopy }) {
 }
 
 /**
- * /me and /me/{role}: the management eyebrow, role avatar and role name
- * are known from the route, so they render for real; only the account
- * data regions skeleton.
+ * Role space (/me/{role}) inside the Brewrise Space shell: the space
+ * eyebrow, role avatar and role name are known from the route, so they
+ * render for real; only the account data regions skeleton.
  */
 export function DashboardShell({
   role,
@@ -513,7 +513,7 @@ export function DashboardShell({
 }) {
   return (
     <Shell>
-      <div className="flex min-h-[8.5rem] flex-wrap items-center gap-4 rounded-[1.75rem] bg-white p-5 sm:p-6">
+      <div className="flex flex-wrap items-center gap-4">
         {role && roleLabel ? (
           <RoleAvatar role={role} size="lg" label={roleLabel} />
         ) : (
@@ -527,20 +527,14 @@ export function DashboardShell({
           </h1>
           <DelayedSkeleton>
             <div aria-hidden>
-              <SkelBar className="mt-3 h-3.5 w-56 max-w-full" />
-              <SkelBar className="mt-2.5 h-5 w-40 max-w-full" />
+              <SkelBar className="mt-2.5 h-4 w-56 max-w-full" />
             </div>
           </DelayedSkeleton>
         </div>
       </div>
       <DelayedSkeleton>
-        <div className="mt-5 flex min-h-10 flex-wrap gap-2" aria-hidden>
-          <SkelBar className="h-10 w-28" />
-          <SkelBar className="h-10 w-32" />
-          <SkelBar className="h-10 w-24" />
-        </div>
         <div className="mt-8 grid gap-4 sm:grid-cols-3" aria-hidden>
-          {Array.from({ length: 3 }, (_, index) => (
+          {[0, 1, 2].map((index) => (
             <div key={index} className="min-h-[6.25rem] rounded-[1.75rem] bg-white p-5">
               <SkelBar className="h-3 w-24" />
               <SkelBar className="mt-3 h-7 w-14" />

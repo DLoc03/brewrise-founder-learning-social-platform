@@ -3,8 +3,7 @@ import { cookies } from "next/headers";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { notFound } from "next/navigation";
-import { Header } from "@/components/header";
-import { MobileAppBar } from "@/components/mobile-app-bar";
+import { PlatformChrome } from "@/components/platform-chrome";
 import { Providers } from "@/components/providers";
 import { routing } from "@/i18n/routing";
 import { rootMetadata } from "@/lib/metadata";
@@ -42,9 +41,9 @@ export default async function LocaleLayout({ children, params }: { children: Rea
       <body>
         <NextIntlClientProvider>
           <Providers>
-            <Header initialSnapshot={initialSnapshot} sessionHint={sessionHint} />
-            <div className="pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
-            <MobileAppBar initialSnapshot={initialSnapshot} />
+            <PlatformChrome initialSnapshot={initialSnapshot} sessionHint={sessionHint}>
+              {children}
+            </PlatformChrome>
           </Providers>
         </NextIntlClientProvider>
       </body>

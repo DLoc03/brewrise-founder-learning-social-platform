@@ -13,8 +13,8 @@ export function Header({ initialSnapshot = null, sessionHint = false }: { initia
   const t = useTranslations("nav");
   const brand = useTranslations("brand");
   const [query, setQuery] = useState("");
-  // Hồ sơ = public profile (/profile/{own id}, /me fallback while the id
-  // is unknown); Trang quản trị của tôi = management dashboard (/me).
+  // Hồ sơ = public profile; Không gian Brewrise (/me) is the separate
+  // role-space workspace with its own shell, entered via /me.
   const profileHref = useOwnProfileHref(initialSnapshot);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useDismiss(menuOpen, () => setMenuOpen(false));

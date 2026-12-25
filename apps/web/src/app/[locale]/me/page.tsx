@@ -1,5 +1,5 @@
-import { RoleDashboard } from "@/components/role-dashboard";
+import { SpaceEntry } from "@/components/space-entry";
 
-export default function MyDashboardPage() {
-  return <RoleDashboard role="personal" />;
+export default function BrewriseSpaceEntryPage() {
+  return <SpaceEntry />;
 }

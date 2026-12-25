@@ -2,7 +2,8 @@
 
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { switchContext, type CurrentUser } from "@/lib/auth";
+import type { CurrentUser } from "@/lib/auth";
+import { Link } from "@/i18n/navigation";
 import {
   fetchInstructorAssignments,
   fetchInstructorQueue,
@@ -10,7 +11,7 @@ import {
   type InstructorAssignment,
 } from "@/lib/learning";
 import { Toast } from "./feedback";
-import { BookIcon, BuildingIcon, ChartIcon, FileIcon, GraduationIcon, UsersIcon } from "./icons";
+import { ArrowRightIcon, BookIcon, BuildingIcon, ChartIcon, FileIcon, GraduationIcon, UsersIcon } from "./icons";
 import { AssignmentLearnersPanel, AssignmentStatusBadge, InstructorAssignments, formatDateTime } from "./instructor-assignments";
 import { InstructorQueue } from "./instructor-queue";
 import { Select } from "./ui";
@@ -34,15 +35,15 @@ function StatSkeleton() {
 }
 
 /**
- * Instructor workspace: one job per section — Overview, My courses,
- * Assignments, Grading queue, Learners. Sidebar on desktop, horizontally
- * scrolling tabs on mobile. Organization scope is chosen once here and
- * shared by every section; organization admins get a view-only workspace.
+ * Teaching space sections: one job per section — Overview, My courses,
+ * Assignments, Grading queue, Learners. The organization scope is the
+ * acting context already chosen in the role/organization switcher; this
+ * workspace shows exactly that organization and never re-offers
+ * organization switching. Organization admins get a view-only space.
  */
 export function InstructorWorkspace({ user }: { user: CurrentUser }) {
   const t = useTranslations("learning");
   const [tab, setTab] = useState<WorkspaceTab>("overview");
-  const [organizationId, setOrganizationId] = useState<number | null>(null);
   const [assignments, setAssignments] = useState<InstructorAssignment[] | null>(null);
   const [queueCourses, setQueueCourses] = useState<GradingQueue["courses"]>([]);
   const [loadError, setLoadError] = useState(false);
@@ -50,22 +51,29 @@ export function InstructorWorkspace({ user }: { user: CurrentUser }) {
   const [toast, setToast] = useState<{ title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null>(null);
 
   const organizations = useMemo<OrgOption[]>(() => {
-    const map = new Map<number, OrgOption>();
+    const map = new Map<string, OrgOption>();
     for (const membership of user.organization_memberships) {
       if (membership.membership_role !== "instructor" && membership.membership_role !== "organization_admin") continue;
-      const existing = map.get(membership.organization_id);
-      if (!existing || membership.membership_role === "instructor") {
-        map.set(membership.organization_id, {
-          organizationId: membership.organization_id,
-          name: membership.organization.name,
-          role: membership.membership_role as OrgOption["role"],
-        });
-      }
+      map.set(`${membership.organization_id}:${membership.membership_role}`, {
+        organizationId: membership.organization_id,
+        name: membership.organization.name,
+        role: membership.membership_role as OrgOption["role"],
+      });
     }
     return [...map.values()];
   }, [user]);
 
-  const selectedOrg = organizations.find((org) => org.organizationId === organizationId) ?? null;
+  // Organization scope is the acting context from the switcher — shown
+  // here, never re-chosen here. A context that does not match an
+  // instructor/organization-admin membership opens nothing.
+  const acting = user.acting_context;
+  const selectedOrg =
+    acting.type === "organization"
+      ? (organizations.find(
+          (org) => org.organizationId === acting.organization_id && org.role === acting.membership_role,
+        ) ?? null)
+      : null;
+  const organizationId = selectedOrg?.organizationId ?? null;
   const isInstructor = selectedOrg?.role === "instructor";
 
   const load = useCallback(async () => {
@@ -99,15 +107,6 @@ export function InstructorWorkspace({ user }: { user: CurrentUser }) {
   }, [organizationId, load]);
 
   if (organizations.length === 0) return null;
-
-  async function openOrganization(org: OrgOption) {
-    try {
-      await switchContext({ type: "organization", organization_id: org.organizationId, membership_role: org.role });
-      setOrganizationId(org.organizationId);
-    } catch {
-      setToast({ title: t("toastQueueOpenFailedTitle"), message: t("toastQueueOpenFailedMessage"), tone: "error" });
-    }
-  }
 
   const tabLabel: Record<WorkspaceTab, string> = {
     overview: t("workspaceTabOverview"),
@@ -168,25 +167,17 @@ export function InstructorWorkspace({ user }: { user: CurrentUser }) {
       <p className="mt-1 text-sm text-ink/60">{t("workspaceSubtitle")}</p>
       {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        {organizations.map((org) => (
-          <button
-            key={org.organizationId}
-            type="button"
-            onClick={() => openOrganization(org)}
-            aria-pressed={organizationId === org.organizationId}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold ${
-              organizationId === org.organizationId ? "bg-navy text-white" : "bg-white text-navy"
-            }`}
-          >
+      {selectedOrg ? (
+        <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink/65">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 font-semibold text-navy">
             <BuildingIcon className="h-4 w-4" />
-            {org.name}
-          </button>
-        ))}
-        {selectedOrg && !isInstructor ? (
-          <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-navy">{t("workspaceViewOnly")}</span>
-        ) : null}
-      </div>
+            {selectedOrg.name}
+          </span>
+          {!isInstructor ? (
+            <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-navy">{t("workspaceViewOnly")}</span>
+          ) : null}
+        </p>
+      ) : null}
 
       <div className="mt-5 grid items-start gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav
@@ -211,7 +202,16 @@ export function InstructorWorkspace({ user }: { user: CurrentUser }) {
 
         <div className="min-w-0">
           {organizationId === null ? (
-            <p className="rounded-[1.75rem] bg-white p-6 text-sm text-ink/70">{t("workspaceSelectOrganization")}</p>
+            <section className="rounded-[1.75rem] bg-white p-6">
+              <p className="text-sm leading-6 text-ink/70">{t("workspaceSelectOrganization")}</p>
+              <Link
+                href="/me/switch/instructor"
+                className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white"
+              >
+                {t("workspaceChooseOrganization")}
+                <ArrowRightIcon className="h-4 w-4" />
+              </Link>
+            </section>
           ) : tab === "assignments" ? (
             <InstructorAssignments key={organizationId} canManageHint={isInstructor} />
           ) : tab === "queue" ? (
