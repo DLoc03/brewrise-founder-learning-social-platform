@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export type PageKey =
   | "home" | "learning" | "myCourses" | "explore" | "pathDetail" | "course"
-  | "projects" | "me" | "role" | "login" | "register" | "profile";
+  | "projects" | "me" | "role" | "login" | "register" | "profile" | "admin";
 
 const COPY: Record<"en" | "vi", Record<PageKey, { title: string; description: string }>> = {
   en: {
@@ -13,11 +13,12 @@ const COPY: Record<"en" | "vi", Record<PageKey, { title: string; description: st
     pathDetail: { title: "Learning path", description: "Curriculum, instructors, cohort, attainable gate and the evidence this path creates." },
     course: { title: "Course workspace", description: "Lessons, assignments and progress for your enrolled cohort." },
     projects: { title: "Projects & Pitch", description: "Build project evidence, receive mentor feedback and reach the Founder-ready gate." },
-    me: { title: "My dashboard", description: "Your roles, courses, projects and founder journey in one place." },
-    role: { title: "Role dashboard", description: "Track the data that belongs to this role: courses, projects, portfolio or organization." },
+    me: { title: "Brewrise Space", description: "Your role spaces on Brewrise: learning, teaching, mentoring and investing." },
+    role: { title: "Role space", description: "The workspace for this role: courses, projects, portfolio or organization." },
     login: { title: "Log in", description: "Log in to Brewrise to continue learning and building founder evidence." },
     register: { title: "Create account", description: "Join Brewrise as a learner and start a structured founder path." },
     profile: { title: "Profile", description: "Roles, badges, projects and an evidence-backed journey on Brewrise." },
+    admin: { title: "Administration", description: "Approvals, platform rules, moderation and the audit trail." },
   },
   vi: {
     home: { title: "Brewrise — Học làm founder, dựa trên bằng chứng", description: "Lộ trình học founder có cấu trúc, phản hồi mentor, cổng giai đoạn và kết nối nhà đầu tư trên một nền tảng dựa trên bằng chứng." },
@@ -27,11 +28,12 @@ const COPY: Record<"en" | "vi", Record<PageKey, { title: string; description: st
     pathDetail: { title: "Chi tiết lộ trình", description: "Chương trình học, giảng viên, cohort, cổng đạt được và bằng chứng lộ trình tạo ra." },
     course: { title: "Không gian khóa học", description: "Bài học, bài tập và tiến độ của cohort đã ghi danh." },
     projects: { title: "Dự án & Pitch", description: "Xây bằng chứng dự án, nhận phản hồi mentor và đạt cổng Sẵn sàng gọi vốn." },
-    me: { title: "Trang quản trị của tôi", description: "Vai trò, khóa học, dự án và hành trình founder của bạn ở một nơi." },
-    role: { title: "Trang quản trị vai trò", description: "Theo dõi dữ kiện thuộc vai trò này: khóa học, dự án, danh mục đầu tư hoặc tổ chức." },
+    me: { title: "Không gian Brewrise", description: "Không gian theo vai trò trên Brewrise: học tập, giảng dạy, mentor và đầu tư." },
+    role: { title: "Không gian vai trò", description: "Không gian làm việc của vai trò này: khóa học, dự án, danh mục đầu tư hoặc tổ chức." },
     login: { title: "Đăng nhập", description: "Đăng nhập Brewrise để học tiếp và xây bằng chứng founder." },
     register: { title: "Tạo tài khoản", description: "Tham gia Brewrise với vai trò người học và bắt đầu lộ trình founder có cấu trúc." },
     profile: { title: "Hồ sơ", description: "Vai trò, badge, dự án và hành trình dựa trên bằng chứng trên Brewrise." },
+    admin: { title: "Quản trị", description: "Phê duyệt, quy định nền tảng, kiểm duyệt và nhật ký kiểm toán." },
   },
 };
 

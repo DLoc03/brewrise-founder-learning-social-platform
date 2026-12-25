@@ -6,7 +6,8 @@ import { readPageCache, writePageCache } from "@/lib/page-cache";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
-import { CheckIcon, FlagIcon, PlusIcon, ShieldIcon } from "@/components/icons";
+import { ArrowLeftIcon, CheckIcon, FlagIcon, PlusIcon, ShieldIcon } from "@/components/icons";
+import { SOURCE_TARGETS, useNavigationSource } from "@/lib/navigation-context";
 import { fetchMe, type CurrentUser } from "@/lib/auth";
 import { InvestorPipeline } from "@/components/investor-pipeline";
 import { FieldError, Toast, inputErrorRing } from "@/components/feedback";
@@ -20,6 +21,8 @@ const PROFILE_FIELDS = ["problem", "target_customer", "solution", "business_mode
 
 export default function ProjectsPage() {
   const t = useTranslations("projects");
+  const learningT = useTranslations("learning");
+  const source = useNavigationSource();
   const tv = useTranslations("validation");
   const cached = readPageCache<{ user: CurrentUser | null; lists: ProjectLists | null; selected: Project | null }>("projects");
   const [user, setUser] = useState<CurrentUser | null>(cached?.user ?? null);
@@ -147,6 +150,12 @@ export default function ProjectsPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">
+      {source ? (
+        <Link href={SOURCE_TARGETS[source].href} className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy">
+          <ArrowLeftIcon className="h-4 w-4" />
+          {learningT(SOURCE_TARGETS[source].labelKey)}
+        </Link>
+      ) : null}
       <h1 className="text-2xl font-bold text-ink sm:text-3xl">{t("title")}</h1>
       <p className="mt-1 text-sm text-ink/60">{t("subtitle")}</p>
       {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}

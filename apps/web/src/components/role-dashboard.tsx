@@ -13,11 +13,13 @@ import {
 } from "@/lib/auth";
 import { fetchMyLearning, fetchPaths, type Enrollment, type LearningPath } from "@/lib/learning";
 import { fetchProjects, type ProjectLists } from "@/lib/projects";
-import { ArrowRightIcon, AwardIcon, BookIcon, BuildingIcon, ChartIcon, FlagIcon, PlayIcon, RocketIcon, ShieldIcon, UserIcon, UsersIcon } from "./icons";
-import { InstructorQueue } from "./instructor-queue";
+import { ArrowRightIcon, AwardIcon, BookIcon, BuildingIcon, FlagIcon, PlayIcon, RocketIcon, ShieldIcon, UserIcon } from "./icons";
+import { InstructorWorkspace } from "./instructor-workspace";
 import { InvestorPipeline } from "./investor-pipeline";
-import { EnrollmentCard, SectionHeader } from "./learning-cards";
-import { RoleAvatar, RoleIcon, membershipRoleKey, type RoleKey } from "./role-avatar";
+import { EnrollmentCard, PathCard, SectionHeader } from "./learning-cards";
+import { RoleAvatar, membershipRoleKey, roleDashboardHref, type RoleKey } from "./role-avatar";
+import { directEntry, needsOrganizationPicker, organizationPickerHref, roleGroups } from "@/lib/role-groups";
+import { useRouter } from "@/i18n/navigation";
 import { DashboardShell } from "./skeletons";
 import { ownProfileHref } from "@/lib/profile";
 
@@ -71,6 +73,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
   const [members, setMembers] = useState<Record<number, OrganizationMember[]>>({});
   const [toast, setToast] = useState<{ title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null>(null);
   const [loaded, setLoaded] = useState(Boolean(dashboardCache));
+  const router = useRouter();
 
   const refresh = useCallback(async () => {
     const me = await fetchMe();
@@ -116,14 +119,47 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
   const hasRole = mine.includes(role);
   const profile = user.role_profiles.find((item) => item.role === role);
   const completed = enrollments.filter((item) => item.progress.completed).length;
-  const instructorOrgs = user.organization_memberships.filter((item) => item.membership_role === "instructor");
-  const adminOrgs = user.organization_memberships.filter((item) => item.membership_role === "organization_admin");
-  const instructorPaths = paths.filter((path) => instructorOrgs.some((item) => item.organization_id === path.organization.id));
+  const adminOrgs = user.organization_memberships.filter(
+    (item) =>
+      item.membership_role === "organization_admin" &&
+      user.acting_context.type === "organization" &&
+      item.organization_id === user.acting_context.organization_id,
+  );
+  const actingOrgId = user.acting_context.type === "organization" ? user.acting_context.organization_id : null;
+  // Teaching/organization spaces show exactly the organization chosen in
+  // the switcher; other organizations never leak into this space.
+  const suggestedPaths = paths
+    .filter((path) => !enrollments.some((item) => item.cohort.learning_path.id === path.id))
+    .slice(0, 3);
 
-  async function loadMembers(organizationId: number, asPlatform: boolean) {
+  const currentUser = user;
+  async function openSpace(target: RoleKey) {
+    const group = roleGroups(currentUser).find((item) => item.role === target);
+    if (!group) return;
+    const activeOrg = group.organizations.find(
+      (entry) => JSON.stringify(entry.context) === JSON.stringify(currentUser.acting_context),
+    );
+    if (needsOrganizationPicker(group) && !activeOrg) {
+      router.push(organizationPickerHref(target));
+      return;
+    }
+    const entry = activeOrg ?? directEntry(group);
+    if (entry && JSON.stringify(entry.context) !== JSON.stringify(currentUser.acting_context)) {
+      try {
+        await switchContext(entry.context);
+      } catch {
+        setToast({ title: t("toastSpaceOpenFailedTitle"), message: t("toastSpaceOpenFailedMessage"), tone: "error" });
+        return;
+      }
+    }
+    router.push(roleDashboardHref(target));
+    router.refresh();
+  }
+
+  async function loadMembers(organizationId: number) {
     try {
-      if (asPlatform) await switchContext({ type: "platform" });
-      else await switchContext({ type: "organization", organization_id: organizationId, membership_role: "organization_admin" });
+      // Members load inside the acting organization context already
+      // chosen in the switcher; the space never switches context itself.
       const list = await fetchOrganizationMembers(organizationId);
       setMembers((current) => ({ ...current, [organizationId]: list }));
     } catch {
@@ -132,43 +168,18 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
   }
 
   return (
-    <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">
-      <div className="flex min-h-[8.5rem] flex-wrap items-center gap-4 rounded-[1.75rem] bg-white p-5 sm:p-6">
-        <RoleAvatar role={role} size="lg" label={roles(role)} />
-        <div className="min-w-0 sm:min-w-56 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-wide text-teal-brand">{nav("dashboard")}</p>
-          <h1 className="mt-1 flex flex-wrap items-center gap-2 text-2xl font-bold text-ink sm:text-3xl">
-            <RoleIcon role={role} className="h-7 w-7 shrink-0 text-navy" />
-            {roles(role)}
-          </h1>
-          <p className="mt-1 break-all text-sm text-ink/60">
-            {user.name} · {user.email}
-          </p>
-          {profile ? (
-            <p className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
-              {["unverified", "pending", "verified", "confirmed"].includes(profile.verification_status) ? (
-                <span className="rounded-full bg-mist px-3 py-1 text-teal-brand">
-                  {t("verification")}: {t(`verificationStatus.${profile.verification_status}`)}
-                </span>
-              ) : null}
-              {profile.current_gate &&
-              ["starting", "founder_ready", "verified", "building", "funded"].includes(profile.current_gate) ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-mist px-3 py-1 text-navy">
-                  <FlagIcon className="h-3.5 w-3.5" />
-                  {t("currentGate")}: {t(`gate.${profile.current_gate}`)}
-                </span>
-              ) : null}
-            </p>
+    <main className="mx-auto max-w-7xl px-3 pb-6 pt-2 sm:px-6 sm:pb-8">
+      {profile?.current_gate ? (
+        <p className="flex flex-wrap gap-2 text-xs font-semibold">
+          {profile.current_gate &&
+          ["starting", "founder_ready", "verified", "building", "funded"].includes(profile.current_gate) ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-navy">
+              <FlagIcon className="h-3.5 w-3.5" />
+              {t("currentGate")}: {t(`gate.${profile.current_gate}`)}
+            </span>
           ) : null}
-          <Link
-            href="/me/switch"
-            className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white md:hidden"
-          >
-            <UsersIcon className="h-4 w-4" />
-            {nav("switchRole")}
-          </Link>
-        </div>
-      </div>
+        </p>
+      ) : null}
 
       {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
 
@@ -178,16 +189,22 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
         </div>
       ) : role === "personal" ? (
         <section className="mt-8">
-          <SectionHeader icon={<AwardIcon className="h-5 w-5 text-navy" />} title={t("myRoles")} />
+          <SectionHeader icon={<AwardIcon className="h-5 w-5 text-navy" />} title={t("mySpaces")} />
           <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {mine.filter((item) => item !== "personal").map((item) => (
-              <article key={item} className="flex items-center gap-4 rounded-[1.75rem] bg-white p-5">
+              <button
+                key={item}
+                type="button"
+                onClick={() => openSpace(item)}
+                className="flex cursor-pointer items-center gap-4 rounded-[1.75rem] bg-white p-5 text-left hover:bg-white/80"
+              >
                 <RoleAvatar role={item} size="lg" label={roles(item)} />
-                <span className="flex-1">
-                  <span className="block text-lg font-bold text-ink">{roles(item)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-lg font-bold text-ink">{t(`spaceName.${item}`)}</span>
                   <span className="mt-0.5 block text-sm text-ink/60">{t(`roleDesc.${item}`)}</span>
                 </span>
-              </article>
+                <ArrowRightIcon className="h-5 w-5 shrink-0 text-navy" />
+              </button>
             ))}
           </div>
           {mine.length <= 1 ? <div className="mt-4"><EmptyNote text={t("noRolesYet")} /></div> : null}
@@ -203,7 +220,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
             <SectionHeader
               icon={<BookIcon className="h-5 w-5 text-navy" />}
               title={learning("myCourses")}
-              href="/learning/my"
+              href="/learning/my?from=learning-space"
               actionLabel={learning("exploreAll")}
             />
             {enrollments.length === 0 ? (
@@ -211,7 +228,24 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
             ) : (
               <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {enrollments.slice(0, 3).map((enrollment) => (
-                  <EnrollmentCard key={enrollment.id} enrollment={enrollment} />
+                  <EnrollmentCard key={enrollment.id} enrollment={enrollment} source="learning-space" />
+                ))}
+              </div>
+            )}
+          </section>
+          <section className="mt-10">
+            <SectionHeader
+              icon={<FlagIcon className="h-5 w-5 text-navy" />}
+              title={t("suggestedPaths")}
+              href="/learning/explore?from=learning-space"
+              actionLabel={learning("exploreAll")}
+            />
+            {suggestedPaths.length === 0 ? (
+              <div className="mt-4"><EmptyNote text={t("noSuggestedPaths")} /></div>
+            ) : (
+              <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {suggestedPaths.map((path) => (
+                  <PathCard key={path.id} path={path} canEnroll={false} source="learning-space" />
                 ))}
               </div>
             )}
@@ -220,7 +254,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
             <SectionHeader icon={<FlagIcon className="h-5 w-5 text-navy" />} title={t("journey")} />
             <div className="mt-4 rounded-[1.75rem] bg-white p-6">
               <p className="text-sm text-ink/70">{t("journeyComing")}</p>
-              <Link href={ownProfileHref(user.id)} className="mt-4 inline-flex items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
+              <Link href={`${ownProfileHref(user.id)}?from=learning-space`} className="mt-4 inline-flex items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
                 <UserIcon className="h-4 w-4" />
                 {nav("profile")}
               </Link>
@@ -228,40 +262,9 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
           </section>
         </>
       ) : role === "instructor" ? (
-        <>
-          <div className="mt-8 grid gap-4 sm:grid-cols-3">
-            <StatCard label={t("teachingOrganizations")} value={String(instructorOrgs.length)} />
-            <StatCard label={t("organizationPaths")} value={String(instructorPaths.length)} />
-            <StatCard
-              label={t("openCohorts")}
-              value={String(instructorPaths.flatMap((path) => path.cohorts ?? []).filter((cohort) => cohort.status === "open").length)}
-            />
-          </div>
-          <section className="mt-10">
-            <SectionHeader icon={<BookIcon className="h-5 w-5 text-navy" />} title={t("organizationPaths")} />
-            {instructorPaths.length === 0 ? (
-              <div className="mt-4"><EmptyNote text={t("noOrganizationPaths")} /></div>
-            ) : (
-              <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {instructorPaths.map((path) => (
-                  <article key={path.id} className="rounded-[1.75rem] bg-white p-5">
-                    <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-teal-brand">
-                      <BuildingIcon className="h-4 w-4" />
-                      {path.organization.name}
-                    </p>
-                    <h3 className="mt-2 text-lg font-bold text-ink">{path.title}</h3>
-                    <p className="mt-2 text-sm text-ink/60">
-                      {(path.cohorts ?? []).map((cohort) => `${cohort.name} · ${cohort.status === "open" ? learning("cohortOpen") : learning("cohortClosed")}`).join(" · ") || t("noCohorts")}
-                    </p>
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
-          <div className="mt-10">
-            <InstructorQueue user={user} />
-          </div>
-        </>
+        <div className="mt-2">
+          <InstructorWorkspace user={user} />
+        </div>
       ) : role === "mentor" ? (
         <>
           <div className="mt-8 grid gap-4 sm:grid-cols-2">
@@ -272,7 +275,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
             <SectionHeader
               icon={<RocketIcon className="h-5 w-5 text-navy" />}
               title={t("invitedProjects")}
-              href="/projects"
+              href="/projects?from=mentor-space"
               actionLabel={learning("exploreAll")}
             />
             {!projects || projects.invited_to_mentor.length === 0 ? (
@@ -283,7 +286,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
                   <article key={project.id} className="rounded-[1.75rem] bg-white p-5">
                     <h3 className="text-lg font-bold text-ink">{project.name}</h3>
                     <p className="mt-1 text-sm leading-6 text-ink/70">{project.summary}</p>
-                    <Link href="/projects" className="mt-4 inline-flex items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
+                    <Link href="/projects?from=mentor-space" className="mt-4 inline-flex items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
                       {t("openProjects")}
                       <ArrowRightIcon className="h-4 w-4" />
                     </Link>
@@ -304,7 +307,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
             <SectionHeader
               icon={<RocketIcon className="h-5 w-5 text-navy" />}
               title={t("founderReadyProjects")}
-              href="/projects"
+              href="/projects?from=investor-space"
               actionLabel={learning("exploreAll")}
             />
             {!projects || projects.public_founder_ready.length === 0 ? (
@@ -331,7 +334,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
             </a>
           </div>
           {adminOrgs.length === 0 ? (
-            <div className="mt-4"><EmptyNote text={t("noManagedOrganizations")} /></div>
+            <div className="mt-4"><EmptyNote text={t("chooseOrganizationFirst")} /></div>
           ) : (
             <div className="mt-4 space-y-4">
               {adminOrgs.map((membership) => (
@@ -340,7 +343,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
                     <h3 className="text-lg font-bold text-ink">{membership.organization.name}</h3>
                     <button
                       type="button"
-                      onClick={() => loadMembers(membership.organization_id, false)}
+                      onClick={() => loadMembers(membership.organization_id)}
                       className="rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white"
                     >
                       {t("viewMembers")}
@@ -367,6 +370,9 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
               ))}
             </div>
           )}
+          <div className="mt-10">
+            <InstructorWorkspace user={user} />
+          </div>
         </section>
       ) : (
         <section className="mt-10">

@@ -46,3 +46,5 @@ export const QuoteIcon = base(<path d="M5 17c-1.2-1-2-2.6-2-4.5C3 8.6 5.6 5.6 9.
 export const PencilIcon = base(<><path d="M17 3.5a2.8 2.8 0 0 1 4 4L8 20.5l-5 1 1-5z" /><path d="m14.5 6 4 4" /></>);
 export const LockIcon = base(<><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>);
 export const FileIcon = base(<><path d="M6 2.5h8L19 7.5v14H6z" /><path d="M13.5 2.5v5.5H19" /></>);
+export const BookmarkIcon = base(<path d="M6 3.5h12V21l-6-4.2L6 21z" />);
+export const MessageIcon = base(<path d="M21 12a8 8 0 0 1-8 8H4l2.3-2.9A8 8 0 1 1 21 12z" />);

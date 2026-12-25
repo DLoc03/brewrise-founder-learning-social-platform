@@ -12,7 +12,12 @@ class LearningProgress
     {
         $path = $enrollment->cohort->learningPath()->with('modules.lessons', 'modules.assignments')->first();
         $lessons = $path->modules->flatMap->lessons;
-        $assignments = $path->modules->flatMap->assignments->where('required', true);
+        // Only published + required assignments gate completion: optional
+        // assignments never block, and draft/archived ones are not open
+        // for submission so they must not block either.
+        $assignments = $path->modules->flatMap->assignments
+            ->where('required', true)
+            ->where('status', 'published');
         $completedLessonIds = $enrollment->lessonProgress()->where('status', 'completed')->pluck('lesson_id');
         $approvedAssignmentIds = $enrollment->submissions()->where('status', 'approved')->pluck('assignment_id')->unique();
 
@@ -28,7 +33,7 @@ class LearningProgress
                     break 2;
                 }
             }
-            foreach ($module->assignments->where('required', true) as $assignment) {
+            foreach ($module->assignments->where('required', true)->where('status', 'published') as $assignment) {
                 if (! $approvedAssignmentIds->contains($assignment->id)) {
                     $latest = $enrollment->submissions()->where('assignment_id', $assignment->id)->orderByDesc('version')->first();
                     $nextMissing = [

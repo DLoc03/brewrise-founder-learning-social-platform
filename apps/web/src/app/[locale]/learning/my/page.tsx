@@ -6,6 +6,7 @@ import { readPageCache, writePageCache } from "@/lib/page-cache";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
+import { SOURCE_TARGETS, useNavigationSource } from "@/lib/navigation-context";
 import { ArrowLeftIcon, BookIcon, PlayIcon, SearchIcon } from "@/components/icons";
 import { EnrollmentCard } from "@/components/learning-cards";
 import { Select } from "@/components/ui";
@@ -17,6 +18,8 @@ type SortKey = "progress" | "title";
 
 export default function MyCoursesPage() {
   const t = useTranslations("learning");
+  const source = useNavigationSource();
+  const backTarget = source ? SOURCE_TARGETS[source] : { href: "/learning", labelKey: "backToHub" };
   const cached = readPageCache<{ user: CurrentUser | null; enrollments: Enrollment[] }>("learning-my");
   const [user, setUser] = useState<CurrentUser | null>(cached?.user ?? null);
   const [enrollments, setEnrollments] = useState<Enrollment[]>(cached?.enrollments ?? []);
@@ -60,7 +63,7 @@ export default function MyCoursesPage() {
       <MyCoursesShell
         icon={<BookIcon className="h-6 w-6" />}
         copy={{
-          backLabel: t("backToHub"),
+          backLabel: t(backTarget.labelKey),
           title: t("myCourses"),
           subtitle: t("myCoursesSubtitle"),
           searchPlaceholder: t("searchMyCoursesPlaceholder"),
@@ -72,9 +75,9 @@ export default function MyCoursesPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">
-      <Link href="/learning" className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy">
+      <Link href={backTarget.href} className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy">
         <ArrowLeftIcon className="h-4 w-4" />
-        {t("backToHub")}
+        {t(backTarget.labelKey)}
       </Link>
       <h1 className="mt-3 flex items-center gap-3 text-2xl font-bold text-ink sm:text-3xl">
         <span className="grid h-11 w-11 place-items-center rounded-2xl bg-navy text-white"><BookIcon className="h-6 w-6" /></span>
@@ -115,7 +118,7 @@ export default function MyCoursesPage() {
           ) : (
             <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {visible.map((enrollment) => (
-                <EnrollmentCard key={enrollment.id} enrollment={enrollment} />
+                <EnrollmentCard key={enrollment.id} enrollment={enrollment} source={source ?? undefined} />
               ))}
             </div>
           )}

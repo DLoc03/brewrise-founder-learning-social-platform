@@ -7,6 +7,7 @@ import { readPageCache, writePageCache } from "@/lib/page-cache";
 import { useTranslations } from "next-intl";
 import { use, useCallback, useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
+import { SOURCE_TARGETS, useNavigationSource, withSource } from "@/lib/navigation-context";
 import {
   ArrowLeftIcon,
   AwardIcon,
@@ -37,6 +38,8 @@ import { enroll, fetchMyLearning, fetchPath, type LearningPath } from "@/lib/lea
 export default function PathDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const t = useTranslations("learning");
+  const source = useNavigationSource();
+  const backTarget = source ? SOURCE_TARGETS[source] : { href: "/learning/explore", labelKey: "backToExplore" };
   const gateLabel = useGateLabel();
   const cached = readPageCache<{ user: CurrentUser | null; path: LearningPath | null; enrollmentId: number | null }>(`learning-path-${id}`);
   const [user, setUser] = useState<CurrentUser | null>(cached?.user ?? null);
@@ -75,7 +78,7 @@ export default function PathDetailPage({ params }: { params: Promise<{ id: strin
     return (
       <PathDetailShell
         copy={{
-          backLabel: t("backToExplore"),
+          backLabel: t(backTarget.labelKey),
           statLabels: [t("statModules"), t("statLessons"), t("statAssignments"), t("statCohorts")],
           whatYouLearn: t("whatYouLearn"),
           evidenceCreated: t("evidenceCreated"),
@@ -121,7 +124,7 @@ export default function PathDetailPage({ params }: { params: Promise<{ id: strin
   }
 
   const enrollCta = enrollmentId ? (
-    <Link href={`/learning/${enrollmentId}`} className={btnPrimary}>
+    <Link href={withSource(`/learning/${enrollmentId}`, source)} className={btnPrimary}>
       <PlayIcon className="h-4 w-4" />
       {t("enterCourse")}
     </Link>
@@ -167,9 +170,9 @@ export default function PathDetailPage({ params }: { params: Promise<{ id: strin
 
   return (
     <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">
-      <Link href="/learning/explore" className={linkButton}>
+      <Link href={backTarget.href} className={linkButton}>
         <ArrowLeftIcon className="h-4 w-4" />
-        {t("backToExplore")}
+        {t(backTarget.labelKey)}
       </Link>
 
       <section id="about" className="mt-4 rounded-[1.75rem] bg-white p-6 sm:p-8">

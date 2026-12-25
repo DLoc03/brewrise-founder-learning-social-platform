@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Assignment;
 use App\Models\AuditLog;
 use App\Models\Cohort;
+use App\Models\CohortAssignmentDeadline;
 use App\Models\Enrollment;
 use App\Models\EvidenceItem;
 use App\Models\InstructorReview;
@@ -49,7 +50,8 @@ class LearningController extends Controller
         $learningPath->load([
             'organization:id,name,slug',
             'modules.lessons',
-            'modules.assignments',
+            // Draft/archived assignments are never learner-visible.
+            'modules.assignments' => fn ($q) => $q->where('status', 'published'),
             'cohorts.instructors.user:id,name',
         ]);
 
@@ -127,6 +129,9 @@ class LearningController extends Controller
         abort_unless($assignment->organization_id === $enrollment->organization_id
             && $assignment->module?->learning_path_id === $enrollment->cohort->learning_path_id,
             403, 'The assignment scope is not available.');
+        // Only published assignments accept submissions; draft and
+        // archived assignments refuse new attempts (history is kept).
+        abort_unless($assignment->status === 'published', 422, 'This assignment is not open for submissions.');
 
         $validated = $request->validate(['content' => ['required', 'string', 'min:10']]);
         // Assignments sit inside their module: its lessons unlock the assignment.
@@ -136,6 +141,21 @@ class LearningController extends Controller
         }
         $latest = $enrollment->submissions()->where('assignment_id', $assignment->id)->orderByDesc('version')->first();
         abort_if($latest?->status === 'approved', 422, 'This assignment is already approved.');
+
+        // Attempt cap: max_attempts plus one granted attempt per
+        // revision_requested review for this enrollment+assignment (see
+        // Assignment::revisionGrantsFor). Null max_attempts is unlimited.
+        $attemptsLeft = $assignment->attemptsLeftFor($enrollment->id);
+        abort_if($attemptsLeft !== null && $attemptsLeft <= 0, 422, 'No submission attempts left for this assignment.');
+
+        // Two-layer deadline: cohort override wins over the assignment
+        // default. The applied deadline and late flag are frozen on the
+        // submission so later deadline edits never rewrite history.
+        $submittedAt = now();
+        $appliedDueAt = $assignment->appliedDueAtForCohort($enrollment->cohort_id);
+        $isLate = $appliedDueAt !== null && $submittedAt->gt($appliedDueAt);
+        abort_if($isLate && $assignment->late_policy === 'lock_after_due', 422, 'The submission deadline has passed.');
+
         $version = (int) $enrollment->submissions()->where('assignment_id', $assignment->id)->max('version') + 1;
 
         $submission = $enrollment->submissions()->create([
@@ -145,7 +165,9 @@ class LearningController extends Controller
             'version' => $version,
             'content' => $validated['content'],
             'status' => 'submitted',
-            'submitted_at' => now(),
+            'submitted_at' => $submittedAt,
+            'applied_due_at' => $appliedDueAt,
+            'is_late' => $isLate,
         ]);
 
         return response()->json([
@@ -205,7 +227,8 @@ class LearningController extends Controller
 
         $submissions = $query
             ->with([
-                'assignment:id,title,path_module_id',
+                // Submission rows carry is_late/applied_due_at columns.
+                'assignment:id,title,path_module_id,status,due_at,late_policy,required',
                 'assignment.module:id,title,learning_path_id',
                 'user:id,name,email',
                 'enrollment.cohort:id,name,learning_path_id',
@@ -276,7 +299,15 @@ class LearningController extends Controller
             );
         }
 
-        AuditLog::record($request->user(), $contexts->current($request), 'learning.submission_reviewed', 'submission', $submission->id, ['decision' => $validated['decision']]);
+        // A revision request grants the learner one extra attempt beyond
+        // max_attempts; the grant itself is derived by counting these
+        // reviews (Assignment::revisionGrantsFor) and recorded here.
+        AuditLog::record($request->user(), $contexts->current($request), 'learning.submission_reviewed', 'submission', $submission->id, [
+            'decision' => $validated['decision'],
+            'extra_attempt_granted' => $validated['decision'] === 'revision_requested',
+            'enrollment_id' => $submission->enrollment_id,
+            'assignment_id' => $submission->assignment_id,
+        ]);
 
         return response()->json([
             'review' => $review,
@@ -288,6 +319,20 @@ class LearningController extends Controller
     private function enrollmentPayload(Enrollment $enrollment, LearningProgress $progress): array
     {
         $payload = $enrollment->toArray();
+        $payload = $this->filterAndEnrichAssignments($payload, $enrollment);
+        // Taskbar learner list: names only, active enrollments of the cohort.
+        $payload['cohort_learners'] = Enrollment::query()
+            ->where('cohort_id', $enrollment->cohort_id)
+            ->where('status', 'active')
+            ->with('user:id,name')
+            ->get()
+            ->map(fn (Enrollment $peer) => [
+                'id' => $peer->user_id,
+                'enrollment_id' => $peer->id,
+                'name' => $peer->user?->name,
+            ])
+            ->sortBy('name')
+            ->values();
         $payload['progress'] = $progress->summary($enrollment);
         $payload['completed_lesson_ids'] = $enrollment->lessonProgress()->where('status', 'completed')->pluck('lesson_id');
         $completed = collect($payload['completed_lesson_ids']);
@@ -302,6 +347,70 @@ class LearningController extends Controller
             ->with('reviews.instructor:id,name')
             ->orderByDesc('version')
             ->get();
+
+        return $payload;
+    }
+
+    /**
+     * Learners only ever see published assignments. Each one carries the
+     * deadline applying to this enrollment's cohort (override ?? default),
+     * attempts used/left (left is null when unlimited and includes
+     * revision grants), late policy, required flag and status.
+     */
+    private function filterAndEnrichAssignments(array $payload, Enrollment $enrollment): array
+    {
+        $modules = $payload['cohort']['learning_path']['modules'] ?? null;
+        if (! is_array($modules)) {
+            return $payload;
+        }
+
+        $assignmentIds = collect($modules)
+            ->flatMap(fn ($module) => collect($module['assignments'] ?? [])->pluck('id'))
+            ->all();
+        $overrides = CohortAssignmentDeadline::query()
+            ->where('cohort_id', $enrollment->cohort_id)
+            ->whereIn('assignment_id', $assignmentIds)
+            ->pluck('due_at', 'assignment_id');
+        $attemptsUsed = $enrollment->submissions()
+            ->whereIn('assignment_id', $assignmentIds)
+            ->selectRaw('assignment_id, count(*) as total')
+            ->groupBy('assignment_id')
+            ->pluck('total', 'assignment_id');
+        // One granted attempt per revision_requested review (see
+        // Assignment::revisionGrantsFor).
+        $grants = InstructorReview::query()
+            ->where('decision', 'revision_requested')
+            ->whereHas('submission', fn ($q) => $q
+                ->where('enrollment_id', $enrollment->id)
+                ->whereIn('assignment_id', $assignmentIds))
+            ->with('submission:id,assignment_id')
+            ->get()
+            ->groupBy(fn (InstructorReview $review) => $review->submission->assignment_id)
+            ->map->count();
+
+        foreach ($modules as $index => $module) {
+            $modules[$index]['assignments'] = collect($module['assignments'] ?? [])
+                ->filter(fn ($assignment) => ($assignment['status'] ?? 'published') === 'published')
+                ->map(function ($assignment) use ($overrides, $attemptsUsed, $grants) {
+                    $used = (int) ($attemptsUsed[$assignment['id']] ?? 0);
+                    $maxAttempts = $assignment['max_attempts'] ?? null;
+                    $assignment['applied_due_at'] = isset($overrides[$assignment['id']])
+                        ? \Illuminate\Support\Carbon::parse($overrides[$assignment['id']])->toJSON()
+                        : ($assignment['due_at'] ?? null);
+                    $assignment['attempts_used'] = $used;
+                    $assignment['attempts_left'] = $maxAttempts === null
+                        ? null
+                        : max(0, (int) $maxAttempts + (int) ($grants[$assignment['id']] ?? 0) - $used);
+                    $assignment['late_policy'] = $assignment['late_policy'] ?? 'allow_late';
+                    $assignment['required'] = (bool) ($assignment['required'] ?? true);
+                    $assignment['status'] = $assignment['status'] ?? 'published';
+
+                    return $assignment;
+                })
+                ->values()
+                ->all();
+        }
+        $payload['cohort']['learning_path']['modules'] = $modules;
 
         return $payload;
     }

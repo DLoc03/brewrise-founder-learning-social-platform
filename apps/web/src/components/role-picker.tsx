@@ -23,7 +23,8 @@ import { PickerRowsSkeleton } from "./skeletons";
 import { Toast } from "./feedback";
 
 /**
- * Dedicated role / organization picker pages. The avatar dropdown stays a
+ * Standalone role / organization chooser (no Public/Private/Protected
+ * layout — a centered card only, like an account chooser). The avatar dropdown stays a
  * flat role list with organization counts; choosing a role that spans
  * several organizations lands here instead of expanding stacked rows.
  * Static titles paint first (server page); only the list data skeletons.
@@ -82,7 +83,7 @@ export function RolePicker({ organizationRole }: { organizationRole?: RoleKey })
 
   if (!user) {
     return (
-      <section className="mt-6 rounded-[1.75rem] bg-white p-6">
+      <section className="mt-6 rounded-[1.75rem] bg-mist p-6">
         <p className="text-sm text-ink/70">{t("loginToSwitch")}</p>
         <Link href="/login" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
           {t("login")}
@@ -111,7 +112,7 @@ export function RolePicker({ organizationRole }: { organizationRole?: RoleKey })
           ← {t("backToRoles")}
         </Link>
         {entries.length === 0 ? (
-          <p className="mt-4 rounded-[1.75rem] bg-white p-6 text-sm text-ink/70">{t("noRolesToSwitch")}</p>
+          <p className="mt-4 rounded-[1.75rem] bg-mist p-6 text-sm text-ink/70">{t("noRolesToSwitch")}</p>
         ) : (
           <ul className="mt-2 space-y-3">
             {entries.map((entry) => (
@@ -120,9 +121,9 @@ export function RolePicker({ organizationRole }: { organizationRole?: RoleKey })
                   type="button"
                   disabled={busy}
                   onClick={() => choose(entry)}
-                  className="flex min-h-[5.5rem] w-full cursor-pointer items-center gap-4 rounded-[1.75rem] bg-white p-5 text-left hover:bg-mist disabled:cursor-not-allowed disabled:opacity-60"
+                  className="flex min-h-[5.5rem] w-full cursor-pointer items-center gap-4 rounded-[1.75rem] bg-mist p-5 text-left hover:bg-navy/5 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-mist text-navy">
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-navy">
                     <BuildingIcon className="h-6 w-6" />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -157,7 +158,7 @@ export function RolePicker({ organizationRole }: { organizationRole?: RoleKey })
                   if (entry) choose(entry);
                 }
               }}
-              className="flex min-h-[5.5rem] w-full cursor-pointer items-center gap-4 rounded-[1.75rem] bg-white p-5 text-left hover:bg-mist disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex min-h-[5.5rem] w-full cursor-pointer items-center gap-4 rounded-[1.75rem] bg-mist p-5 text-left hover:bg-navy/5 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <RoleAvatar role={group.role} size="lg" label={roles(group.role)} />
               <span className="min-w-0 flex-1">

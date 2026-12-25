@@ -16,8 +16,8 @@ export default async function SwitchOrganizationPage({
     getTranslations({ locale, namespace: "roles" }),
   ]);
   return (
-    <main className="mx-auto max-w-3xl px-3 py-6 sm:px-6 sm:py-8">
-      <h1 className="text-2xl font-bold text-ink sm:text-3xl">{t("chooseOrganization")}</h1>
+    <main className="mt-6">
+      <h1 className="text-xl font-bold text-ink sm:text-2xl">{t("chooseOrganization")}</h1>
       <p className="mt-2 text-sm leading-6 text-ink/65">
         {t("chooseOrganizationSubtitle", { role: roles(role) })}
       </p>

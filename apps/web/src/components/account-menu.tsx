@@ -23,6 +23,7 @@ export function AccountMenu({
   const t = useTranslations("auth");
   const roles = useTranslations("roles");
   const nav = useTranslations("nav");
+  const dashboard = useTranslations("dashboard");
   const router = useRouter();
   const pathname = usePathname();
   const [user, setUser] = useState<CurrentUser | null>(null);
@@ -106,9 +107,9 @@ export function AccountMenu({
               <UserIcon className="h-4 w-4" />
               {nav("profile")}
             </Link>
-            <Link href="/me" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-navy hover:bg-mist">
+            <Link href={roleDashboardHref(snapshotRole)} onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-navy hover:bg-mist">
               <DashboardIcon className="h-4 w-4" />
-              {t("myDashboard")}
+              {snapshotRole === "personal" ? t("myDashboard") : dashboard(`spaceName.${snapshotRole}`)}
             </Link>
             <div className="mt-2 rounded-2xl bg-mist/70">
               <LanguageSwitcher />
@@ -210,6 +211,14 @@ export function AccountMenu({
               {roles(currentRole)}
               {currentDetail ? ` · ${currentDetail}` : ""}
             </p>
+            {(() => {
+              const profile = user.role_profiles.find((item) => item.role === currentRole);
+              return profile && ["unverified", "pending", "verified", "confirmed"].includes(profile.verification_status) ? (
+                <p className="mt-0.5 text-xs font-medium text-ink/60">
+                  {dashboard("verification")}: {dashboard(`verificationStatus.${profile.verification_status}`)}
+                </p>
+              ) : null;
+            })()}
           </div>
         </div>
         <Link href={ownProfileHref(user.id)} onClick={() => setOpen(false)} className="mt-2 flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-navy hover:bg-mist">
@@ -220,6 +229,12 @@ export function AccountMenu({
           <DashboardIcon className="h-4 w-4" />
           {t("myDashboard")}
         </Link>
+        {currentRole !== "personal" ? (
+          <Link href={roleDashboardHref(currentRole)} onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-navy hover:bg-mist">
+            <DashboardIcon className="h-4 w-4" />
+            {dashboard(`spaceName.${currentRole}`)}
+          </Link>
+        ) : null}
         <p className="px-4 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-ink/50">{t("switchRole")}</p>
         <div className="scroll-area max-h-80 overflow-y-auto">
           {groups.map((group) => {
@@ -246,7 +261,7 @@ export function AccountMenu({
               >
                 <RoleAvatar role={group.role} size="sm" label={roles(group.role)} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-ink">{roles(group.role)}</span>
+                  <span className="block truncate text-sm font-semibold text-ink">{group.role === "personal" ? t("myDashboard") : dashboard(`spaceName.${group.role}`)}</span>
                   {orgActive?.detail ? (
                     <span className="block truncate text-xs text-ink/55">{orgActive.detail}</span>
                   ) : group.organizations.length > 0 ? (

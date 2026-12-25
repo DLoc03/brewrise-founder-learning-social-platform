@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AdminController;
+use App\Http\Controllers\Api\AssignmentController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\InvestmentController;
@@ -34,6 +35,16 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/enrollments/{enrollment}/assignments/{assignment}/submit', [LearningController::class, 'submitAssignment']);
     Route::get('/instructor/submissions', [LearningController::class, 'instructorQueue']);
     Route::post('/instructor/submissions/{submission}/review', [LearningController::class, 'reviewSubmission']);
+    Route::get('/instructor/assignments', [AssignmentController::class, 'index']);
+    Route::post('/instructor/assignments', [AssignmentController::class, 'store']);
+    Route::patch('/instructor/assignments/{assignment}', [AssignmentController::class, 'update']);
+    Route::delete('/instructor/assignments/{assignment}', [AssignmentController::class, 'destroy']);
+    Route::post('/instructor/assignments/{assignment}/publish', [AssignmentController::class, 'publish']);
+    Route::post('/instructor/assignments/{assignment}/archive', [AssignmentController::class, 'archive']);
+    Route::post('/instructor/assignments/{assignment}/reopen', [AssignmentController::class, 'reopen']);
+    Route::put('/instructor/assignments/{assignment}/cohort-deadlines/{cohort}', [AssignmentController::class, 'cohortDeadline']);
+    Route::get('/instructor/assignments/{assignment}/learners', [AssignmentController::class, 'learners']);
+    Route::get('/instructor/learners', [AssignmentController::class, 'courseLearners']);
     Route::get('/projects', [ProjectController::class, 'index']);
     Route::post('/projects', [ProjectController::class, 'store']);
     Route::patch('/projects/{project}', [ProjectController::class, 'update']);

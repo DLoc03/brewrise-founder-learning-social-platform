@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { cache, type ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
 import {
+  ArrowLeftIcon,
   AwardIcon,
   BookIcon,
   BuildingIcon,
@@ -18,6 +19,7 @@ import { ProfileAchievements } from "@/components/profile-achievements";
 import { ProfileOwnerControls } from "@/components/profile-owner";
 import { RoleAvatar, RoleIcon, isRoleKey, type RoleKey } from "@/components/role-avatar";
 import { pageMetadata } from "@/lib/metadata";
+import { SOURCE_TARGETS, parseSource } from "@/lib/navigation-source";
 import {
   fetchProfileServer,
   type ProfileFetchResult,
@@ -111,12 +113,14 @@ function Section({
   );
 }
 
-export default async function ProfilePage({ params }: { params: Promise<Params> }) {
+export default async function ProfilePage({ params, searchParams }: { params: Promise<Params>; searchParams: Promise<{ from?: string }> }) {
   const { locale, id } = await params;
-  const [t, roles, dashboard, result] = await Promise.all([
+  const source = parseSource((await searchParams).from);
+  const [t, roles, dashboard, learning, result] = await Promise.all([
     getTranslations({ locale, namespace: "profile" }),
     getTranslations({ locale, namespace: "roles" }),
     getTranslations({ locale, namespace: "dashboard" }),
+    getTranslations({ locale, namespace: "learning" }),
     loadProfile(id),
   ]);
 
@@ -175,6 +179,12 @@ export default async function ProfilePage({ params }: { params: Promise<Params> 
 
   return (
     <main className="mx-auto max-w-6xl px-3 py-6 sm:px-6 sm:py-8">
+      {source ? (
+        <Link href={SOURCE_TARGETS[source].href} className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy">
+          <ArrowLeftIcon className="h-4 w-4" />
+          {learning(SOURCE_TARGETS[source].labelKey)}
+        </Link>
+      ) : null}
       {/* Identity header: cover band, role avatar, name, headline, chips. */}
       <section className="overflow-hidden rounded-[2rem] bg-white">
         <div className="relative h-28 bg-navy sm:h-36" aria-hidden>
