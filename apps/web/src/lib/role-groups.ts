@@ -63,6 +63,15 @@ export function needsOrganizationPicker(group: RoleGroup): boolean {
   return group.organizations.length > 1;
 }
 
+/**
+ * The one destination for a multi-organization role click: straight to
+ * the organization picker, never through the role dashboard (no context
+ * switch happens until an organization is chosen there).
+ */
+export function organizationPickerHref(role: RoleKey): string {
+  return `/me/switch/${role}`;
+}
+
 export function directEntry(group: RoleGroup): RoleEntry | null {
   if (needsOrganizationPicker(group)) return null;
   return group.main ?? group.organizations[0] ?? null;
