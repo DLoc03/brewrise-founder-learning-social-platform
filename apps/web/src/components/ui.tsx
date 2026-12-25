@@ -35,7 +35,7 @@ export function useDismiss(open: boolean, close: () => void): RefObject<HTMLDivE
 export const btnPrimary =
   "inline-flex cursor-pointer items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white transition hover:bg-navy/90 disabled:cursor-not-allowed disabled:opacity-60";
 export const btnOutline =
-  "inline-flex cursor-pointer items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy transition hover:bg-mist disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex cursor-pointer items-center gap-2 rounded-full border border-navy/20 bg-white px-4 py-2 text-sm font-semibold text-navy transition hover:bg-mist disabled:cursor-not-allowed disabled:opacity-60";
 /** Text action that reads as a link: underline on hover, never a filled pill. */
 export const linkButton =
   "inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-navy underline-offset-4 hover:underline";
@@ -74,7 +74,7 @@ export function Select({
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => setOpen((state) => !state)}
-        className="flex cursor-pointer items-center gap-2 rounded-full bg-mist py-2.5 pl-4 pr-3 text-sm font-semibold text-navy transition hover:bg-mist/70"
+        className="flex cursor-pointer items-center gap-2 rounded-full border border-navy/20 bg-white py-2.5 pl-4 pr-3 text-sm font-semibold text-navy transition hover:bg-navy/5"
       >
         <span className="max-w-44 truncate">{current?.label}</span>
         <ChevronDownIcon className={`h-4 w-4 shrink-0 transition ${open ? "rotate-180" : ""}`} />

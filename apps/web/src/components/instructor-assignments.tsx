@@ -4,6 +4,12 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fieldErrorsOf } from "@/lib/api-error";
 import {
+  FILE_TYPE_WHITELIST,
+  SUBMISSION_MODES,
+  assignmentFileTypes,
+  assignmentMaxFileSizeMb,
+  assignmentMaxFiles,
+  assignmentModes,
   createInstructorAssignment,
   deleteInstructorAssignment,
   fetchAssignmentLearners,
@@ -15,6 +21,7 @@ import {
   type AssignmentLearner,
   type InstructorAssignment,
   type LatePolicy,
+  type SubmissionMode,
 } from "@/lib/learning";
 import { FieldError, Toast, inputErrorRing } from "./feedback";
 import { ClockIcon, FileIcon, PencilIcon, PlusIcon, SearchIcon, UsersIcon } from "./icons";
@@ -303,7 +310,7 @@ function CohortDeadlinesEditor({
                       }}
                       aria-invalid={Boolean(errors[cohort.id])}
                       aria-describedby={errorId}
-                      className={`mt-2 w-full rounded-2xl bg-mist px-3 py-2.5 text-sm text-ink outline-none ring-navy/20 focus:ring-2 ${errors[cohort.id] ? inputErrorRing : ""}`}
+                      className={`mt-2 w-full rounded-2xl bg-white px-3 py-2.5 text-sm text-ink outline-none ring-navy/20 focus:ring-2 ${errors[cohort.id] ? inputErrorRing : ""}`}
                     />
                     <FieldError id={errorId} message={errors[cohort.id]} />
                   </div>
@@ -344,6 +351,10 @@ type FormState = {
   dueAt: string;
   latePolicy: LatePolicy;
   maxAttempts: string;
+  submissionModes: SubmissionMode[];
+  allowedFileTypes: string[];
+  maxFileSizeMb: string;
+  maxFiles: string;
 };
 
 const emptyForm: FormState = {
@@ -355,6 +366,10 @@ const emptyForm: FormState = {
   dueAt: "",
   latePolicy: "allow_late",
   maxAttempts: "",
+  submissionModes: ["text", "file", "url"],
+  allowedFileTypes: [...FILE_TYPE_WHITELIST],
+  maxFileSizeMb: "10",
+  maxFiles: "5",
 };
 
 export function InstructorAssignments({ canManageHint }: { canManageHint: boolean }) {
@@ -450,6 +465,10 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
       dueAt: toLocalInputValue(assignment.due_at),
       latePolicy: assignment.late_policy,
       maxAttempts: assignment.max_attempts === null ? "" : String(assignment.max_attempts),
+      submissionModes: assignmentModes(assignment),
+      allowedFileTypes: assignmentFileTypes(assignment),
+      maxFileSizeMb: String(assignmentMaxFileSizeMb(assignment)),
+      maxFiles: String(assignmentMaxFiles(assignment)),
     });
     setFieldErrors({});
     setFormTarget(assignment);
@@ -468,6 +487,17 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
     }
     if (form.latePolicy !== "allow_late" && form.latePolicy !== "lock_after_due") {
       errors.late_policy = tv("assignmentLatePolicyInvalid");
+    }
+    if (form.submissionModes.length === 0) errors.submission_modes = tv("chooseSubmissionMode");
+    if (form.submissionModes.includes("file")) {
+      if (form.allowedFileTypes.length === 0) errors.allowed_file_types = tv("chooseAllowedFileType");
+      const size = Number(form.maxFileSizeMb);
+      if (!form.maxFileSizeMb.trim() || Number.isNaN(size) || size <= 0 || size > 25) {
+        errors.max_file_size_mb = tv("maxFileSizeMbInvalid");
+      }
+      if (!/^\d+$/.test(form.maxFiles.trim()) || Number(form.maxFiles) < 1 || Number(form.maxFiles) > 50) {
+        errors.max_files = tv("maxFilesInvalid");
+      }
     }
     return errors;
   }
@@ -488,6 +518,10 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
       due_at: form.dueAt ? new Date(form.dueAt).toISOString() : null,
       late_policy: form.latePolicy,
       max_attempts: form.maxAttempts.trim() ? Number(form.maxAttempts) : null,
+      submission_modes: form.submissionModes,
+      allowed_file_types: form.allowedFileTypes,
+      max_file_size_mb: Number(form.maxFileSizeMb) || 10,
+      max_files: Number(form.maxFiles) || 5,
     };
     setSaving(true);
     try {
@@ -511,6 +545,11 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
       if (fields.due_at) mapped.due_at = tv("assignmentDueAtInvalid");
       if (fields.max_attempts) mapped.max_attempts = tv("assignmentMaxAttemptsInvalid");
       if (fields.late_policy) mapped.late_policy = tv("assignmentLatePolicyInvalid");
+      const fieldKeys = Object.keys(fields);
+      if (fieldKeys.some((key) => key.startsWith("submission_modes"))) mapped.submission_modes = tv("chooseSubmissionMode");
+      if (fieldKeys.some((key) => key.startsWith("allowed_file_types"))) mapped.allowed_file_types = tv("chooseAllowedFileType");
+      if (fields.max_file_size_mb) mapped.max_file_size_mb = tv("maxFileSizeMbInvalid");
+      if (fields.max_files) mapped.max_files = tv("maxFilesInvalid");
       if (Object.keys(mapped).length > 0) {
         setFieldErrors(mapped);
         setToast({ title: t("toastAssignmentFixTitle"), message: Object.values(mapped)[0], tone: "warning" });
@@ -550,7 +589,7 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
   }
 
   const inputClass = (field: string) =>
-    `mt-2 w-full rounded-2xl bg-mist px-3 py-2.5 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2 ${fieldErrors[field] ? inputErrorRing : ""}`;
+    `mt-2 w-full rounded-2xl bg-white px-3 py-2.5 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2 ${fieldErrors[field] ? inputErrorRing : ""}`;
 
   function renderAssignmentForm() {
     if (!formTarget) return null;
@@ -681,7 +720,117 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
             <FieldError id="assignment-max-attempts-error" message={fieldErrors.max_attempts} />
           </div>
           <div className="sm:col-span-2">
-            <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-mist p-4">
+            <span className="text-sm font-semibold text-ink">{t("fieldSubmissionModes")}</span>
+            <p className="mt-1 text-xs leading-5 text-ink/55">{t("fieldSubmissionModesHint")}</p>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              {SUBMISSION_MODES.map((mode) => {
+                const checked = form.submissionModes.includes(mode);
+                return (
+                  <label
+                    key={mode}
+                    className={`flex cursor-pointer items-start gap-2.5 rounded-2xl border bg-white p-3.5 ${checked ? "border-navy ring-1 ring-navy/30" : "border-navy/15"}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(event) => {
+                        setForm((current) => ({
+                          ...current,
+                          submissionModes: event.target.checked
+                            ? [...current.submissionModes, mode]
+                            : current.submissionModes.filter((item) => item !== mode),
+                        }));
+                        setFieldErrors((current) => ({ ...current, submission_modes: null }));
+                      }}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-[#123B6D]"
+                    />
+                    <span>
+                      <span className="block text-sm font-semibold text-ink">
+                        {mode === "text" ? t("submissionModeText") : mode === "file" ? t("submissionModeFile") : t("submissionModeUrl")}
+                      </span>
+                      <span className="mt-0.5 block text-xs leading-5 text-ink/60">
+                        {mode === "text" ? t("submissionModeTextHint") : mode === "file" ? t("submissionModeFileHint") : t("submissionModeUrlHint")}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <FieldError id="assignment-submission-modes-error" message={fieldErrors.submission_modes} />
+          </div>
+          {form.submissionModes.includes("file") ? (
+            <>
+              <div className="sm:col-span-2">
+                <span className="text-sm font-semibold text-ink">{t("fieldAllowedFileTypes")}</span>
+                <p className="mt-1 text-xs leading-5 text-ink/55">{t("fieldAllowedFileTypesHint")}</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {FILE_TYPE_WHITELIST.map((type) => {
+                    const active = form.allowedFileTypes.includes(type);
+                    return (
+                      <button
+                        key={type}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          setForm((current) => ({
+                            ...current,
+                            allowedFileTypes: active
+                              ? current.allowedFileTypes.filter((item) => item !== type)
+                              : [...current.allowedFileTypes, type],
+                          }));
+                          setFieldErrors((current) => ({ ...current, allowed_file_types: null }));
+                        }}
+                        className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold uppercase transition ${
+                          active
+                            ? "bg-navy text-white"
+                            : "border border-navy/20 bg-white text-ink/50 hover:bg-navy/5"
+                        }`}
+                      >
+                        {type}
+                      </button>
+                    );
+                  })}
+                </div>
+                <FieldError id="assignment-allowed-file-types-error" message={fieldErrors.allowed_file_types} />
+              </div>
+              <div>
+                <label htmlFor="assignment-max-file-size" className="text-sm font-semibold text-ink">{t("fieldMaxFileSizeMb")}</label>
+                <input
+                  id="assignment-max-file-size"
+                  inputMode="decimal"
+                  value={form.maxFileSizeMb}
+                  onChange={(event) => {
+                    setForm((current) => ({ ...current, maxFileSizeMb: event.target.value }));
+                    setFieldErrors((current) => ({ ...current, max_file_size_mb: null }));
+                  }}
+                  aria-invalid={Boolean(fieldErrors.max_file_size_mb)}
+                  aria-describedby="assignment-max-file-size-error"
+                  className={inputClass("max_file_size_mb")}
+                />
+                <p className="text-xs text-ink/55">{t("fieldMaxFileSizeMbHint")}</p>
+                <FieldError id="assignment-max-file-size-error" message={fieldErrors.max_file_size_mb} />
+              </div>
+              <div>
+                <label htmlFor="assignment-max-files" className="text-sm font-semibold text-ink">{t("fieldMaxFiles")}</label>
+                <input
+                  id="assignment-max-files"
+                  inputMode="numeric"
+                  value={form.maxFiles}
+                  onChange={(event) => {
+                    setForm((current) => ({ ...current, maxFiles: event.target.value }));
+                    setFieldErrors((current) => ({ ...current, max_files: null }));
+                  }}
+                  aria-invalid={Boolean(fieldErrors.max_files)}
+                  aria-describedby="assignment-max-files-error"
+                  className={inputClass("max_files")}
+                />
+                <p className="text-xs text-ink/55">{t("fieldMaxFilesHint")}</p>
+                <FieldError id="assignment-max-files-error" message={fieldErrors.max_files} />
+              </div>
+            </>
+          ) : null}
+          <div className="sm:col-span-2">
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-navy/10 bg-white p-4">
               <input
                 type="checkbox"
                 checked={form.required}
@@ -787,7 +936,7 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
                         <p className="flex flex-wrap items-center gap-2">
                           <span className="font-bold text-ink">{assignment.title}</span>
                           <AssignmentStatusBadge status={assignment.status} />
-                          <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${assignment.required ? "bg-navy/10 text-navy" : "bg-white text-ink/55"}`}>
+                          <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${assignment.required ? "bg-navy/10 text-navy" : "bg-mist text-ink/55"}`}>
                             {assignment.required ? t("requiredBadge") : t("optionalBadge")}
                           </span>
                         </p>
@@ -805,6 +954,26 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
                               ? t("unlimitedAttempts")
                               : t("maxAttemptsLabel", { count: assignment.max_attempts })}
                           </span>
+                        </p>
+                        <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-ink/60">
+                          <span>
+                            {t("submissionModesSummary", {
+                              modes: assignmentModes(assignment)
+                                .map((mode) =>
+                                  mode === "text" ? t("submissionModeText") : mode === "file" ? t("submissionModeFile") : t("submissionModeUrl"),
+                                )
+                                .join(" · "),
+                            })}
+                          </span>
+                          {assignmentModes(assignment).includes("file") ? (
+                            <span>
+                              {t("submissionFileLimitsSummary", {
+                                count: assignmentMaxFiles(assignment),
+                                size: assignmentMaxFileSizeMb(assignment),
+                                types: assignmentFileTypes(assignment).join(", "),
+                              })}
+                            </span>
+                          ) : null}
                         </p>
                         {assignment.instructions ? (
                           <p className="mt-2 line-clamp-2 text-sm leading-6 text-ink/70">{assignment.instructions}</p>

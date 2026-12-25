@@ -82,6 +82,10 @@ class AssignmentController extends Controller
             'due_at' => $validated['due_at'] ?? null,
             'late_policy' => $validated['late_policy'] ?? 'allow_late',
             'max_attempts' => $validated['max_attempts'] ?? null,
+            'submission_modes' => $validated['submission_modes'] ?? Assignment::SUBMISSION_MODES,
+            'allowed_file_types' => $validated['allowed_file_types'] ?? Assignment::SYSTEM_FILE_TYPES,
+            'max_file_size_mb' => $validated['max_file_size_mb'] ?? Assignment::DEFAULT_MAX_FILE_SIZE_MB,
+            'max_files' => $validated['max_files'] ?? Assignment::DEFAULT_MAX_FILES,
             // New assignments start as drafts; learners see them only
             // after an explicit publish.
             'status' => 'draft',
@@ -112,8 +116,10 @@ class AssignmentController extends Controller
         $hasSubmissions = $assignment->submissions()->exists();
         if ($hasSubmissions) {
             // Title/instructions/sort order stay free; deadline, late
-            // policy and attempt cap may change (audited below, applies
-            // to future submissions only). Required flag and containing
+            // policy, attempt cap and the A2 submission configuration
+            // (modes, file types, size/count caps) may change (audited
+            // below, applies to future submissions only, never
+            // invalidating earlier ones). Required flag and containing
             // module are locked once learners have submitted.
             if (array_key_exists('required', $validated)
                 && (bool) $validated['required'] !== (bool) $assignment->required) {
@@ -138,7 +144,7 @@ class AssignmentController extends Controller
             abort_unless($module->organization_id === $organizationId, 403, 'The module scope is not available.');
         }
 
-        $before = $assignment->only(['title', 'instructions', 'required', 'sort_order', 'path_module_id', 'due_at', 'late_policy', 'max_attempts']);
+        $before = $assignment->only(['title', 'instructions', 'required', 'sort_order', 'path_module_id', 'due_at', 'late_policy', 'max_attempts', 'submission_modes', 'allowed_file_types', 'max_file_size_mb', 'max_files']);
         $assignment->fill($validated)->save();
 
         AuditLog::record($request->user(), $contexts->current($request), 'assignment.updated', 'assignment', $assignment->id, [
@@ -268,7 +274,7 @@ class AssignmentController extends Controller
             ->with([
                 'user:id,name,email',
                 'cohort:id,name,learning_path_id',
-                'submissions' => fn ($q) => $q->where('assignment_id', $assignment->id)->orderByDesc('version'),
+                'submissions' => fn ($q) => $q->where('assignment_id', $assignment->id)->with('attachments', 'links')->orderByDesc('version'),
             ])
             ->orderBy('enrollments.id');
         if (! empty($filters['cohort_id'])) {
@@ -437,6 +443,17 @@ class AssignmentController extends Controller
     {
         $sometimes = $creating ? [] : ['sometimes'];
 
+        // Normalize A2 config lists (case/whitespace/duplicates) before
+        // validation so the whitelist checks see canonical values.
+        foreach (['submission_modes', 'allowed_file_types'] as $field) {
+            if (is_array($request->input($field))) {
+                $request->merge([$field => array_values(array_unique(array_map(
+                    fn ($value) => is_string($value) ? strtolower(trim($value)) : $value,
+                    $request->input($field)
+                )))]);
+            }
+        }
+
         return $request->validate([
             'path_module_id' => [...($creating ? ['required'] : $sometimes), 'integer'],
             'title' => [...($creating ? ['required'] : $sometimes), 'string', 'max:255'],
@@ -447,6 +464,16 @@ class AssignmentController extends Controller
             'due_at' => ['sometimes', 'nullable', 'date'],
             'late_policy' => ['sometimes', 'in:'.implode(',', Assignment::LATE_POLICIES)],
             'max_attempts' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            // A2 submission configuration: instructors narrow inside the
+            // system whitelist; max_file_size_mb may be set above the
+            // 25 MB system cap but the effective cap is always clamped
+            // (Assignment::effectiveMaxFileSizeMb).
+            'submission_modes' => ['sometimes', 'array', 'min:1'],
+            'submission_modes.*' => ['in:'.implode(',', Assignment::SUBMISSION_MODES)],
+            'allowed_file_types' => ['sometimes', 'array', 'min:1'],
+            'allowed_file_types.*' => ['in:'.implode(',', Assignment::SYSTEM_FILE_TYPES)],
+            'max_file_size_mb' => ['sometimes', 'integer', 'min:1', 'max:1024'],
+            'max_files' => ['sometimes', 'integer', 'min:1', 'max:50'],
         ]);
     }
 
@@ -464,6 +491,8 @@ class AssignmentController extends Controller
         }
 
         $payload = $assignment->toArray();
+        // A2 config with defaults filled for legacy rows.
+        $payload = array_merge($payload, $assignment->submissionConfig());
 
         // Every cohort of the containing path, with its override (if any)
         // and the deadline that actually applies to its learners.

@@ -13,10 +13,16 @@ use App\Models\InstructorReview;
 use App\Models\LearningPath;
 use App\Models\Lesson;
 use App\Models\Submission;
+use App\Models\SubmissionAttachment;
+use App\Models\SubmissionDraft;
 use App\Services\ActingContext;
 use App\Services\LearningProgress;
+use App\Services\SubmissionContent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class LearningController extends Controller
 {
@@ -54,6 +60,12 @@ class LearningController extends Controller
             'modules.assignments' => fn ($q) => $q->where('status', 'published'),
             'cohorts.instructors.user:id,name',
         ]);
+
+        foreach ($learningPath->modules as $module) {
+            foreach ($module->assignments as $moduleAssignment) {
+                $this->normalizeAssignmentConfig($moduleAssignment);
+            }
+        }
 
         return response()->json(['learning_path' => $learningPath]);
     }
@@ -123,7 +135,16 @@ class LearningController extends Controller
         return response()->json(['progress' => $progress->refreshCompletion($enrollment)]);
     }
 
-    public function submitAssignment(Request $request, Enrollment $enrollment, Assignment $assignment, LearningProgress $progress): JsonResponse
+    /**
+     * Official submission (A2): any combination of text (plain or rich
+     * blocks), files (fresh uploads and/or draft attachments; editor
+     * images count as files), and links, restricted to the modes the
+     * assignment allows. Accepts JSON or multipart (content_blocks,
+     * links, and draft_attachment_ids may arrive as JSON strings).
+     * Drafts never count as attempts; a successful submit attaches the
+     * listed draft files and deletes the draft.
+     */
+    public function submitAssignment(Request $request, Enrollment $enrollment, Assignment $assignment, LearningProgress $progress, SubmissionContent $content): JsonResponse
     {
         $this->authorizeEnrollmentOwner($request, $enrollment);
         abort_unless($assignment->organization_id === $enrollment->organization_id
@@ -133,7 +154,102 @@ class LearningController extends Controller
         // archived assignments refuse new attempts (history is kept).
         abort_unless($assignment->status === 'published', 422, 'This assignment is not open for submissions.');
 
-        $validated = $request->validate(['content' => ['required', 'string', 'min:10']]);
+        $request->validate([
+            'content' => ['sometimes', 'nullable', 'string'],
+            'content_format' => ['sometimes', 'nullable', 'in:plain,rich'],
+            'content_blocks' => ['sometimes', 'nullable'],
+            'links' => ['sometimes', 'nullable'],
+            'files' => ['sometimes', 'nullable'],
+            'draft_attachment_ids' => ['sometimes', 'nullable'],
+        ]);
+
+        $blocks = $content->normalizeArrayInput($request->input('content_blocks'), 'content_blocks');
+        $rawLinks = $content->normalizeArrayInput($request->input('links'), 'links') ?? [];
+        $draftAttachmentIds = collect($content->normalizeArrayInput($request->input('draft_attachment_ids'), 'draft_attachment_ids') ?? [])
+            ->map(fn ($id) => is_numeric($id) ? (int) $id : null)
+            ->filter(fn ($id) => $id !== null && $id > 0)
+            ->unique()->values()->all();
+        $uploads = $request->file('files');
+        $uploads = $uploads instanceof UploadedFile ? [$uploads] : array_values((array) ($uploads ?? []));
+        foreach ($uploads as $upload) {
+            if (! $upload instanceof UploadedFile) {
+                throw ValidationException::withMessages(['files' => ['Attach files using the file picker.']]);
+            }
+        }
+
+        // Draft attachments must be the learner's own, still on the
+        // draft for this enrollment+assignment, in this organization.
+        $draftAttachments = collect();
+        if ($draftAttachmentIds !== []) {
+            $draftAttachments = SubmissionAttachment::query()
+                ->whereIn('id', $draftAttachmentIds)
+                ->where('user_id', $request->user()->id)
+                ->where('organization_id', $enrollment->organization_id)
+                ->whereNull('submission_id')
+                ->whereHas('draft', fn ($q) => $q
+                    ->where('enrollment_id', $enrollment->id)
+                    ->where('assignment_id', $assignment->id))
+                ->get();
+            if ($draftAttachments->count() !== count($draftAttachmentIds)) {
+                throw ValidationException::withMessages([
+                    'draft_attachment_ids' => ['One of the attached draft files is no longer available. Reload the draft and attach the file again.'],
+                ]);
+            }
+        }
+
+        $plainContent = is_string($request->input('content')) ? trim($request->input('content')) : '';
+        $blocksText = $content->blocksText($blocks);
+        $textLength = $blocks !== null && $blocksText !== ''
+            ? mb_strlen($blocksText)
+            : mb_strlen($plainContent);
+        $hasText = $textLength > 0;
+        $editorImages = $content->editorImageCount($blocks, $draftAttachmentIds);
+        $fileCount = count($uploads) + $draftAttachments->count() + $editorImages;
+        $hasFiles = $fileCount > 0;
+        $hasLinks = $rawLinks !== [];
+
+        if (! $hasText && ! $hasFiles && ! $hasLinks) {
+            throw ValidationException::withMessages([
+                'content' => ['Provide submission content, attach a file, or add a link before submitting.'],
+            ]);
+        }
+
+        $modes = $assignment->submissionModeList();
+        if ($hasText && ! in_array('text', $modes, true)) {
+            throw ValidationException::withMessages([
+                'content' => ['This assignment does not accept written submissions. Submit in the accepted form shown for this assignment.'],
+            ]);
+        }
+        if ($hasFiles && ! in_array('file', $modes, true)) {
+            throw ValidationException::withMessages([
+                'files' => ['This assignment does not accept file submissions.'],
+            ]);
+        }
+        if ($hasLinks && ! in_array('url', $modes, true)) {
+            throw ValidationException::withMessages([
+                'links' => ['This assignment does not accept link submissions.'],
+            ]);
+        }
+        if ($hasText && $textLength < 10) {
+            throw ValidationException::withMessages([
+                'content' => ['Submission content must be at least 10 characters, including its evidence.'],
+            ]);
+        }
+        if ($fileCount > $assignment->fileCountCap()) {
+            throw ValidationException::withMessages([
+                'files' => ["Attach at most {$assignment->fileCountCap()} files to this submission, including images in the editor."],
+            ]);
+        }
+
+        $links = $hasLinks ? $content->validateLinks($rawLinks) : [];
+        $uploadMeta = [];
+        foreach ($uploads as $index => $upload) {
+            $uploadMeta[$index] = $content->validateUpload($upload, $assignment, "files.{$index}");
+        }
+        foreach ($draftAttachments as $draftAttachment) {
+            $content->validateStoredAttachment($draftAttachment, $assignment, 'draft_attachment_ids');
+        }
+
         // Assignments sit inside their module: its lessons unlock the assignment.
         $completedIds = $enrollment->lessonProgress()->where('status', 'completed')->pluck('lesson_id');
         foreach ($assignment->module->lessons as $moduleLesson) {
@@ -157,21 +273,73 @@ class LearningController extends Controller
         abort_if($isLate && $assignment->late_policy === 'lock_after_due', 422, 'The submission deadline has passed.');
 
         $version = (int) $enrollment->submissions()->where('assignment_id', $assignment->id)->max('version') + 1;
+        $format = $blocks !== null ? 'rich' : ($request->input('content_format') ?? 'plain');
+        $storedContent = $plainContent !== '' ? $request->input('content')
+            : ($blocksText !== '' ? $blocksText : null);
 
-        $submission = $enrollment->submissions()->create([
-            'organization_id' => $enrollment->organization_id,
-            'assignment_id' => $assignment->id,
-            'user_id' => $request->user()->id,
-            'version' => $version,
-            'content' => $validated['content'],
-            'status' => 'submitted',
-            'submitted_at' => $submittedAt,
-            'applied_due_at' => $appliedDueAt,
-            'is_late' => $isLate,
-        ]);
+        $createdAttachments = [];
+        $discardedDraftFiles = [];
+        try {
+            $submission = DB::transaction(function () use (
+                $enrollment, $assignment, $request, $version, $storedContent, $format, $blocks,
+                $submittedAt, $appliedDueAt, $isLate, $links, $uploads, $uploadMeta,
+                $draftAttachments, $content, &$createdAttachments, &$discardedDraftFiles
+            ) {
+                $submission = $enrollment->submissions()->create([
+                    'organization_id' => $enrollment->organization_id,
+                    'assignment_id' => $assignment->id,
+                    'user_id' => $request->user()->id,
+                    'version' => $version,
+                    'content' => $storedContent,
+                    'content_format' => $format,
+                    'content_blocks' => $blocks,
+                    'status' => 'submitted',
+                    'submitted_at' => $submittedAt,
+                    'applied_due_at' => $appliedDueAt,
+                    'is_late' => $isLate,
+                ]);
+
+                foreach ($links as $link) {
+                    $submission->links()->create($link);
+                }
+                foreach ($uploads as $index => $upload) {
+                    $createdAttachments[] = $content->storeUpload(
+                        $upload, $uploadMeta[$index], $enrollment->organization_id,
+                        $request->user()->id, submissionId: $submission->id,
+                    );
+                }
+                foreach ($draftAttachments as $draftAttachment) {
+                    $draftAttachment->update(['submission_id' => $submission->id, 'draft_id' => null]);
+                }
+
+                // Submitting consumes the draft: unlisted draft files
+                // are discarded with it, listed ones were attached above.
+                $draft = SubmissionDraft::query()
+                    ->where('enrollment_id', $enrollment->id)
+                    ->where('assignment_id', $assignment->id)
+                    ->first();
+                if ($draft) {
+                    foreach ($draft->attachments as $leftover) {
+                        $discardedDraftFiles[] = $leftover;
+                        $leftover->delete();
+                    }
+                    $draft->delete();
+                }
+
+                return $submission;
+            });
+        } catch (\Throwable $exception) {
+            foreach ($createdAttachments as $createdAttachment) {
+                $content->deleteStoredFile($createdAttachment);
+            }
+            throw $exception;
+        }
+        foreach ($discardedDraftFiles as $discarded) {
+            $content->deleteStoredFile($discarded);
+        }
 
         return response()->json([
-            'submission' => $submission,
+            'submission' => $submission->fresh()->load('attachments', 'links'),
             'progress' => $progress->summary($enrollment),
         ], 201);
     }
@@ -228,16 +396,24 @@ class LearningController extends Controller
         $submissions = $query
             ->with([
                 // Submission rows carry is_late/applied_due_at columns.
-                'assignment:id,title,path_module_id,status,due_at,late_policy,required',
+                'assignment:id,title,path_module_id,status,due_at,late_policy,required,submission_modes,allowed_file_types,max_file_size_mb,max_files',
                 'assignment.module:id,title,learning_path_id',
                 'user:id,name,email',
                 'enrollment.cohort:id,name,learning_path_id',
                 'enrollment.cohort.learningPath:id,title',
                 'reviews.instructor:id,name',
+                'attachments',
+                'links',
             ])
             ->orderBy('submissions.submitted_at')
             ->orderBy('submissions.id')
             ->get();
+
+        foreach ($submissions as $queueSubmission) {
+            if ($queueSubmission->assignment) {
+                $this->normalizeAssignmentConfig($queueSubmission->assignment);
+            }
+        }
 
         // Filter options scoped to what this instructor teaches.
         $courses = LearningPath::query()
@@ -311,7 +487,7 @@ class LearningController extends Controller
 
         return response()->json([
             'review' => $review,
-            'submission' => $submission->fresh(),
+            'submission' => $submission->fresh()->load('attachments', 'links'),
             'progress' => $progress->refreshCompletion($submission->enrollment),
         ]);
     }
@@ -344,8 +520,14 @@ class LearningController extends Controller
             return false;
         })->pluck('id')->values();
         $payload['submissions'] = $enrollment->submissions()
-            ->with('reviews.instructor:id,name')
+            ->with('reviews.instructor:id,name', 'attachments', 'links')
             ->orderByDesc('version')
+            ->get();
+        // Learner drafts (autosaved, never attempts) with their files,
+        // so the workspace can restore them per assignment.
+        $payload['drafts'] = $enrollment->drafts()
+            ->with('attachments')
+            ->orderBy('assignment_id')
             ->get();
 
         return $payload;
@@ -388,10 +570,16 @@ class LearningController extends Controller
             ->groupBy(fn (InstructorReview $review) => $review->submission->assignment_id)
             ->map->count();
 
+        $configByAssignment = Assignment::query()
+            ->whereIn('id', $assignmentIds)
+            ->get()
+            ->mapWithKeys(fn (Assignment $model) => [$model->id => $model->submissionConfig()]);
+
         foreach ($modules as $index => $module) {
             $modules[$index]['assignments'] = collect($module['assignments'] ?? [])
                 ->filter(fn ($assignment) => ($assignment['status'] ?? 'published') === 'published')
-                ->map(function ($assignment) use ($overrides, $attemptsUsed, $grants) {
+                ->map(function ($assignment) use ($overrides, $attemptsUsed, $grants, $configByAssignment) {
+                    $assignment = array_merge($assignment, $configByAssignment[$assignment['id']] ?? []);
                     $used = (int) ($attemptsUsed[$assignment['id']] ?? 0);
                     $maxAttempts = $assignment['max_attempts'] ?? null;
                     $assignment['applied_due_at'] = isset($overrides[$assignment['id']])
@@ -413,6 +601,14 @@ class LearningController extends Controller
         $payload['cohort']['learning_path']['modules'] = $modules;
 
         return $payload;
+    }
+
+    /** Fill A2 config defaults/effective cap on an assignment model payload. */
+    private function normalizeAssignmentConfig(Assignment $assignment): void
+    {
+        foreach ($assignment->submissionConfig() as $key => $value) {
+            $assignment->setAttribute($key, $value);
+        }
     }
 
     private function orderedLessons(Enrollment $enrollment)

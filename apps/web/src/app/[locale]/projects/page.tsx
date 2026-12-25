@@ -189,7 +189,7 @@ export default function ProjectsPage() {
             }); }}>
             <div className="flex flex-wrap gap-3">
               <input value={name} onChange={(e) => { setName(e.target.value); if (fieldErrors.name) setFieldErrors((c) => ({ ...c, name: "" })); }} placeholder={t("projectNamePlaceholder")} aria-invalid={Boolean(fieldErrors.name)}
-                className={`min-w-0 flex-1 rounded-full bg-mist px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-navy/30 sm:min-w-64 ${fieldErrors.name ? inputErrorRing : ""}`} />
+                className={`min-w-0 flex-1 rounded-full bg-white px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-navy/30 sm:min-w-64 ${fieldErrors.name ? inputErrorRing : ""}`} />
               <button className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-navy px-4 py-2.5 text-sm font-semibold text-white"><PlusIcon className="h-4 w-4" />{t("create")}</button>
             </div>
             <FieldError message={fieldErrors.name} />
@@ -214,7 +214,7 @@ export default function ProjectsPage() {
               <h3 className="font-bold text-navy">{t("gate")}</h3>
               <ul className="mt-3 space-y-3">
                 {gate?.criteria.map((c) => (
-                  <li key={c.key} className="rounded-2xl bg-white p-4">
+                  <li key={c.key} className="rounded-2xl bg-mist p-4">
                     <p className="flex items-center gap-2 text-sm font-semibold text-ink">
                       <span className={`grid h-5 w-5 place-items-center rounded-full text-xs text-white ${c.passed ? "bg-teal-brand" : "bg-ink/25"}`}>{c.passed ? "✓" : "·"}</span>
                       {t(`criteria.${c.key}`)}
@@ -253,7 +253,7 @@ export default function ProjectsPage() {
                 <h3 className="font-bold text-navy">{t("evidence")}</h3>
                 <ul className="mt-3 space-y-3">
                   {selected.evidence?.map((e) => (
-                    <li key={e.id} className="rounded-2xl bg-white p-4">
+                    <li key={e.id} className="rounded-2xl bg-mist p-4">
                       <p className="text-sm font-semibold text-ink">{e.title}</p>
                       {e.description ? <p className="mt-1 text-sm text-ink/60">{e.description}</p> : null}
                       <p className="mt-2 flex flex-wrap items-center gap-2 text-xs">
@@ -298,7 +298,7 @@ export default function ProjectsPage() {
                 ) : null}
                 <ul className="mt-3 space-y-3">
                   {selected.feedback?.map((f) => (
-                    <li key={f.id} className="rounded-2xl bg-white p-4">
+                    <li key={f.id} className="rounded-2xl bg-mist p-4">
                       <p className="text-sm text-ink/80">{f.body}</p>
                       <p className="mt-1 text-xs text-ink/50">{f.author?.name} · {t(`feedbackKind.${f.kind}`)} · {t(`feedbackStatus.${f.status}`)}</p>
                       {f.kind === "revision_required" && f.status === "open" && (isMember || mentorLink?.status === "active") ? (

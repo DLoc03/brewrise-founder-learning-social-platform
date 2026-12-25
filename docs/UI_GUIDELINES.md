@@ -42,6 +42,7 @@ English is the default locale and Vietnamese is supported from the start. Interf
 - Every input and textarea carries a clear, localized placeholder that shows the expected content or an example value. A label alone is not a placeholder.
 - Security inputs such as passwords carry a show/hide eye icon inside the input, with a localized accessible label and pressed state. Toggling visibility never submits the form.
 - Focus states stay visible through the navy ring. Input text uses the ink colour; placeholder text stays muted.
+- Contrast: inputs, selects and textareas are always white with a visible navy border (base styles in `globals.css`), so a field never sinks into a white card or the mist page background. Content cards are white on the mist page; nested panels inside a white card use mist or a tint, never white-on-white. Check this actively before handover.
 
 ## Header menu and icons
 
@@ -157,3 +158,7 @@ Brewrise is a social platform; layout is layered by audience and no single layou
 - Card nesting: headings and descriptions sit on the page background; only section content is a white card. Never stack card inside card inside card — an expanded panel inside a white row uses a tinted surface or a hairline divider, and tables sit directly in their single card.
 - Cross-layer navigation keeps source context: links leaving a Protected role space (or the common Brewrise Space) to Private/Public pages carry `?from=<source>`, and the target back link returns to that exact space. Generic platform back links are only for arrivals without a source.
 - Inline editing: editing a list row expands the form at that row, never at the top of the list where the user cannot see it open.
+
+## Surface contrast
+
+Inputs, content cards, and interface items must contrast clearly with the surface behind them and never sink into it. An input on a white card keeps a white background with a visible border and a clear focus ring; white content cards sit on the mist page background; sub-items inside a white card use a mist surface or a hairline divider, never a white card nested in a white card. Check contrast actively before handoff, including select and text inputs in inline edit forms.

@@ -235,11 +235,11 @@ function StaticFilterRow({
 }) {
   return (
     <div className="mt-6 flex flex-wrap items-center gap-3 rounded-[1.75rem] bg-white p-4">
-      <label className="flex min-w-0 flex-1 basis-56 items-center gap-2 rounded-full bg-mist px-3.5 py-2.5">
+      <label className="flex min-w-0 flex-1 basis-56 items-center gap-2 rounded-full border border-navy/15 bg-white px-3.5 py-2.5">
         <input
           disabled
           placeholder={searchPlaceholder}
-          className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink/45"
+          className="w-full border-0 bg-transparent text-sm text-ink outline-none placeholder:text-ink/45"
         />
       </label>
       {labels.map((label) => (
@@ -468,7 +468,7 @@ export function ProjectsShell({ copy }: { copy: ProjectsShellCopy }) {
         <input
           disabled
           placeholder={copy.createPlaceholder}
-          className="min-w-0 flex-1 basis-64 rounded-full bg-mist px-4 py-2.5 text-sm outline-none placeholder:text-ink/45"
+          className="min-w-0 flex-1 basis-64 rounded-full bg-white px-4 py-2.5 text-sm outline-none placeholder:text-ink/45"
         />
         <button
           type="button"

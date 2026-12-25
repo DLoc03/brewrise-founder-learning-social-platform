@@ -81,13 +81,13 @@ export function Header({ initialSnapshot = null, sessionHint = false }: { initia
           {menuOpen ? (
           <div className="fixed inset-x-3 top-[4rem] grid max-h-[calc(100dvh-5.5rem)] gap-5 overflow-y-auto rounded-[1.75rem] bg-white p-4 shadow-xl shadow-navy/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:max-h-none sm:w-[min(44rem,calc(100vw-2rem))] sm:overflow-visible sm:p-5 md:grid-cols-[1fr_15rem]">
             <div>
-              <label className="flex items-center gap-2 rounded-full bg-mist px-3.5 py-2.5 text-ink/50">
+              <label className="flex items-center gap-2 rounded-full border border-navy/15 bg-white px-3.5 py-2.5 text-ink/50">
                 <SearchIcon className="h-4 w-4 shrink-0" />
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder={t("menuSearchPlaceholder")}
-                  className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink/45"
+                  className="w-full border-0 bg-transparent text-sm text-ink outline-none placeholder:text-ink/45"
                 />
               </label>
               <div className="scroll-area mt-2 max-h-[70vh] overflow-y-auto pr-1">
@@ -125,7 +125,7 @@ export function Header({ initialSnapshot = null, sessionHint = false }: { initia
             </div>
             <div className="rounded-3xl bg-mist p-4">
               <p className="px-1 text-xs font-semibold uppercase tracking-wide text-navy">{t("create")}</p>
-              <Link href="/projects" onClick={() => setMenuOpen(false)} className="mt-2 flex items-start gap-2.5 rounded-2xl bg-white p-3 hover:bg-white/80">
+              <Link href="/projects" onClick={() => setMenuOpen(false)} className="mt-2 flex items-start gap-2.5 rounded-2xl bg-mist p-3 hover:bg-navy/5">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-navy text-white">
                   <PlusIcon className="h-5 w-5" />
                 </span>

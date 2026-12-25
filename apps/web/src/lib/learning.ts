@@ -1,7 +1,22 @@
-import { throwIfFailed } from "./api-error";
+import { ApiError, throwIfFailed } from "./api-error";
+import type { RichBlock } from "./rich-text";
 export type Lesson = { id: number; title: string; content: string | null; sort_order: number };
 export type LatePolicy = "allow_late" | "lock_after_due";
 export type AssignmentStatus = "draft" | "published" | "archived";
+/** A2 submission modes; an assignment accepts any mix of the three. */
+export type SubmissionMode = "text" | "file" | "url";
+export const SUBMISSION_MODES: SubmissionMode[] = ["text", "file", "url"];
+/** System whitelist; instructors may only narrow it per assignment. */
+export const FILE_TYPE_WHITELIST = [
+  "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+  "txt", "md", "csv", "png", "jpg", "jpeg", "webp", "zip",
+] as const;
+export const DEFAULT_SUBMISSION_MODES: SubmissionMode[] = ["text", "file", "url"];
+export const DEFAULT_MAX_FILE_SIZE_MB = 10;
+export const DEFAULT_MAX_FILES = 5;
+/** Approved system ceiling, even if an instructor asks for more. */
+export const SYSTEM_MAX_FILE_SIZE_MB = 25;
+
 export type Assignment = {
   id: number;
   title: string;
@@ -16,7 +31,70 @@ export type Assignment = {
   max_attempts?: number | null;
   attempts_used?: number;
   attempts_left?: number | null;
+  /** A2 fields; absent on older payloads means the approved defaults. */
+  submission_modes?: SubmissionMode[] | null;
+  allowed_file_types?: string[] | null;
+  max_file_size_mb?: number | null;
+  max_files?: number | null;
 };
+
+export function assignmentModes(assignment: Pick<Assignment, "submission_modes">): SubmissionMode[] {
+  const modes = (assignment.submission_modes ?? []).filter((mode): mode is SubmissionMode =>
+    SUBMISSION_MODES.includes(mode),
+  );
+  return modes.length > 0 ? modes : [...DEFAULT_SUBMISSION_MODES];
+}
+
+export function assignmentFileTypes(assignment: Pick<Assignment, "allowed_file_types">): string[] {
+  const types = (assignment.allowed_file_types ?? [])
+    .map((type) => type.toLowerCase().replace(/^\./, ""))
+    .filter((type) => (FILE_TYPE_WHITELIST as readonly string[]).includes(type));
+  return types.length > 0 ? types : [...FILE_TYPE_WHITELIST];
+}
+
+export function assignmentMaxFileSizeMb(assignment: Pick<Assignment, "max_file_size_mb">): number {
+  const value = assignment.max_file_size_mb;
+  return typeof value === "number" && value > 0 ? Math.min(value, SYSTEM_MAX_FILE_SIZE_MB) : DEFAULT_MAX_FILE_SIZE_MB;
+}
+
+export function assignmentMaxFiles(assignment: Pick<Assignment, "max_files">): number {
+  const value = assignment.max_files;
+  return typeof value === "number" && value > 0 ? value : DEFAULT_MAX_FILES;
+}
+
+export type SubmissionAttachment = {
+  id: number;
+  original_name: string;
+  size: number;
+  extension: string;
+  mime?: string | null;
+  /** Present when the API hands back a ready download link. */
+  download_url?: string | null;
+  url?: string | null;
+};
+export type SubmissionLink = { url: string; title?: string | null };
+
+/**
+ * Download link for an attachment: authorized endpoint, tenant-checked
+ * server-side (owner, cohort instructor, or organization admin).
+ */
+export function attachmentDownloadUrl(attachment: SubmissionAttachment): string {
+  const provided = attachment.download_url ?? attachment.url;
+  if (provided) return provided;
+  return `/api/submission-attachments/${attachment.id}/download`;
+}
+
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return "—";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function fileExtension(name: string): string {
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+}
 export type PathModule = { id: number; title: string; summary: string | null; lessons: Lesson[]; assignments: Assignment[] };
 export type LearningPath = {
   id: number;
@@ -53,7 +131,12 @@ export type Submission = {
   id: number;
   assignment_id: number;
   version: number;
-  content: string;
+  /** Nullable since A2: a file/URL-only submission has no text. */
+  content: string | null;
+  content_format?: "plain" | "rich" | null;
+  content_blocks?: RichBlock[] | string | null;
+  attachments?: SubmissionAttachment[];
+  links?: SubmissionLink[];
   status: string;
   submitted_at?: string;
   is_late?: boolean;
@@ -69,6 +152,19 @@ export type GradingQueue = {
   courses: Array<{ id: number; title: string; modules?: Array<{ id: number; title: string; assignments?: Array<{ id: number; title: string }> }> }>;
 };
 export type GradingFilters = { status: string; courseId?: string; assignmentId?: string; search?: string };
+/** A2 autosaved draft; never counts as an attempt, never graded. */
+export type SubmissionDraft = {
+  id?: number;
+  assignment_id: number;
+  content: string | null;
+  content_format?: "plain" | "rich" | null;
+  content_blocks?: RichBlock[] | string | null;
+  links?: SubmissionLink[];
+  attachments?: SubmissionAttachment[];
+  version?: number;
+  updated_at?: string | null;
+};
+
 export type Enrollment = {
   id: number;
   status: string;
@@ -77,6 +173,7 @@ export type Enrollment = {
   completed_lesson_ids: number[];
   locked_lesson_ids?: number[];
   submissions: Submission[];
+  drafts?: SubmissionDraft[];
   cohort_learners?: Array<{ id: number; name: string }>;
 };
 
@@ -93,6 +190,10 @@ export type InstructorAssignment = {
   due_at: string | null;
   late_policy: LatePolicy;
   max_attempts: number | null;
+  submission_modes?: SubmissionMode[] | null;
+  allowed_file_types?: string[] | null;
+  max_file_size_mb?: number | null;
+  max_files?: number | null;
   published_at: string | null;
   archived_at: string | null;
   module: { id: number; title: string; learning_path_id: number; learning_path: { id: number; title: string } };
@@ -111,6 +212,10 @@ export type AssignmentInput = {
   due_at: string | null;
   late_policy: LatePolicy;
   max_attempts: number | null;
+  submission_modes: SubmissionMode[];
+  allowed_file_types: string[];
+  max_file_size_mb: number;
+  max_files: number;
 };
 export type CourseLearner = {
   enrollment_id: number;
@@ -151,15 +256,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (init?.method && init.method !== "GET") {
     await fetch("/sanctum/csrf-cookie", { credentials: "same-origin" });
   }
+  // Multipart bodies must keep the browser-generated boundary, so the JSON
+  // content type is only set for non-FormData requests.
+  const isFormData = typeof FormData !== "undefined" && init?.body instanceof FormData;
   const response = await fetch(path, {
     credentials: "same-origin",
+    ...init,
     headers: {
       Accept: "application/json",
-      "Content-Type": "application/json",
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
       "X-XSRF-TOKEN": csrfToken(),
       "X-Requested-With": "XMLHttpRequest",
     },
-    ...init,
   });
   await throwIfFailed(response);
   if (response.status === 204) return undefined as T;
@@ -191,7 +299,12 @@ export async function fetchMyLearning(): Promise<Enrollment[]> {
         assignments_approved: 0, percent: 0, completed: false, next_missing: null,
       },
       completed_lesson_ids: Array.isArray(item.completed_lesson_ids) ? item.completed_lesson_ids : [],
-      submissions: Array.isArray(item.submissions) ? item.submissions : [],
+      submissions: (Array.isArray(item.submissions) ? item.submissions : []).map((submission) => ({
+        ...submission,
+        attachments: Array.isArray(submission.attachments) ? submission.attachments : [],
+        links: Array.isArray(submission.links) ? submission.links : [],
+      })),
+      drafts: Array.isArray(item.drafts) ? item.drafts : [],
     }));
 }
 
@@ -207,10 +320,140 @@ export async function completeLesson(enrollmentId: number, lessonId: number): Pr
   return data.progress;
 }
 
-export async function submitAssignment(enrollmentId: number, assignmentId: number, content: string): Promise<void> {
+export type SubmitAssignmentInput = {
+  content: string;
+  contentFormat: "plain" | "rich";
+  contentBlocks: RichBlock[];
+  links: SubmissionLink[];
+  /** Files not yet uploaded as draft attachments. */
+  files: File[];
+  /** Draft attachments to attach officially (listed files + editor images). */
+  draftAttachmentIds: number[];
+};
+
+/** A2 submit is always multipart; blocks/links travel as JSON strings. */
+export async function submitAssignment(
+  enrollmentId: number,
+  assignmentId: number,
+  input: SubmitAssignmentInput,
+): Promise<void> {
+  const body = new FormData();
+  body.append("content", input.content);
+  body.append("content_format", input.contentFormat);
+  body.append("content_blocks", JSON.stringify(input.contentBlocks));
+  body.append("links", JSON.stringify(input.links));
+  for (const file of input.files) body.append("files[]", file);
+  for (const id of input.draftAttachmentIds) body.append("draft_attachment_ids[]", String(id));
   await request(`/api/enrollments/${enrollmentId}/assignments/${assignmentId}/submit`, {
     method: "POST",
-    body: JSON.stringify({ content }),
+    body,
+  });
+}
+
+function draftPath(enrollmentId: number, assignmentId: number): string {
+  return `/api/enrollments/${enrollmentId}/assignments/${assignmentId}/draft`;
+}
+
+function unwrapDraft(data: unknown, assignmentId: number): SubmissionDraft | null {
+  if (!data || typeof data !== "object") return null;
+  const record = data as Record<string, unknown>;
+  const draft = (record.draft ?? record) as Record<string, unknown> | null;
+  if (!draft || typeof draft !== "object") return null;
+  if (draft.content === undefined && draft.content_blocks === undefined && draft.links === undefined) return null;
+  return {
+    id: typeof draft.id === "number" ? draft.id : undefined,
+    assignment_id: typeof draft.assignment_id === "number" ? draft.assignment_id : assignmentId,
+    content: typeof draft.content === "string" ? draft.content : null,
+    content_format: draft.content_format === "rich" ? "rich" : "plain",
+    content_blocks: (draft.content_blocks as SubmissionDraft["content_blocks"]) ?? null,
+    links: Array.isArray(draft.links) ? (draft.links as SubmissionLink[]) : [],
+    attachments: Array.isArray(draft.attachments) ? (draft.attachments as SubmissionAttachment[]) : [],
+    version: typeof draft.version === "number" ? draft.version : undefined,
+    updated_at: typeof draft.updated_at === "string" ? draft.updated_at : null,
+  };
+}
+
+/** Null when no draft exists yet (404 or an empty payload). */
+export async function fetchSubmissionDraft(
+  enrollmentId: number,
+  assignmentId: number,
+): Promise<SubmissionDraft | null> {
+  try {
+    const data = await request<unknown>(draftPath(enrollmentId, assignmentId));
+    return unwrapDraft(data, assignmentId);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export type SaveDraftInput = {
+  content: string;
+  contentFormat: "plain" | "rich";
+  contentBlocks: RichBlock[];
+  links: SubmissionLink[];
+  version?: number;
+};
+
+/** Autosave; `version` is the optimistic-lock token from the last load/save. */
+export async function saveSubmissionDraft(
+  enrollmentId: number,
+  assignmentId: number,
+  input: SaveDraftInput,
+): Promise<SubmissionDraft | null> {
+  const data = await request<unknown>(draftPath(enrollmentId, assignmentId), {
+    method: "PUT",
+    body: JSON.stringify({
+      content: input.content,
+      content_format: input.contentFormat,
+      content_blocks: input.contentBlocks,
+      links: input.links,
+      version: input.version ?? null,
+    }),
+  });
+  return unwrapDraft(data, assignmentId);
+}
+
+export async function deleteSubmissionDraft(enrollmentId: number, assignmentId: number): Promise<void> {
+  await request(draftPath(enrollmentId, assignmentId), { method: "DELETE" });
+}
+
+function unwrapAttachment(data: unknown): SubmissionAttachment {
+  const record = (data ?? {}) as Record<string, unknown>;
+  const attachment = (record.attachment ?? record) as Record<string, unknown>;
+  return {
+    id: Number(attachment.id),
+    original_name: typeof attachment.original_name === "string" ? attachment.original_name : "file",
+    size: typeof attachment.size === "number" ? attachment.size : 0,
+    extension: typeof attachment.extension === "string" ? attachment.extension : "",
+    mime: typeof attachment.mime === "string" ? attachment.mime : null,
+    download_url: typeof attachment.download_url === "string" ? attachment.download_url : null,
+    url: typeof attachment.url === "string" ? attachment.url : null,
+  };
+}
+
+/** Upload one file (or editor image) onto the draft; counts toward max_files. */
+export async function uploadDraftAttachment(
+  enrollmentId: number,
+  assignmentId: number,
+  file: File,
+): Promise<SubmissionAttachment> {
+  const body = new FormData();
+  body.append("file", file);
+  const data = await request<unknown>(`${draftPath(enrollmentId, assignmentId)}/attachments`, {
+    method: "POST",
+    body,
+  });
+  return unwrapAttachment(data);
+}
+
+export async function deleteDraftAttachment(
+  enrollmentId: number,
+  assignmentId: number,
+  attachmentId: number,
+): Promise<void> {
+  await request(`${draftPath(enrollmentId, assignmentId)}/attachments/${attachmentId}`, {
+    method: "DELETE",
   });
 }
 

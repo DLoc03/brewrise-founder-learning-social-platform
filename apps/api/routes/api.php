@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\LearningController;
 use App\Http\Controllers\Api\OrganizationMemberController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProjectController;
+use App\Http\Controllers\Api\SubmissionController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', HealthController::class)->name('health');
@@ -33,6 +34,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/enrollments/{enrollment}', [LearningController::class, 'enrollment']);
     Route::post('/enrollments/{enrollment}/lessons/{lesson}/complete', [LearningController::class, 'completeLesson']);
     Route::post('/enrollments/{enrollment}/assignments/{assignment}/submit', [LearningController::class, 'submitAssignment']);
+    Route::get('/enrollments/{enrollment}/assignments/{assignment}/draft', [SubmissionController::class, 'showDraft']);
+    Route::put('/enrollments/{enrollment}/assignments/{assignment}/draft', [SubmissionController::class, 'saveDraft']);
+    Route::delete('/enrollments/{enrollment}/assignments/{assignment}/draft', [SubmissionController::class, 'deleteDraft']);
+    Route::post('/enrollments/{enrollment}/assignments/{assignment}/draft/attachments', [SubmissionController::class, 'storeDraftAttachment']);
+    Route::delete('/enrollments/{enrollment}/assignments/{assignment}/draft/attachments/{attachment}', [SubmissionController::class, 'deleteDraftAttachment']);
+    Route::get('/submission-attachments/{attachment}/download', [SubmissionController::class, 'download']);
     Route::get('/instructor/submissions', [LearningController::class, 'instructorQueue']);
     Route::post('/instructor/submissions/{submission}/review', [LearningController::class, 'reviewSubmission']);
     Route::get('/instructor/assignments', [AssignmentController::class, 'index']);

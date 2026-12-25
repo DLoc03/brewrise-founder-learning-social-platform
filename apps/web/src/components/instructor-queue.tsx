@@ -9,6 +9,7 @@ import { fieldErrorsOf } from "@/lib/api-error";
 import { FieldError, Toast, inputErrorRing } from "./feedback";
 import { ArrowLeftIcon, BuildingIcon, CheckIcon, SearchIcon } from "./icons";
 import { Select } from "./ui";
+import { SubmissionContentView } from "./submission-content";
 
 const TABS = ["pending", "approved", "revision_requested", "all"] as const;
 type Tab = (typeof TABS)[number];
@@ -169,11 +170,11 @@ export function InstructorQueue({
                 aria-selected={tab === item}
                 onClick={() => setTab(item)}
                 className={`cursor-pointer rounded-full px-4 py-2 text-sm font-semibold ${
-                  tab === item ? "bg-navy text-white" : "bg-mist text-navy hover:bg-mist/70"
+                  tab === item ? "bg-navy text-white" : "border border-navy/15 bg-white text-navy hover:bg-navy/5"
                 }`}
               >
                 {tabLabel[item]}
-                <span className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold ${tab === item ? "bg-white/20" : "bg-white text-ink/55"}`}>
+                <span className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold ${tab === item ? "bg-white/20" : "bg-mist text-ink/55"}`}>
                   {queue.counts[item]}
                 </span>
               </button>
@@ -188,7 +189,7 @@ export function InstructorQueue({
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder={t("searchLearner")}
                 aria-label={t("searchLearner")}
-                className="w-full rounded-full bg-mist py-2.5 pl-10 pr-4 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2"
+                className="w-full rounded-full bg-white py-2.5 pl-10 pr-4 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2"
               />
             </label>
             <Select
@@ -234,6 +235,20 @@ export function InstructorQueue({
                         <span className="block text-xs text-ink/50">
                           {submission.assignment?.module?.title} · {t("attempt", { version: submission.version })}
                         </span>
+                        {(submission.attachments ?? []).length > 0 || (submission.links ?? []).length > 0 ? (
+                          <span className="mt-1 flex flex-wrap gap-1">
+                            {(submission.attachments ?? []).length > 0 ? (
+                              <span className="rounded-full bg-mist px-2 py-0.5 text-[11px] font-bold text-ink/60">
+                                {t("attachmentsLabel")}: {(submission.attachments ?? []).length}
+                              </span>
+                            ) : null}
+                            {(submission.links ?? []).length > 0 ? (
+                              <span className="rounded-full bg-mist px-2 py-0.5 text-[11px] font-bold text-ink/60">
+                                {t("linksLabel")}: {(submission.links ?? []).length}
+                              </span>
+                            ) : null}
+                          </span>
+                        ) : null}
                       </td>
                       <td className="px-3 py-3 text-ink/75">
                         {submission.enrollment?.cohort?.learning_path?.title}
@@ -295,7 +310,9 @@ export function InstructorQueue({
                   <span className="ml-2 rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-700">{t("lateBadge")}</span>
                 ) : null}
               </p>
-              <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-ink/85">{reviewing.content}</p>
+              <div className="mt-3">
+                <SubmissionContentView submission={reviewing} />
+              </div>
               {(reviewing.reviews ?? []).length > 0 ? (
                 <div className="mt-4 space-y-2">
                   {(reviewing.reviews ?? []).map((item) => (
@@ -319,7 +336,7 @@ export function InstructorQueue({
                 rows={4}
                 aria-invalid={Boolean(feedbackError)}
                 aria-describedby="review-feedback-error"
-                className={`mt-2 w-full rounded-2xl bg-mist p-3 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2 ${feedbackError ? inputErrorRing : ""}`}
+                className={`mt-2 w-full rounded-2xl bg-white p-3 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2 ${feedbackError ? inputErrorRing : ""}`}
               />
               <FieldError id="review-feedback-error" message={feedbackError} />
               <div className="flex flex-wrap gap-2">

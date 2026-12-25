@@ -9,11 +9,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { SOURCE_TARGETS, useNavigationSource } from "@/lib/navigation-context";
 import { ArrowLeftIcon, ArrowRightIcon, BookmarkIcon, BuildingIcon, CheckIcon, ClockIcon, FileIcon, FlagIcon, GraduationIcon, LockIcon, MessageIcon, PlayIcon, SendIcon, UsersIcon } from "@/components/icons";
-import { FieldError, Toast, inputErrorRing } from "@/components/feedback";
-import { fieldErrorsOf } from "@/lib/api-error";
+import { Toast } from "@/components/feedback";
+import { RichBlocksView } from "@/components/rich-text";
+import { SubmissionForm } from "@/components/submission-form";
+import { AttachmentList, SubmissionContentView, SubmissionLinkList } from "@/components/submission-content";
+import { blocksOf } from "@/lib/rich-text";
 import { fetchMe, type CurrentUser } from "@/lib/auth";
 import {
-  completeLesson, fetchMyLearning, submitAssignment,
+  assignmentFileTypes, assignmentMaxFileSizeMb, assignmentMaxFiles, assignmentModes,
+  completeLesson, fetchMyLearning,
   type Assignment, type Enrollment, type Lesson,
 } from "@/lib/learning";
 
@@ -23,15 +27,12 @@ export default function CourseWorkspacePage() {
   const t = useTranslations("learning");
   const source = useNavigationSource();
   const backTarget = source ? SOURCE_TARGETS[source] : { href: "/learning", labelKey: "backToHub" };
-  const tv = useTranslations("validation");
   const params = useParams<{ enrollmentId: string }>();
   const enrollmentId = Number(params.enrollmentId);
   const cached = readPageCache<{ user: CurrentUser | null; enrollment: Enrollment | null }>(`learning-course-${enrollmentId}`);
   const [user, setUser] = useState<CurrentUser | null>(cached?.user ?? null);
   const [enrollment, setEnrollment] = useState<Enrollment | null>(cached?.enrollment ?? null);
   const [selected, setSelected] = useState<Selection | null>(null);
-  const [draft, setDraft] = useState("");
-  const [draftError, setDraftError] = useState<string | null>(null);
   const [resubmitOpen, setResubmitOpen] = useState(false);
   const [toast, setToast] = useState<{ title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null>(null);
   const [loaded, setLoaded] = useState(Boolean(cached));
@@ -102,37 +103,6 @@ export default function CourseWorkspacePage() {
     }
   }
 
-  async function onSubmitAssignment(assignment: Assignment) {
-    if (!enrollment) return;
-    const content = draft.trim();
-    const isResubmit = (enrollment.submissions ?? []).some((item) => item.assignment_id === assignment.id);
-    if (!content || content.length < 10) {
-      const message = content ? tv("submissionContentMinLength") : tv("enterSubmissionContent");
-      setDraftError(message);
-      setToast({ title: t("toastSubmissionFixTitle"), message, tone: "warning" });
-      return;
-    }
-    setDraftError(null);
-    try {
-      await submitAssignment(enrollment.id, assignment.id, content);
-      setDraft("");
-      setResubmitOpen(false);
-      setToast(isResubmit
-        ? { title: t("toastResubmittedTitle"), message: t("toastResubmittedMessage"), tone: "success" }
-        : { title: t("toastSubmittedTitle"), message: t("submitted"), tone: "success" });
-      await refresh();
-    } catch (error) {
-      const fields = fieldErrorsOf(error);
-      if (fields.content) {
-        const message = tv("submissionContentMinLength");
-        setDraftError(message);
-        setToast({ title: t("toastSubmissionFixTitle"), message, tone: "warning" });
-      } else {
-        setToast({ title: t("toastSubmissionFailedTitle"), message: t("toastSubmissionFailedMessage"), tone: "error" });
-      }
-    }
-  }
-
   if (!loaded) return <CourseWorkspaceShell backLabel={t(backTarget.labelKey)} />;
 
   const modules = enrollment?.cohort.learning_path.modules ?? [];
@@ -146,6 +116,26 @@ export default function CourseWorkspacePage() {
   const assignmentLocked = assignmentModule
     ? assignmentModule.lessons.some((lesson) => !enrollment?.completed_lesson_ids.includes(lesson.id))
     : false;
+  const selectedModes = selectedAssignment ? assignmentModes(selectedAssignment) : [];
+  const modeLabel = (mode: string) =>
+    mode === "text" ? t("submissionModeText") : mode === "file" ? t("submissionModeFile") : t("submissionModeUrl");
+  const selectedDraft = selectedAssignment
+    ? (enrollment?.drafts ?? []).find((draft) => draft.assignment_id === selectedAssignment.id) ?? null
+    : null;
+  const gatedDraftPreview = selectedDraft && (
+    blocksOf(selectedDraft).length > 0 ||
+    (selectedDraft.links ?? []).length > 0 ||
+    (selectedDraft.attachments ?? []).length > 0
+  ) ? (
+    <div className="mt-4 rounded-3xl bg-mist p-5">
+      <p className="text-sm font-bold text-navy">{t("draftCannotSubmitTitle")}</p>
+      <div className="mt-2">
+        <RichBlocksView blocks={blocksOf(selectedDraft)} />
+      </div>
+      <AttachmentList attachments={selectedDraft.attachments ?? []} />
+      <SubmissionLinkList links={selectedDraft.links ?? []} />
+    </div>
+  ) : null;
 
   // Curriculum order mirrors the sidebar: each module's lessons, then its
   // assignments. The next step after a completed lesson is the first later
@@ -183,7 +173,6 @@ export default function CourseWorkspacePage() {
     if (!bookmarkedLesson) return;
     setSidebarTab("path");
     setSelected({ kind: "lesson", lesson: bookmarkedLesson });
-    setDraftError(null);
     setResubmitOpen(false);
     requestAnimationFrame(() => {
       lessonButtonRefs.current.get(bookmarkedLesson.id)?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -192,8 +181,6 @@ export default function CourseWorkspacePage() {
   function goToNext() {
     if (!nextItem) return;
     setSelected(nextItem);
-    setDraft("");
-    setDraftError(null);
     setResubmitOpen(false);
   }
 
@@ -339,7 +326,7 @@ export default function CourseWorkspacePage() {
                           disabled={locked}
                           title={locked ? t("lockedLesson") : undefined}
                           aria-current={active ? "true" : undefined}
-                          onClick={() => { setSelected({ kind: "lesson", lesson }); setDraftError(null); setResubmitOpen(false); }}
+                          onClick={() => { setSelected({ kind: "lesson", lesson }); setResubmitOpen(false); }}
                           className={`flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left text-sm ${
                             locked
                               ? "cursor-not-allowed text-ink/40"
@@ -370,7 +357,7 @@ export default function CourseWorkspacePage() {
                           key={assignment.id}
                           type="button"
                           aria-current={active ? "true" : undefined}
-                          onClick={() => { setSelected({ kind: "assignment", assignment, moduleId: module.id }); setDraft(""); setDraftError(null); setResubmitOpen(false); }}
+                          onClick={() => { setSelected({ kind: "assignment", assignment, moduleId: module.id }); setResubmitOpen(false); }}
                           className={`flex w-full cursor-pointer items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left text-sm hover:bg-mist ${active ? "bg-mist font-semibold text-navy" : "text-ink/80"}`}
                         >
                           <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${latestForAssignment?.status === "approved" ? "bg-teal-brand text-white" : "bg-amber-brand/20 text-amber-700"}`}>
@@ -502,6 +489,18 @@ export default function CourseWorkspacePage() {
                         ? t("unlimitedAttempts")
                         : `${t("attemptsUsedOf", { used: selectedAssignment.attempts_used ?? attempts.length, max: selectedAssignment.max_attempts })} · ${t("attemptsLeft", { count: selectedAssignment.attempts_left ?? Math.max(0, selectedAssignment.max_attempts - attempts.length) })}`}
                     </span>
+                    <span className="rounded-full bg-navy/10 px-2.5 py-1 text-xs font-semibold text-navy">
+                      {t("submissionModesSummary", { modes: selectedModes.map(modeLabel).join(" · ") })}
+                    </span>
+                    {selectedModes.includes("file") ? (
+                      <span className="rounded-full bg-mist px-2.5 py-1 text-xs font-semibold text-ink/70">
+                        {t("submissionFileLimitsSummary", {
+                          count: assignmentMaxFiles(selectedAssignment),
+                          size: assignmentMaxFileSizeMb(selectedAssignment),
+                          types: assignmentFileTypes(selectedAssignment).join(", "),
+                        })}
+                      </span>
+                    ) : null}
                   </div>
                   <p className="mt-3 leading-7 text-ink/75">{selectedAssignment.instructions}</p>
 
@@ -523,7 +522,9 @@ export default function CourseWorkspacePage() {
                         ) : null}
                       </p>
                       {latest.is_late ? <p className="mt-1 text-sm font-medium text-red-700">{t("lateSubmissionNote")}</p> : null}
-                      <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-ink/80">{latest.content}</p>
+                      <div className="mt-2">
+                        <SubmissionContentView submission={latest} />
+                      </div>
                       {attempts.length > 1 ? (
                         <details className="mt-3">
                           <summary className="cursor-pointer text-sm font-semibold text-navy">{t("attemptHistory")}</summary>
@@ -535,7 +536,9 @@ export default function CourseWorkspacePage() {
                                 {attempt.is_late ? (
                                   <span className="ml-1.5 rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">{t("lateBadge")}</span>
                                 ) : null}
-                                <span className="mt-1 block whitespace-pre-wrap">{attempt.content}</span>
+                                <div className="mt-2">
+                                  <SubmissionContentView submission={attempt} />
+                                </div>
                               </li>
                             ))}
                           </ul>
@@ -601,13 +604,19 @@ export default function CourseWorkspacePage() {
                   ) : null}
 
                   {selectedAssignment.attempts_left === 0 && latest?.status !== "approved" ? (
-                    <p className="mt-5 flex items-center gap-2 rounded-2xl bg-amber-brand/15 px-4 py-3 text-sm font-medium text-amber-900">
-                      <ClockIcon className="h-4 w-4 shrink-0" /> {t("attemptsExhausted")}
-                    </p>
+                    <>
+                      <p className="mt-5 flex items-center gap-2 rounded-2xl bg-amber-brand/15 px-4 py-3 text-sm font-medium text-amber-900">
+                        <ClockIcon className="h-4 w-4 shrink-0" /> {t("attemptsExhausted")}
+                      </p>
+                      {gatedDraftPreview}
+                    </>
                   ) : assignmentLocked ? (
-                    <p className="mt-5 flex items-center gap-2 rounded-2xl bg-mist px-4 py-3 text-sm font-medium text-ink/70">
-                      <LockIcon className="h-4 w-4 shrink-0" /> {t("assignmentLocked")}
-                    </p>
+                    <>
+                      <p className="mt-5 flex items-center gap-2 rounded-2xl bg-mist px-4 py-3 text-sm font-medium text-ink/70">
+                        <LockIcon className="h-4 w-4 shrink-0" /> {t("assignmentLocked")}
+                      </p>
+                      {gatedDraftPreview}
+                    </>
                   ) : latest?.status === "approved" ? (
                     <p className="mt-5 flex items-center gap-2 rounded-2xl bg-teal-brand/10 px-4 py-3 text-sm font-semibold text-teal-brand">
                       <CheckIcon className="h-4 w-4 shrink-0" /> {t("approvedSubmissionNote")}
@@ -632,39 +641,22 @@ export default function CourseWorkspacePage() {
                         {t("resubmitButton")}
                       </button>
                     </div>
-                  ) : (
-                    <div className="mt-5">
-                      <label htmlFor="submission-content" className="text-sm font-semibold text-ink">
-                        {latest ? t("resubmit") : t("submitAssignment")}
-                      </label>
-                      <textarea
-                        id="submission-content"
-                        value={draft}
-                        onChange={(event) => { setDraft(event.target.value); if (draftError) setDraftError(null); }}
-                        placeholder={t("submissionPlaceholder")}
-                        rows={5}
-                        aria-invalid={Boolean(draftError)}
-                        aria-describedby="submission-content-error"
-                        className={`mt-2 w-full rounded-2xl bg-mist p-3 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2 ${draftError ? inputErrorRing : ""}`}
-                      />
-                      <FieldError id="submission-content-error" message={draftError} />
-                      <div className="flex flex-wrap gap-2">
-                        <button type="button" onClick={() => onSubmitAssignment(selectedAssignment)} className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-navy px-5 py-2.5 text-sm font-semibold text-white">
-                          <SendIcon className="h-4 w-4" />
-                          {latest ? t("resubmitButton") : t("submitAssignment")}
-                        </button>
-                        {latest ? (
-                          <button
-                            type="button"
-                            onClick={() => { setResubmitOpen(false); setDraftError(null); }}
-                            className="cursor-pointer rounded-full bg-mist px-5 py-2.5 text-sm font-semibold text-navy hover:bg-navy/10"
-                          >
-                            {t("cancel")}
-                          </button>
-                        ) : null}
-                      </div>
-                    </div>
-                  )}
+                  ) : enrollment ? (
+                    <SubmissionForm
+                      key={selectedAssignment.id}
+                      enrollmentId={enrollment.id}
+                      assignment={selectedAssignment}
+                      latest={latest ?? null}
+                      enrollmentDraft={selectedDraft}
+                      isResubmit={Boolean(latest)}
+                      notify={setToast}
+                      onSubmitted={async () => {
+                        setResubmitOpen(false);
+                        await refresh();
+                      }}
+                      onCancel={latest ? () => setResubmitOpen(false) : undefined}
+                    />
+                  ) : null}
                 </>
               ) : null}
             </section>
