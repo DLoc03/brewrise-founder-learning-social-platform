@@ -9,6 +9,8 @@ import { Link } from "@/i18n/navigation";
 import { CheckIcon, FlagIcon, PlusIcon, ShieldIcon } from "@/components/icons";
 import { fetchMe, type CurrentUser } from "@/lib/auth";
 import { InvestorPipeline } from "@/components/investor-pipeline";
+import { FieldError, Toast, inputErrorRing } from "@/components/feedback";
+import { fieldErrorsOf } from "@/lib/api-error";
 import {
   acceptMentor, addEvidence, addFeedback, confirmEvidence, createProject, fetchProject,
   fetchProjects, resolveFeedback, updateProject, type Project, type ProjectLists,
@@ -18,6 +20,7 @@ const PROFILE_FIELDS = ["problem", "target_customer", "solution", "business_mode
 
 export default function ProjectsPage() {
   const t = useTranslations("projects");
+  const tv = useTranslations("validation");
   const cached = readPageCache<{ user: CurrentUser | null; lists: ProjectLists | null; selected: Project | null }>("projects");
   const [user, setUser] = useState<CurrentUser | null>(cached?.user ?? null);
   const [lists, setLists] = useState<ProjectLists | null>(cached?.lists ?? null);
@@ -26,7 +29,8 @@ export default function ProjectsPage() {
   const [evidenceTitle, setEvidenceTitle] = useState("");
   const [feedbackBody, setFeedbackBody] = useState("");
   const [profile, setProfile] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loaded, setLoaded] = useState(Boolean(cached));
 
   const open = useCallback(async (id: number) => {
@@ -52,12 +56,71 @@ export default function ProjectsPage() {
 
   useEffect(() => { refresh().catch(() => setLoaded(true)); }, [refresh]);
 
-  async function act(action: () => Promise<unknown>, done: string) {
+  // Field-specific validation copy for every project form field, shared by
+  // client checks and API 422 mapping so a field never shows a generic
+  // "required/invalid" message.
+  function fieldMessage(key: string, value = ""): string {
+    const tooLong = (limit: number) => value.length > limit;
+    switch (key) {
+      case "name": return tooLong(255) ? tv("projectNameTooLong") : tv("enterProjectName");
+      case "problem": return tv("enterProjectProblem");
+      case "target_customer": return tv("enterProjectTargetCustomer");
+      case "solution": return tv("enterProjectSolution");
+      case "business_model": return tv("enterProjectBusinessModel");
+      case "funding_ask": return tooLong(255) ? tv("projectFundingAskTooLong") : tv("enterProjectFundingAsk");
+      case "title": return tooLong(255) ? tv("evidenceTitleTooLong") : tv("enterEvidenceTitle");
+      case "body": return tv("enterMentorFeedback");
+      default: return tv("enterProjectName");
+    }
+  }
+  type ToastSpec = {
+    successTitle: string; successMessage: string;
+    errorTitle: string; errorMessage: string; fixTitle?: string;
+  };
+  async function act(action: () => Promise<unknown>, spec: ToastSpec) {
     try {
       await action();
-      setMessage(done);
+      setFieldErrors({});
+      setToast({ title: spec.successTitle, message: spec.successMessage, tone: "success" });
       await refresh(selected?.id);
-    } catch { setMessage(t("error")); }
+    } catch (error) {
+      const fields = fieldErrorsOf(error);
+      if (Object.keys(fields).length > 0) {
+        const values: Record<string, string> = { name, title: evidenceTitle, body: feedbackBody, ...profile };
+        setFieldErrors(Object.fromEntries(Object.keys(fields).map((k) => [k, fieldMessage(k, values[k] ?? "")])));
+        setToast({ title: spec.fixTitle ?? t("toastProjectFixTitle"), message: tv("fixFields"), tone: "warning" });
+      } else {
+        setToast({ title: spec.errorTitle, message: spec.errorMessage, tone: "error" });
+      }
+    }
+  }
+  function requireField(key: string, value: string, maxLength?: number): boolean {
+    if (value.trim() && !(maxLength && value.length > maxLength)) {
+      setFieldErrors((c) => ({ ...c, [key]: "" }));
+      return true;
+    }
+    const message = fieldMessage(key, value);
+    setFieldErrors((c) => ({ ...c, [key]: message }));
+    setToast({ title: t("toastProjectFixTitle"), message, tone: "warning" });
+    return false;
+  }
+  function saveProjectProfile() {
+    if (!selected) return;
+    const errors: Record<string, string> = {};
+    for (const f of PROFILE_FIELDS) {
+      const value = profile[f] ?? "";
+      if (!value.trim() || (f === "funding_ask" && value.length > 255)) errors[f] = fieldMessage(f, value);
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors((c) => ({ ...c, ...errors }));
+      setToast({ title: t("toastProjectProfileFixTitle"), message: tv("fixFields"), tone: "warning" });
+      return;
+    }
+    act(() => updateProject(selected.id, profile), {
+      successTitle: t("toastProjectProfileSavedTitle"), successMessage: t("saved"),
+      errorTitle: t("toastProjectProfileSaveFailedTitle"), errorMessage: t("toastProjectProfileSaveFailedMessage"),
+      fixTitle: t("toastProjectProfileFixTitle"),
+    });
   }
 
   if (!loaded) {
@@ -86,7 +149,7 @@ export default function ProjectsPage() {
     <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8">
       <h1 className="text-2xl font-bold text-ink sm:text-3xl">{t("title")}</h1>
       <p className="mt-1 text-sm text-ink/60">{t("subtitle")}</p>
-      {message ? <p className="mt-4 rounded-2xl bg-white px-4 py-3 text-sm font-medium text-teal-brand">{message}</p> : null}
+      {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
 
       {!user ? (
         <section className="mt-6 rounded-[1.75rem] bg-white p-6">
@@ -100,7 +163,7 @@ export default function ProjectsPage() {
               <section key={label} className="rounded-[1.75rem] bg-white p-5">
                 <h2 className="text-sm font-bold uppercase tracking-wide text-navy">{label}</h2>
                 {projects.length === 0 ? <p className="mt-3 text-sm text-ink/50">{t("empty")}</p> : projects.map((p) => (
-                  <button key={p.id} type="button" onClick={() => open(p.id).catch(() => setMessage(t("error")))}
+                  <button key={p.id} type="button" onClick={() => open(p.id).catch(() => setToast({ title: t("toastProjectOpenFailedTitle"), message: t("toastProjectOpenFailedMessage"), tone: "error" }))}
                     className={`mt-3 block w-full rounded-3xl p-4 text-left ${selected?.id === p.id ? "bg-navy text-white" : "bg-mist text-ink"}`}>
                     <span className="font-heading font-bold">{p.name}</span>
                     <span className="mt-1 block text-xs opacity-70">{t(`stage.${p.stage}`)}{p.organization ? ` · ${p.organization.name}` : ""}</span>
@@ -110,11 +173,17 @@ export default function ProjectsPage() {
             ))}
           </div>
 
-          <form className="mt-4 flex flex-wrap gap-3 rounded-[1.75rem] bg-white p-5"
-            onSubmit={(e) => { e.preventDefault(); act(async () => { const p = await createProject(name); setName(""); await open(p.id); }, t("created")); }}>
-            <input value={name} onChange={(e) => setName(e.target.value)} required placeholder={t("projectNamePlaceholder")}
-              className="min-w-0 sm:min-w-64 flex-1 rounded-full bg-mist px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-navy/30" />
-            <button className="inline-flex items-center gap-1.5 rounded-full bg-navy px-4 py-2.5 text-sm font-semibold text-white"><PlusIcon className="h-4 w-4" />{t("create")}</button>
+          <form className="mt-4 rounded-[1.75rem] bg-white p-5" noValidate
+            onSubmit={(e) => { e.preventDefault(); if (requireField("name", name, 255)) act(async () => { const p = await createProject(name.trim()); setName(""); await open(p.id); }, {
+              successTitle: t("toastProjectCreatedTitle"), successMessage: t("created"),
+              errorTitle: t("toastProjectCreateFailedTitle"), errorMessage: t("toastProjectCreateFailedMessage"),
+            }); }}>
+            <div className="flex flex-wrap gap-3">
+              <input value={name} onChange={(e) => { setName(e.target.value); if (fieldErrors.name) setFieldErrors((c) => ({ ...c, name: "" })); }} placeholder={t("projectNamePlaceholder")} aria-invalid={Boolean(fieldErrors.name)}
+                className={`min-w-0 flex-1 rounded-full bg-mist px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-navy/30 sm:min-w-64 ${fieldErrors.name ? inputErrorRing : ""}`} />
+              <button className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-navy px-4 py-2.5 text-sm font-semibold text-white"><PlusIcon className="h-4 w-4" />{t("create")}</button>
+            </div>
+            <FieldError message={fieldErrors.name} />
           </form>
         </>
       )}
@@ -150,11 +219,12 @@ export default function ProjectsPage() {
               ) : null}
 
               {isMember ? (
-                <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); act(() => updateProject(selected.id, profile), t("saved")); }}>
+                <form className="mt-5 space-y-1" noValidate onSubmit={(e) => { e.preventDefault(); saveProjectProfile(); }}>
                   {PROFILE_FIELDS.map((f) => (
                     <label key={f} className="block text-sm font-medium text-ink">{t(`fields.${f}`)}
-                      <textarea value={profile[f] ?? ""} onChange={(e) => setProfile({ ...profile, [f]: e.target.value })} rows={2} placeholder={t("fieldPlaceholder")}
-                        className="mt-1 w-full rounded-2xl bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-navy/30" />
+                      <textarea value={profile[f] ?? ""} onChange={(e) => { setProfile({ ...profile, [f]: e.target.value }); if (fieldErrors[f]) setFieldErrors((c) => ({ ...c, [f]: "" })); }} rows={2} placeholder={t("fieldPlaceholder")} aria-invalid={Boolean(fieldErrors[f])}
+                        className={`mt-1 w-full rounded-2xl bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-navy/30 ${fieldErrors[f] ? inputErrorRing : ""}`} />
+                      <FieldError message={fieldErrors[f]} />
                     </label>
                   ))}
                   <button className="inline-flex items-center gap-1.5 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white"><CheckIcon className="h-4 w-4" />{t("saveProfile")}</button>
@@ -184,17 +254,26 @@ export default function ProjectsPage() {
                         {e.confirmed_by ? <span className="text-teal-brand">{t("confirmed")}: {e.confirmed_by.name}</span> : null}
                       </p>
                       {user && !isMember && e.trust_label === "self_declared" ? (
-                        <button type="button" onClick={() => act(() => confirmEvidence(selected.id, e.id), t("confirmed"))}
+                        <button type="button" onClick={() => act(() => confirmEvidence(selected.id, e.id), {
+                            successTitle: t("toastEvidenceConfirmedTitle"), successMessage: t("toastEvidenceConfirmedMessage"),
+                            errorTitle: t("toastEvidenceConfirmFailedTitle"), errorMessage: t("toastEvidenceConfirmFailedMessage"),
+                          })}
                           className="mt-3 rounded-full bg-teal-brand px-3 py-1.5 text-xs font-semibold text-white"><ShieldIcon className="h-4 w-4" />{t("confirmEvidence")}</button>
                       ) : null}
                     </li>
                   ))}
                 </ul>
                 {isMember ? (
-                  <form className="mt-4 flex gap-2" onSubmit={(ev) => { ev.preventDefault(); act(async () => { await addEvidence(selected.id, evidenceTitle); setEvidenceTitle(""); }, t("evidenceAdded")); }}>
-                    <input value={evidenceTitle} onChange={(e) => setEvidenceTitle(e.target.value)} required placeholder={t("evidenceTitlePlaceholder")}
-                      className="min-w-0 flex-1 rounded-full bg-white px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-navy/30" />
-                    <button className="inline-flex items-center gap-1.5 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white"><PlusIcon className="h-4 w-4" />{t("addEvidence")}</button>
+                  <form className="mt-4" noValidate onSubmit={(ev) => { ev.preventDefault(); if (requireField("title", evidenceTitle, 255)) act(async () => { await addEvidence(selected.id, evidenceTitle.trim()); setEvidenceTitle(""); }, {
+                      successTitle: t("toastEvidenceAddedTitle"), successMessage: t("evidenceAdded"),
+                      errorTitle: t("toastEvidenceAddFailedTitle"), errorMessage: t("toastEvidenceAddFailedMessage"),
+                    }); }}>
+                    <div className="flex gap-2">
+                      <input value={evidenceTitle} onChange={(e) => { setEvidenceTitle(e.target.value); if (fieldErrors.title) setFieldErrors((c) => ({ ...c, title: "" })); }} placeholder={t("evidenceTitlePlaceholder")} aria-invalid={Boolean(fieldErrors.title)}
+                        className={`min-w-0 flex-1 rounded-full bg-white px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-navy/30 ${fieldErrors.title ? inputErrorRing : ""}`} />
+                      <button className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white"><PlusIcon className="h-4 w-4" />{t("addEvidence")}</button>
+                    </div>
+                    <FieldError message={fieldErrors.title} />
                   </form>
                 ) : null}
               </div>
@@ -202,7 +281,10 @@ export default function ProjectsPage() {
               <div className="rounded-3xl bg-mist p-5">
                 <h3 className="font-bold text-navy">{t("feedback")}</h3>
                 {mentorLink?.status === "invited" ? (
-                  <button type="button" onClick={() => act(() => acceptMentor(selected.id), t("accepted"))}
+                  <button type="button" onClick={() => act(() => acceptMentor(selected.id), {
+                    successTitle: t("toastMentorAcceptedTitle"), successMessage: t("accepted"),
+                    errorTitle: t("toastMentorAcceptFailedTitle"), errorMessage: t("toastMentorAcceptFailedMessage"),
+                  })}
                     className="mt-3 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white"><CheckIcon className="h-4 w-4" />{t("acceptMentor")}</button>
                 ) : null}
                 <ul className="mt-3 space-y-3">
@@ -211,7 +293,10 @@ export default function ProjectsPage() {
                       <p className="text-sm text-ink/80">{f.body}</p>
                       <p className="mt-1 text-xs text-ink/50">{f.author?.name} · {t(`feedbackKind.${f.kind}`)} · {t(`feedbackStatus.${f.status}`)}</p>
                       {f.kind === "revision_required" && f.status === "open" && (isMember || mentorLink?.status === "active") ? (
-                        <button type="button" onClick={() => act(() => resolveFeedback(selected.id, f.id), t("feedbackSent"))}
+                        <button type="button" onClick={() => act(() => resolveFeedback(selected.id, f.id), {
+                            successTitle: t("toastFeedbackResolvedTitle"), successMessage: t("toastFeedbackResolvedMessage"),
+                            errorTitle: t("toastFeedbackResolveFailedTitle"), errorMessage: t("toastFeedbackResolveFailedMessage"),
+                          })}
                           className="mt-2 rounded-full bg-teal-brand px-3 py-1.5 text-xs font-semibold text-white">{t("resolve")}</button>
                       ) : null}
                     </li>
@@ -219,12 +304,19 @@ export default function ProjectsPage() {
                 </ul>
                 {mentorLink?.status === "active" ? (
                   <div className="mt-4 space-y-2">
-                    <textarea value={feedbackBody} onChange={(e) => setFeedbackBody(e.target.value)} rows={3} placeholder={t("feedbackPlaceholder")}
-                      className="w-full rounded-2xl bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-navy/30" />
+                    <textarea value={feedbackBody} onChange={(e) => { setFeedbackBody(e.target.value); if (fieldErrors.body) setFieldErrors((c) => ({ ...c, body: "" })); }} rows={3} placeholder={t("feedbackPlaceholder")} aria-invalid={Boolean(fieldErrors.body)}
+                      className={`w-full rounded-2xl bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-navy/30 ${fieldErrors.body ? inputErrorRing : ""}`} />
+                    <FieldError message={fieldErrors.body} />
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={() => act(async () => { await addFeedback(selected.id, "pitch_ready", feedbackBody); setFeedbackBody(""); }, t("feedbackSent"))}
+                      <button type="button" onClick={() => { if (requireField("body", feedbackBody)) act(async () => { await addFeedback(selected.id, "pitch_ready", feedbackBody.trim()); setFeedbackBody(""); }, {
+                          successTitle: t("toastFeedbackSentTitle"), successMessage: t("toastPitchReadySentMessage"),
+                          errorTitle: t("toastFeedbackSendFailedTitle"), errorMessage: t("toastFeedbackSendFailedMessage"),
+                        }); }}
                         className="inline-flex items-center gap-1.5 rounded-full bg-teal-brand px-4 py-2 text-sm font-semibold text-white"><FlagIcon className="h-4 w-4" />{t("pitchReady")}</button>
-                      <button type="button" onClick={() => act(async () => { await addFeedback(selected.id, "revision_required", feedbackBody); setFeedbackBody(""); }, t("feedbackSent"))}
+                      <button type="button" onClick={() => { if (requireField("body", feedbackBody)) act(async () => { await addFeedback(selected.id, "revision_required", feedbackBody.trim()); setFeedbackBody(""); }, {
+                          successTitle: t("toastFeedbackSentTitle"), successMessage: t("toastRevisionFeedbackSentMessage"),
+                          errorTitle: t("toastFeedbackSendFailedTitle"), errorMessage: t("toastFeedbackSendFailedMessage"),
+                        }); }}
                         className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy">{t("requestRevision")}</button>
                     </div>
                   </div>

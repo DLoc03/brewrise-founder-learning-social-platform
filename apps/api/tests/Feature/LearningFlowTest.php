@@ -112,9 +112,18 @@ it('lets the cohort instructor review and records evidence on approval', functio
         'decision' => 'revision_requested', 'feedback' => 'Add customer quotes.',
     ])->assertOk()->assertJsonPath('submission.status', 'revision_requested');
 
-    $this->postJson("/api/instructor/submissions/{$submission->id}/review", [
-        'decision' => 'approved', 'feedback' => 'Evidence is convincing.',
-    ])->assertOk()
+    // Learner resubmits a new attempt after revision; history is kept.
+    $this->actingAs($tenant['learner'])
+        ->postJson("/api/enrollments/{$enrollment->id}/assignments/{$tenant['assignment']->id}/submit", [
+            'content' => 'Revised evidence with customer quotes included.',
+        ])->assertCreated()->assertJsonPath('submission.version', 2);
+    $resubmitted = $enrollment->submissions()->orderByDesc('version')->first();
+    expect($enrollment->submissions()->count())->toBe(2);
+
+    $this->actingAs($tenant['instructor'])
+        ->postJson("/api/instructor/submissions/{$resubmitted->id}/review", [
+            'decision' => 'approved', 'feedback' => 'Evidence is convincing.',
+        ])->assertOk()
         ->assertJsonPath('submission.status', 'approved')
         ->assertJsonPath('progress.completed', true);
 

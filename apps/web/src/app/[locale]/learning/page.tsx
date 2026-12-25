@@ -1,6 +1,7 @@
 "use client";
 
 import { LearningHubShell } from "@/components/skeletons";
+import { Toast } from "@/components/feedback";
 import { readPageCache, writePageCache } from "@/lib/page-cache";
 
 import { useTranslations } from "next-intl";
@@ -22,7 +23,7 @@ export default function LearningHubPage() {
   const [user, setUser] = useState<CurrentUser | null>(cached?.user ?? null);
   const [paths, setPaths] = useState<LearningPath[]>(cached?.paths ?? []);
   const [enrollments, setEnrollments] = useState<Enrollment[]>(cached?.enrollments ?? []);
-  const [message, setMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null>(null);
   const [loaded, setLoaded] = useState(Boolean(cached));
 
   const refresh = useCallback(async () => {
@@ -49,13 +50,13 @@ export default function LearningHubPage() {
   const organizations = [...new Map(paths.map((path) => [path.organization.id, path.organization])).values()];
   const gates = [...new Set(paths.map((path) => path.attainable_gate).filter(Boolean))] as string[];
 
-  async function act(action: () => Promise<void>, done: string) {
+  async function act(action: () => Promise<void>) {
     try {
       await action();
-      setMessage(done);
+      setToast({ title: t("toastEnrolledTitle"), message: t("enrolled"), tone: "success" });
       await refresh();
     } catch {
-      setMessage(t("error"));
+      setToast({ title: t("toastEnrollFailedTitle"), message: t("toastEnrollFailedMessage"), tone: "error" });
     }
   }
 
@@ -95,7 +96,7 @@ export default function LearningHubPage() {
         {t("title")}
       </h1>
       <p className="mt-2 text-sm text-ink/60">{t("hubSubtitle")}</p>
-      {message ? <p className="mt-4 rounded-2xl bg-white px-4 py-3 text-sm font-medium text-teal-brand">{message}</p> : null}
+      {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
 
       {!user ? (
         <section className="mt-6 rounded-[1.75rem] bg-white p-6">
@@ -202,7 +203,7 @@ export default function LearningHubPage() {
               enrolled={enrolledPathIds.has(path.id)}
               enrollmentId={enrollmentByPath.get(path.id)}
               canEnroll={Boolean(user)}
-              onEnroll={(cohortId) => act(() => enroll(cohortId), t("enrolled"))}
+              onEnroll={(cohortId) => act(() => enroll(cohortId))}
             />
           ))}
         </div>
@@ -212,7 +213,7 @@ export default function LearningHubPage() {
         <p className="mt-1 text-sm text-ink/60">{t("popularPathsSub")}</p>
         <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {openPaths.slice(0, 3).map((path) => (
-            <PathCard key={path.id} path={path} enrolled={enrolledPathIds.has(path.id)} enrollmentId={enrollmentByPath.get(path.id)} canEnroll={Boolean(user)} onEnroll={(cohortId) => act(() => enroll(cohortId), t("enrolled"))} />
+            <PathCard key={path.id} path={path} enrolled={enrolledPathIds.has(path.id)} enrollmentId={enrollmentByPath.get(path.id)} canEnroll={Boolean(user)} onEnroll={(cohortId) => act(() => enroll(cohortId))} />
           ))}
         </div>
       </section>
@@ -222,7 +223,7 @@ export default function LearningHubPage() {
         <p className="mt-1 text-sm text-ink/60">{t("freeStarterSub")}</p>
         <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {freePaths.slice(0, 3).map((path) => (
-            <PathCard key={path.id} path={path} enrolled={enrolledPathIds.has(path.id)} enrollmentId={enrollmentByPath.get(path.id)} canEnroll={Boolean(user)} onEnroll={(cohortId) => act(() => enroll(cohortId), t("enrolled"))} />
+            <PathCard key={path.id} path={path} enrolled={enrolledPathIds.has(path.id)} enrollmentId={enrollmentByPath.get(path.id)} canEnroll={Boolean(user)} onEnroll={(cohortId) => act(() => enroll(cohortId))} />
           ))}
         </div>
       </section>

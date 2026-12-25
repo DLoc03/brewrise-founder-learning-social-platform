@@ -1,3 +1,4 @@
+import { throwIfFailed } from "./api-error";
 export type Lesson = { id: number; title: string; content: string | null; sort_order: number };
 export type Assignment = { id: number; title: string; instructions: string | null; required: boolean };
 export type PathModule = { id: number; title: string; summary: string | null; lessons: Lesson[]; assignments: Assignment[] };
@@ -38,16 +39,25 @@ export type Submission = {
   version: number;
   content: string;
   status: string;
-  assignment?: { id: number; title: string };
+  submitted_at?: string;
+  assignment?: { id: number; title: string; module?: { id: number; title: string; learning_path_id: number } };
   user?: { id: number; name: string; email: string };
-  reviews?: Array<{ id: number; decision: string; feedback: string | null }>;
+  enrollment?: { id: number; cohort?: { id: number; name: string; learning_path_id: number; learning_path?: { id: number; title: string } } };
+  reviews?: Array<{ id: number; decision: string; feedback: string | null; instructor?: { id: number; name: string } }>;
 };
+export type GradingQueue = {
+  submissions: Submission[];
+  counts: { pending: number; approved: number; revision_requested: number; all: number };
+  courses: Array<{ id: number; title: string; modules?: Array<{ id: number; title: string; assignments?: Array<{ id: number; title: string }> }> }>;
+};
+export type GradingFilters = { status: string; courseId?: string; assignmentId?: string; search?: string };
 export type Enrollment = {
   id: number;
   status: string;
   cohort: { id: number; name: string; learning_path: LearningPath & { modules: PathModule[] } };
   progress: Progress;
   completed_lesson_ids: number[];
+  locked_lesson_ids?: number[];
   submissions: Submission[];
 };
 
@@ -70,7 +80,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
     ...init,
   });
-  if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+  await throwIfFailed(response);
   return (await response.json()) as T;
 }
 
@@ -121,9 +131,12 @@ export async function submitAssignment(enrollmentId: number, assignmentId: numbe
   });
 }
 
-export async function fetchInstructorQueue(): Promise<Submission[]> {
-  const data = await request<{ submissions: Submission[] }>("/api/instructor/submissions");
-  return data.submissions;
+export async function fetchInstructorQueue(filters: GradingFilters = { status: "pending" }): Promise<GradingQueue> {
+  const params = new URLSearchParams({ status: filters.status });
+  if (filters.courseId) params.set("course_id", filters.courseId);
+  if (filters.assignmentId) params.set("assignment_id", filters.assignmentId);
+  if (filters.search) params.set("search", filters.search);
+  return request<GradingQueue>(`/api/instructor/submissions?${params.toString()}`);
 }
 
 export async function reviewSubmission(submissionId: number, decision: string, feedback: string): Promise<void> {

@@ -8,40 +8,80 @@ import { z } from "zod";
 import { Link, useRouter } from "@/i18n/navigation";
 import { login, register } from "@/lib/auth";
 import { EyeIcon, EyeOffIcon, UserIcon } from "./icons";
+import { FieldError, Toast, inputErrorRing } from "./feedback";
+import { fieldErrorsOf } from "@/lib/api-error";
 
-const schema = z.object({
-  name: z.string().min(2).optional(),
-  email: z.string().email(),
-  secret: z.string().min(8),
-  confirmation: z.string().optional(),
-});
-
-type Values = z.infer<typeof schema>;
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const t = useTranslations("auth");
+  const tv = useTranslations("validation");
+  const schema = z.object({
+    name: z.string().superRefine((value, ctx) => {
+      if (value && value.trim().length < 2) ctx.addIssue({ code: "custom", message: tv("nameMinLength") });
+      if (value.length > 120) ctx.addIssue({ code: "custom", message: tv("nameTooLong") });
+    }).optional().or(z.literal("")),
+    email: z.string().superRefine((value, ctx) => {
+      if (!value.trim()) ctx.addIssue({ code: "custom", message: tv("enterEmail") });
+      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) ctx.addIssue({ code: "custom", message: tv("enterValidEmail") });
+      else if (value.length > 190) ctx.addIssue({ code: "custom", message: tv("emailTooLong") });
+    }),
+    secret: z.string().superRefine((value, ctx) => {
+      if (!value) ctx.addIssue({ code: "custom", message: tv("enterPassword") });
+      else if (value.length < 8) ctx.addIssue({ code: "custom", message: tv("passwordMin") });
+    }),
+    confirmation: z.string().optional(),
+  });
+  type Values = z.infer<typeof schema>;
   const locale = useLocale();
   const router = useRouter();
-  const [failed, setFailed] = useState(false);
+  const [toast, setToast] = useState<{ title: string; message: string; tone: "error" | "warning" } | null>(null);
   const {
     register: field,
     handleSubmit,
-    formState: { isSubmitting },
+    setError,
+    formState: { isSubmitting, errors },
   } = useForm<Values>({ resolver: zodResolver(schema) });
 
   async function onSubmit(values: Values) {
-    setFailed(false);
+    setToast(null);
     try {
       if (mode === "login") {
         await login(values.email, values.secret);
       } else {
-        if (!values.name || values.secret !== values.confirmation) throw new Error("mismatch");
+        if (!values.name?.trim()) { setError("name", { message: tv("enterName") }); return; }
+        if (!values.confirmation) { setError("confirmation", { message: tv("enterPasswordConfirmation") }); return; }
+        if (values.secret !== values.confirmation) { setError("confirmation", { message: tv("passwordMismatch") }); return; }
         await register(values.name, values.email, values.secret, locale);
       }
       router.push("/");
       router.refresh();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      const fields = fieldErrorsOf(error);
+      const map: Record<string, "name" | "email" | "secret" | "confirmation"> = {
+        name: "name", email: "email", password: "secret", password_confirmation: "confirmation",
+      };
+      // Map API 422s to field-specific localized copy; never surface the
+      // raw server string or a generic "invalid" message at a field.
+      const specific = (field: string, message: string): string => {
+        const lower = message.toLowerCase();
+        if (field === "email" && (lower.includes("taken") || lower.includes("already"))) return tv("emailTaken");
+        if (field === "email" && lower.includes("credentials")) return tv("credentialsMismatch");
+        if (field === "email") return lower.includes("greater") || lower.includes("max") ? tv("emailTooLong") : tv("enterValidEmail");
+        if (field === "name") return lower.includes("greater") || lower.includes("max") ? tv("nameTooLong") : tv("enterName");
+        if (field === "password_confirmation") return tv("passwordMismatch");
+        if (field === "password") return lower.includes("confirmation") ? tv("passwordMismatch") : tv("passwordMin");
+        return tv("enterEmail");
+      };
+      let mapped = false;
+      for (const [field, message] of Object.entries(fields)) {
+        const target = map[field];
+        if (target) { setError(target, { message: specific(field, message) }); mapped = true; }
+      }
+      if (!mapped) {
+        setToast(mode === "login"
+          ? { title: t("toastLoginFailedTitle"), message: t("toastLoginFailedMessage"), tone: "error" }
+          : { title: t("toastRegisterFailedTitle"), message: t("toastRegisterFailedMessage"), tone: "error" });
+      }
     }
   }
 
@@ -59,16 +99,22 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         <p className="mt-2 text-sm leading-6 text-ink/70">
           {mode === "login" ? t("loginSubtitle") : t("registerSubtitle")}
         </p>
-        <form className="mt-6 space-y-4" onSubmit={handleSubmit(onSubmit)}>
+        <form className="mt-6 space-y-1" noValidate onSubmit={handleSubmit(onSubmit, () => setToast({
+            title: mode === "login" ? t("toastAuthFixFieldsTitle") : t("toastRegisterFixFieldsTitle"),
+            message: tv("fixFields"),
+            tone: "warning",
+          }))}>
           {mode === "register" && (
             <label className="block text-sm font-medium text-ink">
               {t("name")}
-              <input className={inputClass} autoComplete="name" placeholder={t("namePlaceholder")} {...field("name")} />
+              <input className={`${inputClass} ${errors.name ? inputErrorRing : ""}`} autoComplete="name" placeholder={t("namePlaceholder")} aria-invalid={Boolean(errors.name)} {...field("name")} />
+              <FieldError message={errors.name?.message} />
             </label>
           )}
           <label className="block text-sm font-medium text-ink">
             {t("email")}
-            <input className={inputClass} type="email" autoComplete="email" placeholder={t("emailPlaceholder")} {...field("email")} />
+            <input className={`${inputClass} ${errors.email ? inputErrorRing : ""}`} type="email" autoComplete="email" placeholder={t("emailPlaceholder")} aria-invalid={Boolean(errors.email)} {...field("email")} />
+            <FieldError message={errors.email?.message} />
           </label>
           <label className="block text-sm font-medium text-ink">
             {t("password")}
@@ -80,6 +126,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
               hideLabel={t("hidePassword")}
               fieldProps={field("secret")}
             />
+            <FieldError message={errors.secret?.message} />
           </label>
           {mode === "register" && (
             <label className="block text-sm font-medium text-ink">
@@ -92,9 +139,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
                 hideLabel={t("hidePassword")}
                 fieldProps={field("confirmation")}
               />
+              <FieldError message={errors.confirmation?.message} />
             </label>
           )}
-          {failed && <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{t("error")}</p>}
+          {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
           <button
             type="submit"
             disabled={isSubmitting}

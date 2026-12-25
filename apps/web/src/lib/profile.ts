@@ -1,3 +1,4 @@
+import { throwIfFailed } from "./api-error";
 /**
  * Public profile contract (BR-008).
  *
@@ -365,7 +366,7 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
     },
     ...init,
   });
-  if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+  await throwIfFailed(response);
   return (await response.json().catch(() => null)) as T;
 }
 

@@ -104,6 +104,14 @@ class LearningController extends Controller
     {
         $this->authorizeEnrollmentOwner($request, $enrollment);
         abort_unless($this->lessonBelongsToEnrollment($enrollment, $lesson), 403, 'The lesson scope is not available.');
+        // Sequential unlock: every earlier lesson in curriculum order must be
+        // completed first; completed lessons stay freely revisitable.
+        $ordered = $this->orderedLessons($enrollment);
+        $completedIds = $enrollment->lessonProgress()->where('status', 'completed')->pluck('lesson_id');
+        foreach ($ordered as $earlier) {
+            if ($earlier->id === $lesson->id) break;
+            abort_unless($completedIds->contains($earlier->id), 422, 'Complete the previous lesson before starting this one.');
+        }
 
         $enrollment->lessonProgress()->updateOrCreate(
             ['lesson_id' => $lesson->id],
@@ -121,6 +129,13 @@ class LearningController extends Controller
             403, 'The assignment scope is not available.');
 
         $validated = $request->validate(['content' => ['required', 'string', 'min:10']]);
+        // Assignments sit inside their module: its lessons unlock the assignment.
+        $completedIds = $enrollment->lessonProgress()->where('status', 'completed')->pluck('lesson_id');
+        foreach ($assignment->module->lessons as $moduleLesson) {
+            abort_unless($completedIds->contains($moduleLesson->id), 422, 'Complete the lessons in this module before submitting its assignment.');
+        }
+        $latest = $enrollment->submissions()->where('assignment_id', $assignment->id)->orderByDesc('version')->first();
+        abort_if($latest?->status === 'approved', 422, 'This assignment is already approved.');
         $version = (int) $enrollment->submissions()->where('assignment_id', $assignment->id)->max('version') + 1;
 
         $submission = $enrollment->submissions()->create([
@@ -139,19 +154,77 @@ class LearningController extends Controller
         ], 201);
     }
 
+    /**
+     * Global grading queue: one row per current submission across every
+     * course the instructor teaches in the acting organization.
+     * Tabs: pending (submitted) / approved / revision_requested / all.
+     */
     public function instructorQueue(Request $request, ActingContext $contexts): JsonResponse
     {
         $organizationId = $this->instructorOrganizationId($request, $contexts);
+        $filters = $request->validate([
+            'status' => ['nullable', 'in:pending,approved,revision_requested,all'],
+            'course_id' => ['nullable', 'integer'],
+            'assignment_id' => ['nullable', 'integer'],
+            'search' => ['nullable', 'string', 'max:120'],
+        ]);
+        $status = $filters['status'] ?? 'pending';
 
-        $submissions = Submission::query()
-            ->where('organization_id', $organizationId)
-            ->where('status', 'submitted')
+        $base = Submission::query()
+            ->where('submissions.organization_id', $organizationId)
             ->whereHas('enrollment.cohort.instructors', fn ($query) => $query->where('user_id', $request->user()->id))
-            ->with('assignment:id,title', 'user:id,name,email', 'enrollment.cohort:id,name,learning_path_id')
-            ->orderBy('submitted_at')
+            // Current attempt only: no newer version for the same enrollment+assignment.
+            ->whereNotExists(function ($query) {
+                $query->selectRaw('1')->from('submissions as newer')
+                    ->whereColumn('newer.enrollment_id', 'submissions.enrollment_id')
+                    ->whereColumn('newer.assignment_id', 'submissions.assignment_id')
+                    ->whereColumn('newer.version', '>', 'submissions.version');
+            });
+
+        $counts = [
+            'pending' => (clone $base)->where('submissions.status', 'submitted')->count(),
+            'approved' => (clone $base)->where('submissions.status', 'approved')->count(),
+            'revision_requested' => (clone $base)->where('submissions.status', 'revision_requested')->count(),
+            'all' => (clone $base)->count(),
+        ];
+
+        $query = clone $base;
+        if ($status !== 'all') {
+            $query->where('submissions.status', $status === 'pending' ? 'submitted' : $status);
+        }
+        if (! empty($filters['course_id'])) {
+            $query->whereHas('enrollment.cohort', fn ($q) => $q->where('learning_path_id', $filters['course_id']));
+        }
+        if (! empty($filters['assignment_id'])) {
+            $query->where('submissions.assignment_id', $filters['assignment_id']);
+        }
+        if (! empty($filters['search'])) {
+            $term = '%'.$filters['search'].'%';
+            $query->whereHas('user', fn ($q) => $q->where('name', 'like', $term)->orWhere('email', 'like', $term));
+        }
+
+        $submissions = $query
+            ->with([
+                'assignment:id,title,path_module_id',
+                'assignment.module:id,title,learning_path_id',
+                'user:id,name,email',
+                'enrollment.cohort:id,name,learning_path_id',
+                'enrollment.cohort.learningPath:id,title',
+                'reviews.instructor:id,name',
+            ])
+            ->orderBy('submissions.submitted_at')
+            ->orderBy('submissions.id')
             ->get();
 
-        return response()->json(['submissions' => $submissions]);
+        // Filter options scoped to what this instructor teaches.
+        $courses = LearningPath::query()
+            ->where('organization_id', $organizationId)
+            ->whereHas('cohorts.instructors', fn ($q) => $q->where('user_id', $request->user()->id))
+            ->with('modules.assignments:id,path_module_id,title')
+            ->orderBy('title')
+            ->get(['id', 'title']);
+
+        return response()->json(['submissions' => $submissions, 'counts' => $counts, 'courses' => $courses]);
     }
 
     public function reviewSubmission(Request $request, Submission $submission, ActingContext $contexts, LearningProgress $progress): JsonResponse
@@ -166,9 +239,13 @@ class LearningController extends Controller
 
         $validated = $request->validate([
             'decision' => ['required', 'in:approved,revision_requested'],
-            'feedback' => ['nullable', 'string'],
+            'feedback' => ['required_if:decision,revision_requested', 'nullable', 'string', 'min:3'],
         ]);
-        abort_if($validated['decision'] === 'revision_requested' && empty($validated['feedback']), 422, 'Feedback is required when requesting revision.');
+        abort_unless($submission->status === 'submitted', 422, 'This submission is not awaiting review.');
+        $isCurrent = ! Submission::where('enrollment_id', $submission->enrollment_id)
+            ->where('assignment_id', $submission->assignment_id)
+            ->where('version', '>', $submission->version)->exists();
+        abort_unless($isCurrent, 422, 'A newer attempt exists; review the current attempt.');
 
         $review = InstructorReview::create([
             'organization_id' => $submission->organization_id,
@@ -213,12 +290,25 @@ class LearningController extends Controller
         $payload = $enrollment->toArray();
         $payload['progress'] = $progress->summary($enrollment);
         $payload['completed_lesson_ids'] = $enrollment->lessonProgress()->where('status', 'completed')->pluck('lesson_id');
+        $completed = collect($payload['completed_lesson_ids']);
+        $seenIncomplete = false;
+        $payload['locked_lesson_ids'] = $this->orderedLessons($enrollment)->filter(function ($lesson) use ($completed, &$seenIncomplete) {
+            if ($completed->contains($lesson->id)) return false;
+            if ($seenIncomplete) return true;
+            $seenIncomplete = true; // first incomplete lesson is the current, unlocked one
+            return false;
+        })->pluck('id')->values();
         $payload['submissions'] = $enrollment->submissions()
             ->with('reviews.instructor:id,name')
             ->orderByDesc('version')
             ->get();
 
         return $payload;
+    }
+
+    private function orderedLessons(Enrollment $enrollment)
+    {
+        return $enrollment->cohort->learningPath->modules()->with('lessons')->get()->flatMap->lessons;
     }
 
     private function authorizeEnrollmentOwner(Request $request, Enrollment $enrollment): void

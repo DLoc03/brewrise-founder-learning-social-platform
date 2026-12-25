@@ -9,8 +9,9 @@ import { LanguageSwitcher } from "./language-switcher";
 import { useDismiss } from "./ui";
 import { ArrowRightIcon } from "./icons";
 import { RoleAvatar, contextRoleKey, roleDashboardHref } from "./role-avatar";
-import { directEntry, needsOrganizationPicker, roleGroups, type RoleEntry } from "@/lib/role-groups";
+import { directEntry, needsOrganizationPicker, organizationPickerHref, roleGroups, type RoleEntry } from "@/lib/role-groups";
 import { ownProfileHref } from "@/lib/profile";
+import { Toast } from "./feedback";
 
 export function AccountMenu({
   initialSnapshot = null,
@@ -33,6 +34,7 @@ export function AccountMenu({
   // /auth/me revalidates behind it and only swaps when something changed.
   const [snapshot, setSnapshot] = useState<UserSnapshot | null>(initialSnapshot);
   const [open, setOpen] = useState(false);
+  const [toast, setToast] = useState<{ title: string; message: string } | null>(null);
   const menuRef = useDismiss(open, () => setOpen(false));
 
   // The header lives in the layout and survives client navigation, so auth
@@ -158,7 +160,13 @@ export function AccountMenu({
       : undefined;
 
   async function choose(entry: RoleEntry) {
-    const next = await switchContext(entry.context);
+    let next;
+    try {
+      next = await switchContext(entry.context);
+    } catch {
+      setToast({ title: t("toastSwitchRoleFailedTitle"), message: t("toastSwitchRoleFailedMessage") });
+      return;
+    }
     setUser((current) => {
       if (!current) return current;
       const updated = { ...current, acting_context: next };
@@ -172,7 +180,12 @@ export function AccountMenu({
   }
 
   async function signOut() {
-    await logout();
+    try {
+      await logout();
+    } catch {
+      setToast({ title: t("toastLogoutFailedTitle"), message: t("toastLogoutFailedMessage") });
+      return;
+    }
     setUser(null);
     setSnapshot(null);
     setOpen(false);
@@ -182,6 +195,7 @@ export function AccountMenu({
 
   return (
     <div ref={menuRef} className="relative shrink-0">
+      {toast ? <Toast title={toast.title} message={toast.message} tone="error" onClose={() => setToast(null)} /> : null}
       <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="grid h-10 w-10 cursor-pointer place-items-center rounded-full" aria-label={t("account")}>
         <RoleAvatar role={currentRole} label={roles(currentRole)} />
       </button>
@@ -222,7 +236,7 @@ export function AccountMenu({
                 onClick={() => {
                   if (multiOrg) {
                     setOpen(false);
-                    router.push(`/me/switch/${group.role}`);
+                    router.push(organizationPickerHref(group.role));
                   } else {
                     const entry = directEntry(group);
                     if (entry) choose(entry);

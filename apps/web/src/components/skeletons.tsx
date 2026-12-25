@@ -558,6 +558,77 @@ export function DashboardShell({
   );
 }
 
+/**
+ * /me/switch and /me/switch/{role} picker rows. These shells exist
+ * because nested switch routes otherwise inherit /me/loading.tsx and
+ * flash the personal dashboard shell before the picker lands: clicking
+ * a multi-organization role must go straight to the organization
+ * picker, with no intermediate dashboard frame. Row geometry mirrors
+ * RolePicker exactly (min-h-[5.5rem] cards; role rows carry the lg
+ * avatar circle, organization rows the h-12 building tile).
+ */
+export function PickerRowsSkeleton({ variant }: { variant: "role" | "organization" }) {
+  return (
+    <DelayedSkeleton>
+      <div className={`${variant === "organization" ? "mt-2" : "mt-6"} space-y-3`} aria-hidden>
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="flex min-h-[5.5rem] items-center gap-4 rounded-[1.75rem] bg-white p-5">
+            {variant === "organization" ? (
+              <span className="block h-12 w-12 shrink-0 rounded-2xl bg-navy/10" />
+            ) : (
+              <SkelAvatar className="h-16 w-16" />
+            )}
+            <div className="min-w-0 flex-1">
+              <SkelBar className="h-4 w-40 max-w-full" />
+              <SkelBar className="mt-2.5 h-3.5 w-56 max-w-full" />
+            </div>
+            <SkelBar className="h-5 w-5 shrink-0" />
+          </div>
+        ))}
+      </div>
+    </DelayedSkeleton>
+  );
+}
+
+/** /me/switch: static title/subtitle paint; only the role list skeletons. */
+export function RolePickerShell({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <main className="mx-auto max-w-3xl px-3 py-6 sm:px-6 sm:py-8">
+      <h1 className="text-2xl font-bold text-ink sm:text-3xl">{title}</h1>
+      <p className="mt-2 text-sm leading-6 text-ink/65">{subtitle}</p>
+      <PickerRowsSkeleton variant="role" />
+    </main>
+  );
+}
+
+/**
+ * /me/switch/{role}: static title and back link paint; the subtitle
+ * names the role, which loading.tsx cannot know (it receives no
+ * params), so its line is reserved as a skeleton bar and only the
+ * organization list skeletons below it.
+ */
+export function OrganizationPickerShell({ title, backLabel }: { title: string; backLabel: string }) {
+  return (
+    <main className="mx-auto max-w-3xl px-3 py-6 sm:px-6 sm:py-8">
+      <h1 className="text-2xl font-bold text-ink sm:text-3xl">{title}</h1>
+      <DelayedSkeleton>
+        <div className="mt-2 flex h-6 items-center" aria-hidden>
+          <SkelBar className="h-3.5 w-72 max-w-full" />
+        </div>
+      </DelayedSkeleton>
+      <div className="mt-6">
+        <Link
+          href="/me/switch"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy underline-offset-4 hover:underline"
+        >
+          ← {backLabel}
+        </Link>
+        <PickerRowsSkeleton variant="organization" />
+      </div>
+    </main>
+  );
+}
+
 export type ProfileShellCopy = {
   about: string;
   roles: string;

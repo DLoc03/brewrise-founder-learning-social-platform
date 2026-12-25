@@ -1,6 +1,7 @@
 "use client";
 
 import { ExploreShell } from "@/components/skeletons";
+import { Toast } from "@/components/feedback";
 import { readPageCache, writePageCache } from "@/lib/page-cache";
 
 import { useTranslations } from "next-intl";
@@ -29,7 +30,7 @@ function ExplorePaths() {
   const [gate, setGate] = useState(searchParams.get("gate") ?? "all");
   const [openOnly, setOpenOnly] = useState(false);
   const [sort, setSort] = useState<SortKey>("title");
-  const [message, setMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null>(null);
   const [loaded, setLoaded] = useState(Boolean(cached));
 
   const refresh = useCallback(async () => {
@@ -76,10 +77,10 @@ function ExplorePaths() {
   async function handleEnroll(cohortId: number) {
     try {
       await enroll(cohortId);
-      setMessage(t("enrolled"));
+      setToast({ title: t("toastEnrolledTitle"), message: t("enrolled"), tone: "success" });
       await refresh();
     } catch {
-      setMessage(t("error"));
+      setToast({ title: t("toastEnrollFailedTitle"), message: t("toastEnrollFailedMessage"), tone: "error" });
     }
   }
 
@@ -96,7 +97,7 @@ function ExplorePaths() {
         {t("explorePaths")}
       </h1>
       <p className="mt-2 text-sm text-ink/60">{t("exploreSubtitle")}</p>
-      {message ? <p className="mt-4 rounded-2xl bg-white px-4 py-3 text-sm font-medium text-teal-brand">{message}</p> : null}
+      {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
 
       <section className="mt-8">
         <SectionHeader icon={<SparkIcon className="h-5 w-5 text-navy" />} title={t("curatedTitle")} />

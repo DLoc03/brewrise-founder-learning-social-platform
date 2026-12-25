@@ -40,6 +40,8 @@
 - BR-009 — Separate administration workspace (`apps/admin`, port 3004): approvals with reasons, platform rules, moderation, audit log, organization-admin tenant scope; main platform carries no administration route.
 
 ## In review
+- BR-010 acceptance fix batch — validation/toast system, sequential lesson workspace, global grading queue with revision flow, mobile menu de-duplication (assignment CRUD, scores/rubric, deadlines, file submission, grouped notifications deferred to deep LMS phase).
+- BR-010 acceptance fix (learning workspace and feedback copy): submitted assignments gate resubmission behind an explicit Resubmit button (input, submit, cancel; approved assignments cannot resubmit); completed lessons offer a next-lesson/next-assignment button to the next unlocked curriculum item, with a completion card at the end; assignment states (waiting for grading, passed, revision requested) are colour- and label-distinct in the sidebar, submission header, and status cards, with the waiting-for-grading message shown only while pending; instructor feedback is a prominent tinted card per state; validation messages are field-specific in EN/VI across web and admin (no generic required/invalid/min-length copy, API 422s mapped to the same specific copy); every toast carries an action-specific title and message on the white toast card, with warning tone for validation blocks.
 - BR-010 — Slice 1 total acceptance: automated full-loop test (learner to confirmed commitment, badges/journey/profile, audit, tenant isolation), organization-picker flash fix, total acceptance checklist in docs/SLICE_1_ACCEPTANCE.md. Slice 1 foundation complete pending acceptance.
 
 ## Deferred
