@@ -728,7 +728,7 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
                 return (
                   <label
                     key={mode}
-                    className={`flex cursor-pointer items-start gap-2.5 rounded-2xl border bg-white p-3.5 ${checked ? "border-navy ring-1 ring-navy/30" : "border-navy/15"}`}
+                    className={`flex cursor-pointer items-start gap-2.5 rounded-2xl p-3.5 ${checked ? "bg-navy/5 ring-1 ring-navy/40" : "bg-mist"}`}
                   >
                     <input
                       type="checkbox"
@@ -783,7 +783,7 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
                         className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold uppercase transition ${
                           active
                             ? "bg-navy text-white"
-                            : "border border-navy/20 bg-white text-ink/50 hover:bg-navy/5"
+                            : "bg-mist text-ink/50 hover:bg-navy/5"
                         }`}
                       >
                         {type}
@@ -830,7 +830,7 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
             </>
           ) : null}
           <div className="sm:col-span-2">
-            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-navy/10 bg-white p-4">
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-mist p-4">
               <input
                 type="checkbox"
                 checked={form.required}

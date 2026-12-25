@@ -92,9 +92,9 @@ export function Header({ initialSnapshot = null, sessionHint = false }: { initia
             </span>
           </button>
           {menuOpen ? (
-          <div className="fixed inset-x-3 top-[4rem] grid max-h-[calc(100dvh-5.5rem)] gap-5 overflow-y-auto rounded-[1.75rem] bg-white p-4 ring-1 ring-navy/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:max-h-none sm:w-[min(44rem,calc(100vw-2rem))] sm:overflow-visible sm:p-5 md:grid-cols-[1fr_15rem]">
+          <div className="fixed inset-x-3 top-[4rem] grid max-h-[calc(100dvh-5.5rem)] gap-5 overflow-y-auto rounded-[1.75rem] bg-white p-4 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:max-h-none sm:w-[min(44rem,calc(100vw-2rem))] sm:overflow-visible sm:p-5 md:grid-cols-[1fr_15rem]">
             <div>
-              <label className="flex items-center gap-2 rounded-full border border-navy/15 bg-white px-3.5 py-2.5 text-ink/50">
+              <label className="flex items-center gap-2 rounded-full bg-mist px-3.5 py-2.5 text-ink/50">
                 <SearchIcon className="h-4 w-4 shrink-0" />
                 <input
                   value={query}

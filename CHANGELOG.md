@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Limited decorative borders, rings and shadows system-wide; surface separation now relies on background tint, spacing and rounded corners, with borders kept only for focus, error, selected state and faint dividers.
+
 - Private/Protected header shadow removal: headers, flyout panels, and quick-search results separate by background layers and hairline rings only, no shadows; header quick-search input uses a light gray mist fill with a visible border.
 
 - Role-space layout and header refresh: Protected spaces move to an Alibaba-style centered frame — header, sidebar, and content share one max-width container on the mist background instead of a viewport-edge sidebar with narrow centered content. The single sidebar is sticky inside the container and grouped menus (role spaces; teaching sections) open as flyout panels to the right on hover/click instead of expanding downward and pushing content; mobile keeps a horizontal scrolling menu row. Private and Protected headers gain brand/space/organization context, a quick-search box that filters the current space's menus and pages (diacritic-insensitive, Enter jumps to the first match), language switcher, and avatar, with navigation-only sidebar so nothing is named twice and white bordered search input keeping contrast on every surface.

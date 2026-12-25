@@ -163,3 +163,7 @@ Brewrise is a social platform; layout is layered by audience and no single layou
 ## Surface contrast
 
 Inputs, content cards, and interface items must contrast clearly with the surface behind them and never sink into it. An input on a white card keeps a white background with a visible border and a clear focus ring; white content cards sit on the mist page background; sub-items inside a white card use a mist surface or a hairline divider, never a white card nested in a white card. Check contrast actively before handoff, including select and text inputs in inline edit forms.
+
+### Borders and shadows
+
+Separation comes from background tint, spacing and rounded corners. Decorative borders, rings and shadows are limited system-wide; borders remain only where functional: focus and error states, selected state, and faint table/section dividers. Inputs keep contrast through a white or light-gray background against their surface, never by relying on a border alone.

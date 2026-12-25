@@ -140,7 +140,7 @@ export function SpaceShell({
   if (pathname === "/me/switch" || pathname.startsWith("/me/switch/")) {
     return (
       <div className="grid min-h-dvh place-items-center bg-mist px-3 py-8 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-6">
-        <div className="w-full max-w-xl rounded-[2rem] bg-white p-6 ring-1 ring-navy/5 sm:p-8">
+        <div className="w-full max-w-xl rounded-[2rem] bg-white p-6 sm:p-8">
           <div className="flex items-center gap-3">
             <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-navy font-heading text-lg font-bold text-white">
               Br
@@ -164,7 +164,7 @@ export function SpaceShell({
     ];
     return (
       <div className="min-h-dvh bg-mist">
-        <header className="sticky top-0 z-20 border-b border-navy/5 bg-white/95 backdrop-blur">
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur">
           <div className="mx-auto flex min-h-16 w-full max-w-6xl items-center gap-3 px-3 py-2 sm:px-6">
             <Link href="/" className="flex shrink-0 items-center gap-2.5">
               <span className="relative grid h-10 w-10 place-items-center rounded-xl bg-navy font-heading text-lg font-bold text-white">
@@ -326,7 +326,7 @@ export function SpaceShell({
         {/* Protected header: brand, current space + organization,
             quick-search shortcuts, language, avatar. The sidebar
             below carries navigation only — nothing is named twice. */}
-        <header className="sticky top-3 z-30 mt-3 flex min-h-16 items-center gap-3 rounded-3xl bg-white px-4 py-2 ring-1 ring-navy/5">
+        <header className="sticky top-3 z-30 mt-3 flex min-h-16 items-center gap-3 rounded-3xl bg-white px-4 py-2">
           <Link href="/" className="flex min-w-0 shrink items-center gap-3" aria-label={nav("dashboard")}>
             <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-navy font-heading text-lg font-bold text-white">
               Br

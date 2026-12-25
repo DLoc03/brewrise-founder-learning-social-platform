@@ -87,7 +87,7 @@ export function RichBlocksView({
                     {block.rows.map((row, rowIndex) => (
                       <tr key={rowIndex} className={rowIndex === 0 ? "bg-navy/5 font-semibold text-ink" : ""}>
                         {row.map((cell, cellIndex) => (
-                          <td key={cellIndex} className="border border-navy/10 px-3 py-2 align-top">
+                          <td key={cellIndex} className="bg-mist/50 px-3 py-2 align-top">
                             {cell}
                           </td>
                         ))}
@@ -108,7 +108,7 @@ export function RichBlocksView({
                   <img
                     src={src}
                     alt={block.alt}
-                    className="max-h-96 w-auto max-w-full rounded-2xl border border-navy/10 bg-white object-contain"
+                    className="max-h-96 w-auto max-w-full rounded-2xl bg-mist object-contain"
                     onError={(event) => {
                       event.currentTarget.style.display = "none";
                     }}
@@ -277,14 +277,14 @@ export function RichTextEditor({
   }
 
   const toolButton =
-    "grid h-9 min-w-9 cursor-pointer place-items-center rounded-xl bg-white px-2 text-sm font-semibold text-navy ring-1 ring-navy/10 transition hover:bg-navy/5 disabled:cursor-not-allowed disabled:opacity-50";
+    "grid h-9 min-w-9 cursor-pointer place-items-center rounded-xl bg-white px-2 text-sm font-semibold text-navy transition hover:bg-navy/5 disabled:cursor-not-allowed disabled:opacity-50";
 
   return (
     <div>
       <div
-        className={`overflow-hidden rounded-2xl border bg-white ${error ? "border-red-500/70 ring-2 ring-red-500/30" : "border-navy/20 focus-within:ring-2 focus-within:ring-navy/25"}`}
+        className={`overflow-hidden rounded-2xl bg-white ${error ? "ring-2 ring-red-500/50" : "focus-within:ring-2 focus-within:ring-navy/25"}`}
       >
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-navy/10 bg-mist px-2.5 py-2" role="toolbar" aria-label={ariaLabel}>
+        <div className="flex flex-wrap items-center gap-1.5 bg-mist px-2.5 py-2" role="toolbar" aria-label={ariaLabel}>
           {/* onMouseDown preventDefault keeps the text selection alive. */}
           <button type="button" title={t("editorBold")} aria-label={t("editorBold")} className={`${toolButton} font-black`} onMouseDown={(e) => e.preventDefault()} onClick={() => exec("bold")}>B</button>
           <button type="button" title={t("editorItalic")} aria-label={t("editorItalic")} className={`${toolButton} italic`} onMouseDown={(e) => e.preventDefault()} onClick={() => exec("italic")}>I</button>
@@ -351,7 +351,7 @@ export function RichTextEditor({
           ) : null}
         </div>
         {linkOpen ? (
-          <div className="border-b border-navy/10 bg-white px-3 py-2.5">
+          <div className="bg-mist/60 px-3 py-2.5">
             <div className="flex flex-wrap gap-2">
               <input
                 value={linkUrl}

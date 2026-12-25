@@ -537,7 +537,7 @@ export function SubmissionForm({
             })}
           </p>
           <label
-            className={`mt-2 inline-flex cursor-pointer items-center gap-2 rounded-full border border-navy/20 bg-white px-4 py-2.5 text-sm font-semibold text-navy transition hover:bg-navy/5 ${uploadingFiles ? "pointer-events-none opacity-60" : ""}`}
+            className={`mt-2 inline-flex cursor-pointer items-center gap-2 rounded-full bg-mist px-4 py-2.5 text-sm font-semibold text-navy transition hover:bg-navy/5 ${uploadingFiles ? "pointer-events-none opacity-60" : ""}`}
           >
             <PlusIcon className="h-4 w-4" />
             {t("submissionFilesChoose")}
@@ -560,7 +560,7 @@ export function SubmissionForm({
               {listedDraftFiles.map((attachment) => (
                 <li
                   key={attachment.id}
-                  className="flex items-center gap-2.5 rounded-2xl border border-navy/10 bg-white px-3.5 py-2.5 text-sm text-ink"
+                  className="flex items-center gap-2.5 rounded-2xl bg-mist px-3.5 py-2.5 text-sm text-ink"
                 >
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-navy/10 text-navy">
                     <FileIcon className="h-4 w-4" />
@@ -668,7 +668,7 @@ export function SubmissionForm({
           <button
             type="button"
             onClick={() => setLinks((current) => [...current, { url: "", title: "" }])}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-navy/20 bg-white px-4 py-2 text-sm font-semibold text-navy transition hover:bg-navy/5"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy transition hover:bg-navy/5"
           >
             <PlusIcon className="h-4 w-4" /> {t("submissionLinkAdd")}
           </button>

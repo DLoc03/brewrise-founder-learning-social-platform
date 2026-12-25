@@ -63,7 +63,7 @@ export function MobileAppBar({ initialSnapshot = null }: { initialSnapshot?: Use
       ) : null}
       <nav
         aria-label={t("menu")}
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-navy/5 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+        className="fixed inset-x-0 bottom-0 z-30 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
       >
         <div className="mx-auto grid max-w-md grid-cols-5">
           {items.map((item) => (

@@ -37,7 +37,7 @@ export function AttachmentList({
               href={attachmentDownloadUrl(attachment)}
               download={attachment.original_name}
               aria-label={t("downloadFile", { name: attachment.original_name })}
-              className="flex items-center gap-2.5 rounded-2xl border border-navy/10 bg-white px-3.5 py-2.5 text-sm font-medium text-navy transition hover:bg-navy/5"
+              className="flex items-center gap-2.5 rounded-2xl bg-mist px-3.5 py-2.5 text-sm font-medium text-navy transition hover:bg-navy/5"
             >
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-navy/10 text-navy">
                 <FileIcon className="h-4 w-4" />
@@ -72,7 +72,7 @@ export function SubmissionLinkList({ links }: { links: SubmissionLink[] }) {
               href={link.url}
               target="_blank"
               rel="noreferrer"
-              className="flex items-center gap-2.5 rounded-2xl border border-navy/10 bg-white px-3.5 py-2.5 text-sm font-medium text-navy transition hover:bg-navy/5"
+              className="flex items-center gap-2.5 rounded-2xl bg-mist px-3.5 py-2.5 text-sm font-medium text-navy transition hover:bg-navy/5"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-4 w-4 shrink-0" aria-hidden>
                 <path d="M10 14a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />

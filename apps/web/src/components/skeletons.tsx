@@ -235,7 +235,7 @@ function StaticFilterRow({
 }) {
   return (
     <div className="mt-6 flex flex-wrap items-center gap-3 rounded-[1.75rem] bg-white p-4">
-      <label className="flex min-w-0 flex-1 basis-56 items-center gap-2 rounded-full border border-navy/15 bg-white px-3.5 py-2.5">
+      <label className="flex min-w-0 flex-1 basis-56 items-center gap-2 rounded-full bg-mist px-3.5 py-2.5">
         <input
           disabled
           placeholder={searchPlaceholder}

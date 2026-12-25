@@ -170,7 +170,7 @@ export function InstructorQueue({
                 aria-selected={tab === item}
                 onClick={() => setTab(item)}
                 className={`cursor-pointer rounded-full px-4 py-2 text-sm font-semibold ${
-                  tab === item ? "bg-navy text-white" : "border border-navy/15 bg-white text-navy hover:bg-navy/5"
+                  tab === item ? "bg-navy text-white" : "bg-mist text-navy hover:bg-navy/5"
                 }`}
               >
                 {tabLabel[item]}
