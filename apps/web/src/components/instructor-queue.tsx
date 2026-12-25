@@ -19,10 +19,18 @@ type Tab = (typeof TABS)[number];
  * filters, learner search, oldest waiting first, one row per current
  * attempt. Review opens a two-pane screen with publish & next.
  */
-export function InstructorQueue({ user }: { user: CurrentUser }) {
+export function InstructorQueue({
+  user,
+  controlledOrganizationId,
+}: {
+  user: CurrentUser;
+  /** When set by the instructor workspace, the queue follows that organization and hides its own picker. */
+  controlledOrganizationId?: number | null;
+}) {
   const t = useTranslations("learning");
   const tv = useTranslations("validation");
-  const [organizationId, setOrganizationId] = useState<number | null>(null);
+  const [ownOrganizationId, setOrganizationId] = useState<number | null>(null);
+  const organizationId = controlledOrganizationId !== undefined ? controlledOrganizationId : ownOrganizationId;
   const [queue, setQueue] = useState<GradingQueue | null>(null);
   const [tab, setTab] = useState<Tab>("pending");
   const [courseId, setCourseId] = useState("");
@@ -42,6 +50,11 @@ export function InstructorQueue({ user }: { user: CurrentUser }) {
       search: filters.search.trim() || undefined,
     }));
   }, []);
+
+  useEffect(() => {
+    setQueue(null);
+    setReviewing(null);
+  }, [organizationId]);
 
   useEffect(() => {
     if (organizationId === null) return;
@@ -119,6 +132,7 @@ export function InstructorQueue({ user }: { user: CurrentUser }) {
       <p className="mt-1 text-sm text-ink/60">{t("gradingSubtitle")}</p>
       {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
 
+      {controlledOrganizationId === undefined ? (
       <div className="mt-4 flex flex-wrap gap-2">
         {memberships.map((membership) => (
           <button
@@ -134,6 +148,15 @@ export function InstructorQueue({ user }: { user: CurrentUser }) {
           </button>
         ))}
       </div>
+      ) : null}
+
+      {organizationId !== null && queue === null && !reviewing ? (
+        <div className="mt-5 space-y-2" aria-busy="true">
+          {[0, 1, 2].map((index) => (
+            <div key={index} className="h-14 animate-pulse rounded-2xl bg-mist" />
+          ))}
+        </div>
+      ) : null}
 
       {organizationId !== null && queue !== null && !reviewing ? (
         <>
@@ -227,6 +250,11 @@ export function InstructorQueue({ user }: { user: CurrentUser }) {
                         }`}>
                           {t(`status.${submission.status}`)}
                         </span>
+                        {submission.is_late ? (
+                          <span className="ml-1.5 rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-700">
+                            {t("lateBadge")}
+                          </span>
+                        ) : null}
                       </td>
                       <td className="px-3 py-3 text-right">
                         <button
@@ -263,6 +291,9 @@ export function InstructorQueue({ user }: { user: CurrentUser }) {
                 {reviewing.user?.email} · {t("attempt", { version: reviewing.version })}
                 {reviewing.submitted_at ? ` · ${t("submittedAt", { date: new Date(reviewing.submitted_at).toLocaleString() })}` : ""}
                 {" · "}{t(`status.${reviewing.status}`)}
+                {reviewing.is_late ? (
+                  <span className="ml-2 rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-700">{t("lateBadge")}</span>
+                ) : null}
               </p>
               <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-ink/85">{reviewing.content}</p>
               {(reviewing.reviews ?? []).length > 0 ? (

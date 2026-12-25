@@ -156,9 +156,28 @@ class DatabaseSeeder extends Seeder
                     'title' => $assignmentTitle,
                     'instructions' => 'Submit a concise document with evidence, findings, and next steps.',
                     'required' => true,
+                    'status' => 'published',
+                    'late_policy' => 'allow_late',
+                    'published_at' => now(),
                 ]
             );
             $firstAssignment ??= $assignment;
+            // One draft example (anchor, first module) so the instructor
+            // assignment manager has a draft to publish; learners never
+            // see it until it is published.
+            if ($isAnchor && $index === 0) {
+                $module->assignments()->updateOrCreate(
+                    ['sort_order' => 2],
+                    [
+                        'organization_id' => $organization->id,
+                        'title' => 'Customer interview notes (draft)',
+                        'instructions' => 'Draft assignment: attach raw interview notes before summarizing.',
+                        'required' => false,
+                        'status' => 'draft',
+                        'late_policy' => 'allow_late',
+                    ]
+                );
+            }
         }
 
         $cohort = Cohort::updateOrCreate(

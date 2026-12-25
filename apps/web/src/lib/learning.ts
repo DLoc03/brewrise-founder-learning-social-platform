@@ -1,6 +1,22 @@
 import { throwIfFailed } from "./api-error";
 export type Lesson = { id: number; title: string; content: string | null; sort_order: number };
-export type Assignment = { id: number; title: string; instructions: string | null; required: boolean };
+export type LatePolicy = "allow_late" | "block_late";
+export type AssignmentStatus = "draft" | "published" | "archived";
+export type Assignment = {
+  id: number;
+  title: string;
+  instructions: string | null;
+  required: boolean;
+  /** A1 fields; optional so older payloads keep rendering. */
+  status?: AssignmentStatus;
+  sort_order?: number;
+  due_at?: string | null;
+  applied_due_at?: string | null;
+  late_policy?: LatePolicy;
+  max_attempts?: number | null;
+  attempts_used?: number;
+  attempts_left?: number | null;
+};
 export type PathModule = { id: number; title: string; summary: string | null; lessons: Lesson[]; assignments: Assignment[] };
 export type LearningPath = {
   id: number;
@@ -40,6 +56,8 @@ export type Submission = {
   content: string;
   status: string;
   submitted_at?: string;
+  is_late?: boolean;
+  applied_due_at?: string | null;
   assignment?: { id: number; title: string; module?: { id: number; title: string; learning_path_id: number } };
   user?: { id: number; name: string; email: string };
   enrollment?: { id: number; cohort?: { id: number; name: string; learning_path_id: number; learning_path?: { id: number; title: string } } };
@@ -59,6 +77,51 @@ export type Enrollment = {
   completed_lesson_ids: number[];
   locked_lesson_ids?: number[];
   submissions: Submission[];
+  cohort_learners?: Array<{ id: number; name: string }>;
+};
+
+/** A1 instructor assignment management payloads. */
+export type InstructorAssignment = {
+  id: number;
+  organization_id: number;
+  path_module_id: number;
+  title: string;
+  instructions: string | null;
+  required: boolean;
+  sort_order: number;
+  status: AssignmentStatus;
+  due_at: string | null;
+  late_policy: LatePolicy;
+  max_attempts: number | null;
+  published_at: string | null;
+  archived_at: string | null;
+  module: { id: number; title: string; learning_path_id: number; learning_path: { id: number; title: string } };
+  submissions_count: number;
+  cohort_deadlines: Array<{ id: number; cohort_id: number; due_at: string | null; cohort: { id: number; name: string } }>;
+  cohorts: Array<{ id: number; name: string }>;
+  can_manage?: boolean;
+};
+export type InstructorAssignmentsPayload = { assignments: InstructorAssignment[]; can_manage?: boolean; modules?: Array<{ id: number; title: string; learning_path: { id: number; title: string } }> };
+export type AssignmentInput = {
+  path_module_id: number;
+  title: string;
+  instructions: string | null;
+  required: boolean;
+  sort_order: number;
+  due_at: string | null;
+  late_policy: LatePolicy;
+  max_attempts: number | null;
+};
+export type AssignmentLearner = {
+  enrollment_id: number;
+  user: { id: number; name: string; email: string };
+  cohort: { id: number; name: string };
+  enrollment_status: string;
+  state: "submitted" | "not_submitted";
+  attempts_used: number;
+  latest_status: string | null;
+  submitted_at: string | null;
+  is_late: boolean;
 };
 
 function csrfToken(): string {
@@ -81,7 +144,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   });
   await throwIfFailed(response);
-  return (await response.json()) as T;
+  if (response.status === 204) return undefined as T;
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export async function fetchPaths(): Promise<LearningPath[]> {
@@ -144,4 +209,66 @@ export async function reviewSubmission(submissionId: number, decision: string, f
     method: "POST",
     body: JSON.stringify({ decision, feedback: feedback || null }),
   });
+}
+
+export async function fetchInstructorAssignments(): Promise<InstructorAssignmentsPayload> {
+  const data = await request<InstructorAssignmentsPayload>("/api/instructor/assignments");
+  return { assignments: Array.isArray(data?.assignments) ? data.assignments : [], can_manage: data?.can_manage, modules: Array.isArray(data?.modules) ? data.modules : [] };
+}
+
+export async function createInstructorAssignment(input: AssignmentInput): Promise<InstructorAssignment> {
+  const data = await request<{ assignment: InstructorAssignment }>("/api/instructor/assignments", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  return data.assignment;
+}
+
+export async function updateInstructorAssignment(id: number, input: AssignmentInput): Promise<InstructorAssignment> {
+  const data = await request<{ assignment: InstructorAssignment }>(`/api/instructor/assignments/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+  return data.assignment;
+}
+
+export async function transitionInstructorAssignment(
+  id: number,
+  action: "publish" | "archive" | "reopen",
+): Promise<InstructorAssignment> {
+  const data = await request<{ assignment: InstructorAssignment }>(`/api/instructor/assignments/${id}/${action}`, {
+    method: "POST",
+  });
+  return data.assignment;
+}
+
+export async function deleteInstructorAssignment(id: number): Promise<void> {
+  await request(`/api/instructor/assignments/${id}`, { method: "DELETE" });
+}
+
+export async function setCohortDeadline(
+  assignmentId: number,
+  cohortId: number,
+  dueAt: string | null,
+): Promise<InstructorAssignment> {
+  const data = await request<{ assignment: InstructorAssignment }>(
+    `/api/instructor/assignments/${assignmentId}/cohort-deadlines/${cohortId}`,
+    { method: "PUT", body: JSON.stringify({ due_at: dueAt }) },
+  );
+  return data.assignment;
+}
+
+export async function fetchAssignmentLearners(
+  assignmentId: number,
+  filters: { search?: string; cohortId?: string; state?: string } = {},
+): Promise<AssignmentLearner[]> {
+  const params = new URLSearchParams();
+  if (filters.search) params.set("search", filters.search);
+  if (filters.cohortId) params.set("cohort_id", filters.cohortId);
+  if (filters.state) params.set("state", filters.state);
+  const query = params.toString();
+  const data = await request<{ learners?: AssignmentLearner[] }>(
+    `/api/instructor/assignments/${assignmentId}/learners${query ? `?${query}` : ""}`,
+  );
+  return Array.isArray(data?.learners) ? data.learners : [];
 }

@@ -137,3 +137,10 @@ Instructor grading is one global queue across every course taught in the acting 
 ## One mobile menu layer
 
 Mobile has exactly one menu layer: the bottom app bar and its Menu sheet with secondary destinations only (no duplicates of app-bar destinations). The header grid mega-menu is desktop-only.
+
+
+## Instructor workspace and assignment management (A1)
+
+- Instructor surfaces live in one workspace with five sections — Overview, My courses, Assignments, Grading queue, Learners — one job per section; sidebar on desktop, horizontally scrolling tabs on mobile without page overflow; honest empty states, no invented numbers.
+- Assignment states (draft, published, archived), required/optional, applied deadline, late policy, attempts used/left, and late flags are labelled in text, never colour alone. Organization admins see the same workspace view-only.
+- Learner course sidebar carries Path/Learners/Discuss taskbar tabs; Discuss stays an honest coming state until the relationship slice. A bookmarked lesson with an optional note offers quick jump in long curricula.

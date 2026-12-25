@@ -14,7 +14,7 @@ import {
 import { fetchMyLearning, fetchPaths, type Enrollment, type LearningPath } from "@/lib/learning";
 import { fetchProjects, type ProjectLists } from "@/lib/projects";
 import { ArrowRightIcon, AwardIcon, BookIcon, BuildingIcon, ChartIcon, FlagIcon, PlayIcon, RocketIcon, ShieldIcon, UserIcon, UsersIcon } from "./icons";
-import { InstructorQueue } from "./instructor-queue";
+import { InstructorWorkspace } from "./instructor-workspace";
 import { InvestorPipeline } from "./investor-pipeline";
 import { EnrollmentCard, SectionHeader } from "./learning-cards";
 import { RoleAvatar, RoleIcon, membershipRoleKey, type RoleKey } from "./role-avatar";
@@ -259,7 +259,7 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
             )}
           </section>
           <div className="mt-10">
-            <InstructorQueue user={user} />
+            <InstructorWorkspace user={user} />
           </div>
         </>
       ) : role === "mentor" ? (
@@ -367,6 +367,9 @@ export function RoleDashboard({ role }: { role: RoleKey }) {
               ))}
             </div>
           )}
+          <div className="mt-10">
+            <InstructorWorkspace user={user} />
+          </div>
         </section>
       ) : (
         <section className="mt-10">
