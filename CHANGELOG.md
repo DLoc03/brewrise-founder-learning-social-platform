@@ -2,7 +2,6 @@
 
 ## Unreleased
 
-- Compact mega menu: the header grid dropdown shrinks to fit one screen without scrolling — 44px rows, smaller icons, one-line descriptions, clear groups, narrow create column, narrower guest panel; scrolling remains only as a short-viewport safety net with bottom padding so the last item is never cut off, and an empty search shows a clear no-match line.
 
 - Guest header cleanup: exactly one language switcher is visible (owned by the account slot — compact beside Log in for guests, inside the avatar dropdown when signed in); quick menu search is removed from the Public guest header entirely (header box and mega-menu in-menu search) and lives only on Private/Protected surfaces after a user is confirmed, never on a bare session hint; mega menu and mobile app bar list only public destinations for guests (showcase, learning, projects, explore paths) and reveal private destinations (my courses, profile, Brewrise Space, create project, switch role) only after confirmation.
 
