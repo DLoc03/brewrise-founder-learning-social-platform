@@ -7,6 +7,8 @@ use App\Models\Assignment;
 use App\Models\AuditLog;
 use App\Models\Cohort;
 use App\Models\CohortAssignmentDeadline;
+use App\Models\CohortInstructor;
+use App\Models\Submission;
 use App\Models\Enrollment;
 use App\Models\InstructorReview;
 use App\Models\Lesson;
@@ -46,7 +48,7 @@ class AssignmentController extends Controller
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get()
-            ->map(fn (Assignment $assignment) => $this->payload($assignment));
+            ->map(fn (Assignment $assignment) => $this->payload($assignment, $request, $role));
 
         // Every module in the organization, so the first assignment can be
         // created before any assignment exists to derive modules from.
@@ -58,6 +60,25 @@ class AssignmentController extends Controller
 
         return response()->json([
             'assignments' => $assignments,
+            'modules' => $modules,
+            'can_manage' => $role === 'instructor',
+        ]);
+    }
+
+    /** Detail for one assignment; cross-organization ids look nonexistent. */
+    public function show(Request $request, Assignment $assignment, ActingContext $contexts): JsonResponse
+    {
+        [$organizationId, $role] = $this->readContext($request, $contexts);
+        abort_unless($assignment->organization_id === $organizationId, 404, 'The assignment was not found.');
+
+        $modules = PathModule::query()
+            ->where('organization_id', $organizationId)
+            ->with('learningPath:id,organization_id,title,slug')
+            ->orderBy('learning_path_id')->orderBy('sort_order')->orderBy('id')
+            ->get(['id', 'organization_id', 'learning_path_id', 'title', 'sort_order']);
+
+        return response()->json([
+            'assignment' => $this->payload($assignment, $request, $role),
             'modules' => $modules,
             'can_manage' => $role === 'instructor',
         ]);
@@ -98,7 +119,7 @@ class AssignmentController extends Controller
             'title' => $assignment->title, 'path_module_id' => $module->id,
         ]);
 
-        return response()->json(['assignment' => $this->payload($assignment->fresh())], 201);
+        return response()->json(['assignment' => $this->payload($assignment->fresh(), $request, 'instructor')], 201);
     }
 
     public function update(Request $request, Assignment $assignment, ActingContext $contexts): JsonResponse
@@ -155,7 +176,7 @@ class AssignmentController extends Controller
             'had_submissions' => $hasSubmissions,
         ]);
 
-        return response()->json(['assignment' => $this->payload($assignment->fresh())]);
+        return response()->json(['assignment' => $this->payload($assignment->fresh(), $request, 'instructor')]);
     }
 
     public function publish(Request $request, Assignment $assignment, ActingContext $contexts): JsonResponse
@@ -210,7 +231,7 @@ class AssignmentController extends Controller
             'from' => $from, 'to' => $to,
         ]);
 
-        return response()->json(['assignment' => $this->payload($assignment->fresh())]);
+        return response()->json(['assignment' => $this->payload($assignment->fresh(), $request, 'instructor')]);
     }
 
     /** Set or clear (due_at = null) the per-cohort deadline override. */
@@ -245,7 +266,7 @@ class AssignmentController extends Controller
         ]);
 
         return response()->json([
-            'assignment' => $this->payload($assignment->fresh()),
+            'assignment' => $this->payload($assignment->fresh(), $request, 'instructor'),
             'cohort_deadline' => $deadline,
             'applied_due_at' => $assignment->fresh()->appliedDueAtForCohort($cohort->id)?->toJSON(),
         ]);
@@ -259,8 +280,8 @@ class AssignmentController extends Controller
      */
     public function learners(Request $request, Assignment $assignment, ActingContext $contexts): JsonResponse
     {
-        [$organizationId] = $this->readContext($request, $contexts);
-        $this->assertInOrganization($assignment, $organizationId);
+        [$organizationId, $role] = $this->readContext($request, $contexts);
+        abort_unless($assignment->organization_id === $organizationId, 404, 'The assignment was not found.');
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:120'],
             'cohort_id' => ['nullable', 'integer'],
@@ -301,7 +322,13 @@ class AssignmentController extends Controller
             ->map->count();
 
         $assignment->loadMissing('cohortDeadlines');
-        $learners = $enrollments->map(function (Enrollment $enrollment) use ($assignment, $grants) {
+        // can_grade per learner/class: only an instructor assigned to
+        // that cohort may grade (mirrors the queue/review scope).
+        $gradeableCohortIds = $role === 'instructor'
+            ? CohortInstructor::query()->where('organization_id', $organizationId)
+                ->where('user_id', $request->user()->id)->pluck('cohort_id')->map(fn ($id) => (int) $id)->all()
+            : [];
+        $learners = $enrollments->map(function (Enrollment $enrollment) use ($assignment, $grants, $gradeableCohortIds) {
             $latest = $enrollment->submissions->first();
             $attemptsUsed = $enrollment->submissions->count();
             $attemptsLeft = $assignment->max_attempts === null
@@ -322,6 +349,8 @@ class AssignmentController extends Controller
                 'submitted_at' => $latest?->submitted_at?->toJSON(),
                 'is_late' => (bool) ($latest?->is_late ?? false),
                 'applied_due_at' => $assignment->appliedDueAtForCohort($enrollment->cohort_id)?->toJSON(),
+                'can_grade' => in_array((int) $enrollment->cohort_id, $gradeableCohortIds, true),
+                'latest_submission_id' => $latest?->id,
             ];
         });
 
@@ -335,7 +364,7 @@ class AssignmentController extends Controller
         }
 
         return response()->json([
-            'assignment' => $this->payload($assignment),
+            'assignment' => $this->payload($assignment, $request, $role),
             'learners' => $learners->values(),
             'counts' => $counts,
         ]);
@@ -552,7 +581,7 @@ class AssignmentController extends Controller
     }
 
     /** Assignment array with module/path, cohort overrides and learner counts. */
-    private function payload(Assignment $assignment): array
+    private function payload(Assignment $assignment, ?Request $request = null, ?string $role = null): array
     {
         $assignment->loadMissing([
             'module:id,organization_id,learning_path_id,title,sort_order',
@@ -594,6 +623,25 @@ class AssignmentController extends Controller
             ->distinct()->count('enrollment_id');
         $payload['learners_submitted_count'] = $submitted;
         $payload['learners_not_submitted_count'] = max(0, $enrollmentIds->count() - $submitted);
+        $payload['has_submissions'] = $assignment->submissions()->exists();
+        $payload['can_manage'] = $role === null ? ($payload['can_manage'] ?? null) : $role === 'instructor';
+        // pending_count: latest attempt per enrollment still awaiting
+        // review, scoped to cohorts this viewer may grade (queue scope).
+        // Organization admins cannot grade, so the count is null for them.
+        $payload['pending_count'] = null;
+        if ($request !== null && $role === 'instructor') {
+            $payload['pending_count'] = Submission::query()
+                ->where('submissions.assignment_id', $assignment->id)
+                ->where('submissions.status', 'submitted')
+                ->whereHas('enrollment.cohort.instructors', fn ($q) => $q->where('user_id', $request->user()->id))
+                ->whereNotExists(function ($query) {
+                    $query->selectRaw('1')->from('submissions as newer')
+                        ->whereColumn('newer.enrollment_id', 'submissions.enrollment_id')
+                        ->whereColumn('newer.assignment_id', 'submissions.assignment_id')
+                        ->whereColumn('newer.version', '>', 'submissions.version');
+                })
+                ->count();
+        }
 
         return $payload;
     }

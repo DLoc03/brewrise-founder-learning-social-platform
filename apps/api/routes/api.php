@@ -43,6 +43,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/instructor/submissions', [LearningController::class, 'instructorQueue']);
     Route::post('/instructor/submissions/{submission}/review', [LearningController::class, 'reviewSubmission']);
     Route::get('/instructor/assignments', [AssignmentController::class, 'index']);
+    Route::get('/instructor/assignments/{assignment}', [AssignmentController::class, 'show']);
     Route::post('/instructor/assignments', [AssignmentController::class, 'store']);
     Route::patch('/instructor/assignments/{assignment}', [AssignmentController::class, 'update']);
     Route::delete('/instructor/assignments/{assignment}', [AssignmentController::class, 'destroy']);

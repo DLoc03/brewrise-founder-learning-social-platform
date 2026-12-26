@@ -35,7 +35,9 @@ export function InstructorQueue({
   const [queue, setQueue] = useState<GradingQueue | null>(null);
   const [tab, setTab] = useState<Tab>("pending");
   const [courseId, setCourseId] = useState("");
-  const [assignmentId, setAssignmentId] = useState("");
+  const [assignmentId, setAssignmentId] = useState(() =>
+    typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("assignment") ?? "",
+  );
   const [search, setSearch] = useState("");
   const [reviewing, setReviewing] = useState<Submission | null>(null);
   const [feedback, setFeedback] = useState("");

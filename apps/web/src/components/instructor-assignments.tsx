@@ -1,6 +1,8 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
+import { formatInstructorDateTime } from "@/lib/instructor-datetime";
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
 import { fieldErrorsOf } from "@/lib/api-error";
 import {
@@ -86,8 +88,9 @@ function AssignmentsSkeleton() {
 }
 
 /** Submitted / not-submitted learners for one assignment, with search + filters. */
-export function AssignmentLearnersPanel({ assignment }: { assignment: InstructorAssignment }) {
+export function AssignmentLearnersPanel({ assignment, detail = false }: { assignment: InstructorAssignment; detail?: boolean }) {
   const t = useTranslations("learning");
+  const locale = useLocale();
   const [learners, setLearners] = useState<AssignmentLearner[] | null>(null);
   const [error, setError] = useState(false);
   const [search, setSearch] = useState("");
@@ -142,7 +145,7 @@ export function AssignmentLearnersPanel({ assignment }: { assignment: Instructor
         />
         <Select
           value={cohortId}
-          ariaLabel={t("colCohort")}
+          ariaLabel={detail ? t("detailColClass") : t("colCohort")}
           onChange={setCohortId}
           options={[
             { value: "", label: t("filterAll") },
@@ -172,10 +175,10 @@ export function AssignmentLearnersPanel({ assignment }: { assignment: Instructor
             <thead>
               <tr className="text-xs uppercase tracking-wide text-ink/45">
                 <th className="px-3 py-2 font-semibold">{t("colLearner")}</th>
-                <th className="px-3 py-2 font-semibold">{t("colCohort")}</th>
+                <th className="px-3 py-2 font-semibold">{detail ? t("detailColClass") : t("colCohort")}</th>
                 <th className="px-3 py-2 font-semibold">{t("filterStatus")}</th>
                 <th className="px-3 py-2 font-semibold">{t("colAttempts")}</th>
-                <th className="px-3 py-2 font-semibold">{t("colSubmitted")}</th>
+                <th className="px-3 py-2 font-semibold">{t("colSubmitted")}</th>{detail ? <th className="px-3 py-2 font-semibold"><span className="sr-only">{t("detailGrade")}</span></th> : null}
               </tr>
             </thead>
             <tbody>
@@ -222,7 +225,16 @@ export function AssignmentLearnersPanel({ assignment }: { assignment: Instructor
                     ) : null}
                   </td>
                   <td className="px-3 py-3 text-ink/75">{learner.attempts_used}</td>
-                  <td className="px-3 py-3 text-ink/65">{formatDateTime(learner.submitted_at) ?? "—"}</td>
+                  <td className="px-3 py-3 text-ink/65">{(detail ? formatInstructorDateTime(learner.submitted_at, locale) : formatDateTime(learner.submitted_at)) ?? "—"}</td>
+                  {detail ? (
+                    <td className="px-3 py-3 text-right">
+                      {learner.can_grade && learner.state === "submitted" ? (
+                        <Link href={`/me/instructor?section=queue&assignment=${assignment.id}`} className="inline-flex cursor-pointer rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy hover:bg-navy/10">
+                          {t("detailGrade")}
+                        </Link>
+                      ) : null}
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>
@@ -388,8 +400,19 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
   const [payloadModules, setPayloadModules] = useState<InstructorModule[]>([]);
   const [payloadCanManage, setPayloadCanManage] = useState<boolean | null>(null);
   const [loadError, setLoadError] = useState(false);
-  const [courseId, setCourseId] = useState("");
-  const [status, setStatus] = useState("");
+  const [courseId, setCourseId] = useState(() =>
+    typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("course") ?? "",
+  );
+  const [status, setStatus] = useState(() =>
+    typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("status") ?? "",
+  );
+  // Filters live on the URL so Back from a detail page restores them.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (courseId) url.searchParams.set("course", courseId); else url.searchParams.delete("course");
+    if (status) url.searchParams.set("status", status); else url.searchParams.delete("status");
+    window.history.replaceState(null, "", url);
+  }, [courseId, status]);
   const [formTarget, setFormTarget] = useState<InstructorAssignment | "new" | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | null>>({});
@@ -1185,7 +1208,12 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-ink">{assignment.title}</span>
+                          <Link
+                            href={`/me/instructor/assignments/${assignment.id}?tab=submissions&from=${encodeURIComponent(`section=assignments${courseId ? `&course=${courseId}` : ""}${status ? `&status=${status}` : ""}`)}`}
+                            className="cursor-pointer font-bold text-ink underline-offset-4 hover:text-navy hover:underline"
+                          >
+                            {assignment.title}
+                          </Link>
                           <AssignmentStatusBadge status={assignment.status} />
                           <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${assignment.required ? "bg-navy/10 text-navy" : "bg-mist text-ink/55"}`}>
                             {assignment.required ? t("requiredBadge") : t("optionalBadge")}

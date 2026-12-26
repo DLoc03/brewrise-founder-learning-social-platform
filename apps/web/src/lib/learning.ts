@@ -199,9 +199,15 @@ export type InstructorAssignment = {
   module: { id: number; title: string; learning_path_id: number; learning_path: { id: number; title: string } };
   submissions_count: number;
   cohort_deadlines: Array<{ id: number; cohort_id: number; due_at: string | null; cohort: { id: number; name: string } }>;
-  cohorts: Array<{ id: number; name: string }>;
+  cohorts: Array<{ id: number; name: string; learning_path_id?: number; status?: string; override_due_at?: string | null; applied_due_at?: string | null }>;
+  learners_submitted_count?: number;
+  learners_not_submitted_count?: number;
+  has_submissions?: boolean;
+  /** Latest-attempt pending count in gradeable scope; null when viewer cannot grade. */
+  pending_count?: number | null;
   can_manage?: boolean;
 };
+export type InstructorAssignmentDetailPayload = { assignment: InstructorAssignment; modules: InstructorModule[]; can_manage?: boolean };
 export type InstructorModuleLesson = { id: number; title: string; sort_order: number; status?: string };
 export type InstructorModule = {
   id: number;
@@ -254,6 +260,9 @@ export type AssignmentLearner = {
   latest_status: string | null;
   submitted_at: string | null;
   is_late: boolean;
+  can_grade?: boolean;
+  latest_submission_id?: number | null;
+  applied_due_at?: string | null;
 };
 
 function csrfToken(): string {
@@ -484,6 +493,20 @@ export async function reviewSubmission(submissionId: number, decision: string, f
 export async function fetchInstructorAssignments(): Promise<InstructorAssignmentsPayload> {
   const data = await request<InstructorAssignmentsPayload>("/api/instructor/assignments");
   return { assignments: Array.isArray(data?.assignments) ? data.assignments : [], can_manage: data?.can_manage, modules: Array.isArray(data?.modules) ? data.modules : [] };
+}
+
+export async function fetchInstructorAssignment(id: number): Promise<InstructorAssignmentDetailPayload> {
+  const data = await request<InstructorAssignmentDetailPayload>(`/api/instructor/assignments/${id}`);
+  return { assignment: data.assignment, modules: Array.isArray(data?.modules) ? data.modules : [], can_manage: data?.can_manage };
+}
+
+/** Per-tab save: only the fields of that tab are sent (absent != null). */
+export async function patchInstructorAssignment(id: number, input: Partial<AssignmentInput>): Promise<InstructorAssignment> {
+  const data = await request<{ assignment: InstructorAssignment }>(`/api/instructor/assignments/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+  return data.assignment;
 }
 
 export async function createInstructorAssignment(input: AssignmentInput): Promise<InstructorAssignment> {

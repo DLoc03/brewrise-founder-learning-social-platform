@@ -428,3 +428,63 @@ it('refuses incomplete duplicate and cross organization reorder lists without ch
     ])->assertForbidden();
     expect($t['assignment']->fresh()->sort_order)->toBe(1);
 });
+
+it('shows assignment detail only inside the acting organization', function () {
+    $t = makeA1Tenant();
+    $other = makeA1Tenant('-detail');
+    a1ActAs($this, $t['instructor'], $t['organization'], 'instructor');
+    $this->getJson("/api/instructor/assignments/{$t['assignment']->id}")
+        ->assertOk()->assertJsonPath('assignment.id', $t['assignment']->id)
+        ->assertJsonPath('can_manage', true)->assertJsonPath('assignment.pending_count', 0);
+    // Cross-organization and nonexistent ids are indistinguishable 404s.
+    $this->getJson("/api/instructor/assignments/{$other['assignment']->id}")->assertNotFound();
+    $this->getJson('/api/instructor/assignments/999999')->assertNotFound();
+
+    a1ActAs($this, $t['orgAdmin'], $t['organization'], 'organization_admin');
+    $this->getJson("/api/instructor/assignments/{$t['assignment']->id}")
+        ->assertOk()->assertJsonPath('can_manage', false)
+        ->assertJsonPath('assignment.pending_count', null);
+});
+
+it('scopes pending_count and can_grade to cohorts the viewer may grade', function () {
+    $t = makeA1Tenant();
+    a1CompleteLesson($t);
+    $this->actingAs($t['learner']);
+    $this->postJson("/api/enrollments/{$t['enrollment']->id}/assignments/{$t['assignment']->id}/submit", ['content' => 'Evidence long enough here.'])
+        ->assertCreated();
+
+    a1ActAs($this, $t['instructor'], $t['organization'], 'instructor');
+    $this->getJson("/api/instructor/assignments/{$t['assignment']->id}")
+        ->assertOk()->assertJsonPath('assignment.pending_count', 1);
+    $learners = $this->getJson("/api/instructor/assignments/{$t['assignment']->id}/learners")->assertOk();
+    expect(collect($learners->json('learners'))->firstWhere('enrollment_id', $t['enrollment']->id)['can_grade'])->toBeTrue();
+
+    // Org admin sees learners but never a grade action or pending count.
+    a1ActAs($this, $t['orgAdmin'], $t['organization'], 'organization_admin');
+    $learners = $this->getJson("/api/instructor/assignments/{$t['assignment']->id}/learners")->assertOk();
+    expect(collect($learners->json('learners'))->every(fn ($row) => $row['can_grade'] === false))->toBeTrue();
+});
+
+it('patches one tab without losing other tabs and clears deadline only with explicit null', function () {
+    $t = makeA1Tenant();
+    $t['assignment']->update(['due_at' => now()->addDays(7), 'max_attempts' => 3, 'instructions' => 'Keep me.']);
+    a1ActAs($this, $t['instructor'], $t['organization'], 'instructor');
+
+    // Content tab: title only; deadline/settings untouched (absent != null).
+    $this->patchJson("/api/instructor/assignments/{$t['assignment']->id}", ['title' => 'Renamed'])->assertOk();
+    expect($t['assignment']->fresh()->due_at)->not->toBeNull()
+        ->and($t['assignment']->fresh()->max_attempts)->toBe(3)
+        ->and($t['assignment']->fresh()->instructions)->toBe('Keep me.');
+
+    // Deadline tab: explicit null clears; title/settings survive.
+    $this->patchJson("/api/instructor/assignments/{$t['assignment']->id}", ['due_at' => null, 'late_policy' => 'lock_after_due'])->assertOk();
+    expect($t['assignment']->fresh()->due_at)->toBeNull()
+        ->and($t['assignment']->fresh()->title)->toBe('Renamed')
+        ->and($t['assignment']->fresh()->max_attempts)->toBe(3);
+
+    // Settings tab: attempts only; cleared deadline stays cleared.
+    $this->patchJson("/api/instructor/assignments/{$t['assignment']->id}", ['max_attempts' => null])->assertOk();
+    expect($t['assignment']->fresh()->max_attempts)->toBeNull()
+        ->and($t['assignment']->fresh()->due_at)->toBeNull()
+        ->and($t['assignment']->fresh()->late_policy)->toBe('lock_after_due');
+});

@@ -16,6 +16,8 @@ export function isTeachingSection(value: string | null | undefined): value is Te
 
 export function teachingSectionFromLocation(): TeachingSection {
   if (typeof window === "undefined") return "overview";
+  // Assignment detail routes belong to the assignments section.
+  if (/\/me\/instructor\/assignments\//.test(window.location.pathname)) return "assignments";
   const section = new URLSearchParams(window.location.search).get("section");
   return isTeachingSection(section) ? section : "overview";
 }
