@@ -182,7 +182,7 @@ it('isolates assignments across organizations', function () {
     $this->patchJson("/api/instructor/assignments/{$t['assignment']->id}", ['title' => 'Hijack'])->assertForbidden();
     $this->postJson("/api/instructor/assignments/{$t['assignment']->id}/archive")->assertForbidden();
     $this->deleteJson("/api/instructor/assignments/{$t['assignment']->id}")->assertForbidden();
-    $this->getJson("/api/instructor/assignments/{$t['assignment']->id}/learners")->assertForbidden();
+    $this->getJson("/api/instructor/assignments/{$t['assignment']->id}/learners")->assertNotFound();
     $this->postJson('/api/instructor/assignments', ['path_module_id' => $t['module']->id, 'title' => 'Hijack'])->assertForbidden();
     expect(Assignment::find($t['assignment']->id)->title)->toBe('Assignment 1');
 });
@@ -352,4 +352,285 @@ it('updates late policy to lock_after_due and lists course learners by course an
         ->assertOk()->assertJsonCount(1, 'learners')->assertJsonPath('learners.0.user.name', 'Learner Two');
     $this->getJson('/api/instructor/learners?learning_path_id=999999')
         ->assertOk()->assertJsonCount(0, 'learners');
+});
+
+it('reorders assignments lessons and chapters by complete id list renumbering from one', function () {
+    $t = makeA1Tenant();
+    $second = $t['module']->assignments()->create([
+        'organization_id' => $t['organization']->id, 'title' => 'Assignment 2',
+        'sort_order' => 7, 'required' => false, 'status' => 'draft',
+    ]);
+    $lesson2 = $t['module']->lessons()->create([
+        'organization_id' => $t['organization']->id, 'title' => 'Lesson 2', 'content' => 'C', 'sort_order' => 9,
+    ]);
+    $module2 = $t['path']->modules()->create([
+        'organization_id' => $t['organization']->id, 'title' => 'Module 2', 'sort_order' => 5,
+    ]);
+    a1ActAs($this, $t['instructor'], $t['organization'], 'instructor');
+
+    $this->putJson("/api/instructor/modules/{$t['module']->id}/assignments/order", [
+        'assignment_ids' => [$second->id, $t['assignment']->id],
+    ])->assertOk()
+        ->assertJsonPath('order.0.id', $second->id)
+        ->assertJsonPath('order.0.sort_order', 1)
+        ->assertJsonPath('order.1.sort_order', 2);
+    expect($second->fresh()->sort_order)->toBe(1)
+        ->and($t['assignment']->fresh()->sort_order)->toBe(2);
+
+    $this->putJson("/api/instructor/modules/{$t['module']->id}/lessons/order", [
+        'lesson_ids' => [$lesson2->id, $t['lesson']->id],
+    ])->assertOk();
+    expect($lesson2->fresh()->sort_order)->toBe(1)
+        ->and($t['lesson']->fresh()->sort_order)->toBe(2);
+
+    $this->putJson("/api/instructor/paths/{$t['path']->id}/modules/order", [
+        'module_ids' => [$module2->id, $t['module']->id],
+    ])->assertOk();
+    expect($module2->fresh()->sort_order)->toBe(1)
+        ->and($t['module']->fresh()->sort_order)->toBe(2);
+});
+
+it('refuses incomplete duplicate and cross organization reorder lists without changes', function () {
+    $t = makeA1Tenant();
+    $other = makeA1Tenant('-other');
+    $second = $t['module']->assignments()->create([
+        'organization_id' => $t['organization']->id, 'title' => 'Assignment 2',
+        'sort_order' => 2, 'required' => false, 'status' => 'draft',
+    ]);
+    a1ActAs($this, $t['instructor'], $t['organization'], 'instructor');
+
+    // Incomplete set and duplicated ids are refused.
+    $this->putJson("/api/instructor/modules/{$t['module']->id}/assignments/order", [
+        'assignment_ids' => [$t['assignment']->id],
+    ])->assertStatus(422);
+    $this->putJson("/api/instructor/modules/{$t['module']->id}/assignments/order", [
+        'assignment_ids' => [$t['assignment']->id, $t['assignment']->id],
+    ])->assertStatus(422);
+    // An assignment from another organization makes the set invalid.
+    $this->putJson("/api/instructor/modules/{$t['module']->id}/assignments/order", [
+        'assignment_ids' => [$t['assignment']->id, $other['assignment']->id],
+    ])->assertStatus(422);
+    // A chapter from another organization is out of scope entirely.
+    $this->putJson("/api/instructor/modules/{$other['module']->id}/assignments/order", [
+        'assignment_ids' => [$other['assignment']->id],
+    ])->assertForbidden();
+    $this->putJson("/api/instructor/paths/{$other['path']->id}/modules/order", [
+        'module_ids' => [$other['module']->id],
+    ])->assertForbidden();
+
+    expect($t['assignment']->fresh()->sort_order)->toBe(1)
+        ->and($second->fresh()->sort_order)->toBe(2);
+
+    // Organization admins stay view-only for ordering too.
+    a1ActAs($this, $t['orgAdmin'], $t['organization'], 'organization_admin');
+    $this->putJson("/api/instructor/modules/{$t['module']->id}/assignments/order", [
+        'assignment_ids' => [$second->id, $t['assignment']->id],
+    ])->assertForbidden();
+    expect($t['assignment']->fresh()->sort_order)->toBe(1);
+});
+
+it('shows assignment detail only inside the acting organization', function () {
+    $t = makeA1Tenant();
+    $other = makeA1Tenant('-detail');
+    a1ActAs($this, $t['instructor'], $t['organization'], 'instructor');
+    $this->getJson("/api/instructor/assignments/{$t['assignment']->id}")
+        ->assertOk()->assertJsonPath('assignment.id', $t['assignment']->id)
+        ->assertJsonPath('can_manage', true)->assertJsonPath('assignment.pending_count', 0);
+    // Cross-organization and nonexistent ids are indistinguishable 404s.
+    $this->getJson("/api/instructor/assignments/{$other['assignment']->id}")->assertNotFound();
+    $this->getJson('/api/instructor/assignments/999999')->assertNotFound();
+
+    a1ActAs($this, $t['orgAdmin'], $t['organization'], 'organization_admin');
+    $this->getJson("/api/instructor/assignments/{$t['assignment']->id}")
+        ->assertOk()->assertJsonPath('can_manage', false)
+        ->assertJsonPath('assignment.pending_count', null);
+});
+
+it('scopes pending_count and can_grade to cohorts the viewer may grade', function () {
+    $t = makeA1Tenant();
+    a1CompleteLesson($t);
+    $this->actingAs($t['learner']);
+    $this->postJson("/api/enrollments/{$t['enrollment']->id}/assignments/{$t['assignment']->id}/submit", ['content' => 'Evidence long enough here.'])
+        ->assertCreated();
+
+    a1ActAs($this, $t['instructor'], $t['organization'], 'instructor');
+    $this->getJson("/api/instructor/assignments/{$t['assignment']->id}")
+        ->assertOk()->assertJsonPath('assignment.pending_count', 1);
+    $learners = $this->getJson("/api/instructor/assignments/{$t['assignment']->id}/learners")->assertOk();
+    expect(collect($learners->json('learners'))->firstWhere('enrollment_id', $t['enrollment']->id)['can_grade'])->toBeTrue();
+
+    // Org admin sees learners but never a grade action or pending count.
+    a1ActAs($this, $t['orgAdmin'], $t['organization'], 'organization_admin');
+    $learners = $this->getJson("/api/instructor/assignments/{$t['assignment']->id}/learners")->assertOk();
+    expect(collect($learners->json('learners'))->every(fn ($row) => $row['can_grade'] === false))->toBeTrue();
+});
+
+it('patches one tab without losing other tabs and clears deadline only with explicit null', function () {
+    $t = makeA1Tenant();
+    $t['assignment']->update(['due_at' => now()->addDays(7), 'max_attempts' => 3, 'instructions' => 'Keep me.']);
+    a1ActAs($this, $t['instructor'], $t['organization'], 'instructor');
+
+    // Content tab: title only; deadline/settings untouched (absent != null).
+    $this->patchJson("/api/instructor/assignments/{$t['assignment']->id}", ['title' => 'Renamed'])->assertOk();
+    expect($t['assignment']->fresh()->due_at)->not->toBeNull()
+        ->and($t['assignment']->fresh()->max_attempts)->toBe(3)
+        ->and($t['assignment']->fresh()->instructions)->toBe('Keep me.');
+
+    // Deadline tab: explicit null clears; title/settings survive.
+    $this->patchJson("/api/instructor/assignments/{$t['assignment']->id}", ['due_at' => null, 'late_policy' => 'lock_after_due'])->assertOk();
+    expect($t['assignment']->fresh()->due_at)->toBeNull()
+        ->and($t['assignment']->fresh()->title)->toBe('Renamed')
+        ->and($t['assignment']->fresh()->max_attempts)->toBe(3);
+
+    // Settings tab: attempts only; cleared deadline stays cleared.
+    $this->patchJson("/api/instructor/assignments/{$t['assignment']->id}", ['max_attempts' => null])->assertOk();
+    expect($t['assignment']->fresh()->max_attempts)->toBeNull()
+        ->and($t['assignment']->fresh()->due_at)->toBeNull()
+        ->and($t['assignment']->fresh()->late_policy)->toBe('lock_after_due');
+});
+
+it('serves instructor overview todo courses and classes with slow learner flags', function () {
+    $t = makeA1Tenant();
+    $other = makeA1Tenant('-space');
+    // Curriculum: 2 lessons + 1 required published assignment (overdue),
+    // 1 optional upcoming assignment, 1 draft.
+    $t['module']->lessons()->create(['organization_id' => $t['organization']->id, 'title' => 'Lesson 2', 'content' => 'C', 'sort_order' => 2]);
+    $t['assignment']->update(['due_at' => now()->subDay()]);
+    $upcoming = $t['module']->assignments()->create([
+        'organization_id' => $t['organization']->id, 'title' => 'Upcoming', 'instructions' => 'Later.',
+        'sort_order' => 2, 'required' => false, 'status' => 'published', 'due_at' => now()->addDays(3),
+    ]);
+    $t['module']->assignments()->create([
+        'organization_id' => $t['organization']->id, 'title' => 'Draft Brief', 'instructions' => 'Soon.',
+        'sort_order' => 3, 'required' => true, 'status' => 'draft',
+    ]);
+
+    // Learner One: pending submission, required assignment overdue and
+    // not approved -> slow via overdue_assignment.
+    $t['enrollment']->submissions()->create([
+        'organization_id' => $t['organization']->id, 'assignment_id' => $t['assignment']->id,
+        'user_id' => $t['learner']->id, 'version' => 1, 'content' => 'Pending evidence.',
+        'status' => 'submitted', 'submitted_at' => now(),
+    ]);
+    // Learner Two: enrolled 20 days ago, approved the required assignment
+    // 20 days ago, progress 1/3 (<50%), no activity since -> slow via
+    // inactive_low_progress only.
+    $t['enrollment2']->update(['enrolled_at' => now()->subDays(20)]);
+    $t['enrollment2']->submissions()->create([
+        'organization_id' => $t['organization']->id, 'assignment_id' => $t['assignment']->id,
+        'user_id' => $t['learner2']->id, 'version' => 1, 'content' => 'Approved evidence.',
+        'status' => 'approved', 'submitted_at' => now()->subDays(20),
+    ]);
+    // Completed learner is never slow, even with the overdue assignment.
+    $completedUser = User::create(['name' => 'Done Learner', 'email' => 'done@brewrise.test', 'password' => Hash::make('password'), 'locale' => 'en', 'status' => 'active']);
+    Enrollment::create([
+        'organization_id' => $t['organization']->id, 'cohort_id' => $t['cohort']->id,
+        'user_id' => $completedUser->id, 'status' => 'completed',
+        'enrolled_at' => now()->subDays(30), 'completed_at' => now()->subDays(2),
+    ]);
+
+    a1ActAs($this, $t['instructor'], $t['organization'], 'instructor');
+
+    $overview = $this->getJson('/api/instructor/overview')->assertOk()
+        ->assertJsonPath('can_manage', true)
+        ->assertJsonPath('counts.courses', 1)
+        ->assertJsonPath('counts.classes', 1)
+        ->assertJsonPath('counts.learners', 3)
+        ->assertJsonPath('counts.completed_learners', 1)
+        ->assertJsonPath('counts.slow_learners', 2)
+        ->assertJsonPath('counts.pending_reviews', 1)
+        ->assertJsonPath('counts.overdue_assignments', 1)
+        ->assertJsonPath('counts.upcoming_deadlines', 1)
+        ->assertJsonPath('counts.draft_assignments', 1)
+        ->assertJsonPath('courses.0.id', $t['path']->id)
+        ->assertJsonPath('courses.0.slow_learners_count', 2)
+        ->assertJsonPath('classes.0.id', $t['cohort']->id)
+        ->assertJsonPath('classes.0.can_grade', true)
+        ->assertJsonPath('classes.0.pending_reviews_count', 1);
+    $slow = collect($overview->json('slow_learners'))->keyBy('user.name');
+    expect($slow->keys()->all())->toContain('Learner One', 'Learner Two')->not->toContain('Done Learner')
+        ->and($slow['Learner One']['slow_reasons'])->toContain('overdue_assignment')
+        ->and($slow['Learner One']['overdue_assignments'][0]['id'])->toBe($t['assignment']->id)
+        ->and($slow['Learner Two']['slow_reasons'])->toBe(['inactive_low_progress'])
+        ->and($slow['Learner Two']['progress_percent'])->toBe(33)
+        ->and($slow['Learner Two']['days_enrolled'])->toBeGreaterThanOrEqual(20);
+
+    $todo = $this->getJson('/api/instructor/todo')->assertOk()
+        ->assertJsonPath('counts.pending_reviews', 1)
+        ->assertJsonPath('pending_reviews.0.assignment_id', $t['assignment']->id)
+        ->assertJsonPath('pending_reviews.0.can_grade', true)
+        ->assertJsonPath('overdue_assignments.0.assignment_id', $t['assignment']->id)
+        ->assertJsonPath('overdue_assignments.0.learners_not_approved', 2)
+        ->assertJsonPath('upcoming_deadlines.0.assignment_id', $upcoming->id)
+        ->assertJsonCount(2, 'slow_learners')
+        ->assertJsonCount(1, 'draft_assignments');
+
+    $this->getJson('/api/instructor/courses')->assertOk()
+        ->assertJsonCount(1, 'courses')
+        ->assertJsonPath('courses.0.learners_count', 3)
+        ->assertJsonPath('courses.0.pending_reviews_count', 1);
+
+    $course = $this->getJson("/api/instructor/courses/{$t['path']->id}")->assertOk()
+        ->assertJsonPath('course.id', $t['path']->id)
+        ->assertJsonPath('counts.learners', 3)
+        ->assertJsonCount(1, 'classes')
+        ->assertJsonCount(3, 'learners')
+        ->assertJsonCount(2, 'slow_learners');
+    $courseAssignment = collect($course->json('course.modules.0.assignments'))->firstWhere('id', $t['assignment']->id);
+    expect($courseAssignment['learners_total'])->toBe(3)
+        ->and($courseAssignment['learners_submitted_count'])->toBe(2)
+        ->and($courseAssignment['learners_not_submitted_count'])->toBe(1)
+        ->and($courseAssignment['approved_learners_count'])->toBe(1)
+        ->and($courseAssignment['pending_learners_count'])->toBe(1)
+        ->and($courseAssignment['pending_count'])->toBe(1)
+        ->and($courseAssignment['counts']['pending'])->toBe(1)
+        ->and($courseAssignment['cohorts'][0]['applied_due_at'])->not->toBeNull();
+
+    $this->getJson("/api/instructor/classes?course_id={$t['path']->id}")->assertOk()
+        ->assertJsonCount(1, 'classes')
+        ->assertJsonPath('classes.0.slow_learners_count', 2)
+        ->assertJsonPath('counts.slow_learners', 2);
+    $this->getJson('/api/instructor/classes?course_id=999999')->assertOk()->assertJsonCount(0, 'classes');
+
+    $class = $this->getJson("/api/instructor/classes/{$t['cohort']->id}")->assertOk()
+        ->assertJsonPath('class.id', $t['cohort']->id)
+        ->assertJsonPath('course.id', $t['path']->id)
+        ->assertJsonCount(3, 'learners')
+        ->assertJsonCount(2, 'slow_learners');
+    $classAssignment = collect($class->json('assignments'))->firstWhere('id', $t['assignment']->id);
+    expect($classAssignment['class_counts']['learners_total'])->toBe(3)
+        ->and($classAssignment['class_counts']['pending_learners'])->toBe(1)
+        ->and($classAssignment['class_counts']['approved_learners'])->toBe(1)
+        ->and($classAssignment['applied_due_at'])->not->toBeNull();
+    $classLearner = collect($class->json('learners'))->firstWhere('user.name', 'Learner Two');
+    expect($classLearner['is_slow'])->toBeTrue()
+        ->and($classLearner['last_activity_at'])->not->toBeNull();
+
+    // Course learners carry the same slow flags.
+    $learners = $this->getJson('/api/instructor/learners')->assertOk()
+        ->assertJsonPath('counts.slow', 2);
+    expect(collect($learners->json('learners'))->firstWhere('user.name', 'Learner One')['is_slow'])->toBeTrue();
+
+    // Cross-organization course/class ids are indistinguishable 404s.
+    $this->getJson("/api/instructor/courses/{$other['path']->id}")->assertNotFound();
+    $this->getJson("/api/instructor/classes/{$other['cohort']->id}")->assertNotFound();
+    $this->getJson('/api/instructor/courses/999999')->assertNotFound();
+    $this->getJson('/api/instructor/classes/999999')->assertNotFound();
+
+    // Organization admins read everything view-only.
+    a1ActAs($this, $t['orgAdmin'], $t['organization'], 'organization_admin');
+    $this->getJson('/api/instructor/overview')->assertOk()
+        ->assertJsonPath('can_manage', false)
+        ->assertJsonPath('counts.pending_reviews', 1)
+        ->assertJsonPath('classes.0.can_grade', false);
+    $this->getJson("/api/instructor/courses/{$t['path']->id}")->assertOk()->assertJsonPath('can_manage', false);
+    $this->getJson("/api/instructor/classes/{$t['cohort']->id}")->assertOk()->assertJsonPath('can_manage', false);
+    $this->getJson('/api/instructor/todo')->assertOk()
+        ->assertJsonPath('pending_reviews.0.can_grade', false);
+
+    // No instructor/admin acting context: refused.
+    $this->actingAs($t['learner']);
+    $this->getJson('/api/instructor/overview')->assertForbidden();
+    $this->getJson("/api/instructor/courses/{$t['path']->id}")->assertForbidden();
+    $this->getJson("/api/instructor/classes/{$t['cohort']->id}")->assertForbidden();
 });

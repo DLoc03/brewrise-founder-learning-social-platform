@@ -7,14 +7,19 @@ use App\Models\Assignment;
 use App\Models\AuditLog;
 use App\Models\Cohort;
 use App\Models\CohortAssignmentDeadline;
+use App\Models\CohortInstructor;
+use App\Models\Submission;
 use App\Models\Enrollment;
 use App\Models\InstructorReview;
+use App\Models\Lesson;
+use App\Models\LessonProgress;
 use App\Models\LearningPath;
 use App\Models\PathModule;
 use App\Services\ActingContext;
 use App\Services\LearningProgress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -44,10 +49,29 @@ class AssignmentController extends Controller
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get()
-            ->map(fn (Assignment $assignment) => $this->payload($assignment));
+            ->map(fn (Assignment $assignment) => $this->payload($assignment, $request, $role));
 
         // Every module in the organization, so the first assignment can be
         // created before any assignment exists to derive modules from.
+        $modules = PathModule::query()
+            ->where('organization_id', $organizationId)
+            ->with(['learningPath:id,organization_id,title,slug', 'lessons:id,organization_id,path_module_id,title,sort_order,status'])
+            ->orderBy('learning_path_id')->orderBy('sort_order')->orderBy('id')
+            ->get(['id', 'organization_id', 'learning_path_id', 'title', 'sort_order']);
+
+        return response()->json([
+            'assignments' => $assignments,
+            'modules' => $modules,
+            'can_manage' => $role === 'instructor',
+        ]);
+    }
+
+    /** Detail for one assignment; cross-organization ids look nonexistent. */
+    public function show(Request $request, Assignment $assignment, ActingContext $contexts): JsonResponse
+    {
+        [$organizationId, $role] = $this->readContext($request, $contexts);
+        abort_unless($assignment->organization_id === $organizationId, 404, 'The assignment was not found.');
+
         $modules = PathModule::query()
             ->where('organization_id', $organizationId)
             ->with('learningPath:id,organization_id,title,slug')
@@ -55,7 +79,7 @@ class AssignmentController extends Controller
             ->get(['id', 'organization_id', 'learning_path_id', 'title', 'sort_order']);
 
         return response()->json([
-            'assignments' => $assignments,
+            'assignment' => $this->payload($assignment, $request, $role),
             'modules' => $modules,
             'can_manage' => $role === 'instructor',
         ]);
@@ -78,10 +102,14 @@ class AssignmentController extends Controller
             'title' => $validated['title'],
             'instructions' => $validated['instructions'] ?? null,
             'required' => $validated['required'] ?? true,
-            'sort_order' => $validated['sort_order'] ?? 0,
+            'sort_order' => $validated['sort_order'] ?? ((int) Assignment::query()->where('path_module_id', $module->id)->max('sort_order') + 1),
             'due_at' => $validated['due_at'] ?? null,
             'late_policy' => $validated['late_policy'] ?? 'allow_late',
             'max_attempts' => $validated['max_attempts'] ?? null,
+            'submission_modes' => $validated['submission_modes'] ?? Assignment::SUBMISSION_MODES,
+            'allowed_file_types' => $validated['allowed_file_types'] ?? Assignment::SYSTEM_FILE_TYPES,
+            'max_file_size_mb' => $validated['max_file_size_mb'] ?? Assignment::DEFAULT_MAX_FILE_SIZE_MB,
+            'max_files' => $validated['max_files'] ?? Assignment::DEFAULT_MAX_FILES,
             // New assignments start as drafts; learners see them only
             // after an explicit publish.
             'status' => 'draft',
@@ -92,7 +120,7 @@ class AssignmentController extends Controller
             'title' => $assignment->title, 'path_module_id' => $module->id,
         ]);
 
-        return response()->json(['assignment' => $this->payload($assignment->fresh())], 201);
+        return response()->json(['assignment' => $this->payload($assignment->fresh(), $request, 'instructor')], 201);
     }
 
     public function update(Request $request, Assignment $assignment, ActingContext $contexts): JsonResponse
@@ -112,8 +140,10 @@ class AssignmentController extends Controller
         $hasSubmissions = $assignment->submissions()->exists();
         if ($hasSubmissions) {
             // Title/instructions/sort order stay free; deadline, late
-            // policy and attempt cap may change (audited below, applies
-            // to future submissions only). Required flag and containing
+            // policy, attempt cap and the A2 submission configuration
+            // (modes, file types, size/count caps) may change (audited
+            // below, applies to future submissions only, never
+            // invalidating earlier ones). Required flag and containing
             // module are locked once learners have submitted.
             if (array_key_exists('required', $validated)
                 && (bool) $validated['required'] !== (bool) $assignment->required) {
@@ -138,7 +168,7 @@ class AssignmentController extends Controller
             abort_unless($module->organization_id === $organizationId, 403, 'The module scope is not available.');
         }
 
-        $before = $assignment->only(['title', 'instructions', 'required', 'sort_order', 'path_module_id', 'due_at', 'late_policy', 'max_attempts']);
+        $before = $assignment->only(['title', 'instructions', 'required', 'sort_order', 'path_module_id', 'due_at', 'late_policy', 'max_attempts', 'submission_modes', 'allowed_file_types', 'max_file_size_mb', 'max_files']);
         $assignment->fill($validated)->save();
 
         AuditLog::record($request->user(), $contexts->current($request), 'assignment.updated', 'assignment', $assignment->id, [
@@ -147,7 +177,7 @@ class AssignmentController extends Controller
             'had_submissions' => $hasSubmissions,
         ]);
 
-        return response()->json(['assignment' => $this->payload($assignment->fresh())]);
+        return response()->json(['assignment' => $this->payload($assignment->fresh(), $request, 'instructor')]);
     }
 
     public function publish(Request $request, Assignment $assignment, ActingContext $contexts): JsonResponse
@@ -202,7 +232,7 @@ class AssignmentController extends Controller
             'from' => $from, 'to' => $to,
         ]);
 
-        return response()->json(['assignment' => $this->payload($assignment->fresh())]);
+        return response()->json(['assignment' => $this->payload($assignment->fresh(), $request, 'instructor')]);
     }
 
     /** Set or clear (due_at = null) the per-cohort deadline override. */
@@ -237,7 +267,7 @@ class AssignmentController extends Controller
         ]);
 
         return response()->json([
-            'assignment' => $this->payload($assignment->fresh()),
+            'assignment' => $this->payload($assignment->fresh(), $request, 'instructor'),
             'cohort_deadline' => $deadline,
             'applied_due_at' => $assignment->fresh()->appliedDueAtForCohort($cohort->id)?->toJSON(),
         ]);
@@ -251,8 +281,8 @@ class AssignmentController extends Controller
      */
     public function learners(Request $request, Assignment $assignment, ActingContext $contexts): JsonResponse
     {
-        [$organizationId] = $this->readContext($request, $contexts);
-        $this->assertInOrganization($assignment, $organizationId);
+        [$organizationId, $role] = $this->readContext($request, $contexts);
+        abort_unless($assignment->organization_id === $organizationId, 404, 'The assignment was not found.');
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:120'],
             'cohort_id' => ['nullable', 'integer'],
@@ -268,7 +298,7 @@ class AssignmentController extends Controller
             ->with([
                 'user:id,name,email',
                 'cohort:id,name,learning_path_id',
-                'submissions' => fn ($q) => $q->where('assignment_id', $assignment->id)->orderByDesc('version'),
+                'submissions' => fn ($q) => $q->where('assignment_id', $assignment->id)->with('attachments', 'links')->orderByDesc('version'),
             ])
             ->orderBy('enrollments.id');
         if (! empty($filters['cohort_id'])) {
@@ -293,7 +323,13 @@ class AssignmentController extends Controller
             ->map->count();
 
         $assignment->loadMissing('cohortDeadlines');
-        $learners = $enrollments->map(function (Enrollment $enrollment) use ($assignment, $grants) {
+        // can_grade per learner/class: only an instructor assigned to
+        // that cohort may grade (mirrors the queue/review scope).
+        $gradeableCohortIds = $role === 'instructor'
+            ? CohortInstructor::query()->where('organization_id', $organizationId)
+                ->where('user_id', $request->user()->id)->pluck('cohort_id')->map(fn ($id) => (int) $id)->all()
+            : [];
+        $learners = $enrollments->map(function (Enrollment $enrollment) use ($assignment, $grants, $gradeableCohortIds) {
             $latest = $enrollment->submissions->first();
             $attemptsUsed = $enrollment->submissions->count();
             $attemptsLeft = $assignment->max_attempts === null
@@ -314,6 +350,8 @@ class AssignmentController extends Controller
                 'submitted_at' => $latest?->submitted_at?->toJSON(),
                 'is_late' => (bool) ($latest?->is_late ?? false),
                 'applied_due_at' => $assignment->appliedDueAtForCohort($enrollment->cohort_id)?->toJSON(),
+                'can_grade' => in_array((int) $enrollment->cohort_id, $gradeableCohortIds, true),
+                'latest_submission_id' => $latest?->id,
             ];
         });
 
@@ -327,7 +365,7 @@ class AssignmentController extends Controller
         }
 
         return response()->json([
-            'assignment' => $this->payload($assignment),
+            'assignment' => $this->payload($assignment, $request, $role),
             'learners' => $learners->values(),
             'counts' => $counts,
         ]);
@@ -384,10 +422,14 @@ class AssignmentController extends Controller
             $query->whereHas('user', fn ($q) => $q->where('name', 'like', $term)->orWhere('email', 'like', $term));
         }
 
-        $learners = $query->get()
+        $enrollments = $query->get()
             ->filter(fn (Enrollment $enrollment) => $enrollment->user !== null && $enrollment->cohort !== null)
-            ->map(function (Enrollment $enrollment) use ($progress) {
+            ->values();
+        $stats = $this->learnerStats($enrollments);
+        $learners = $enrollments
+            ->map(function (Enrollment $enrollment) use ($progress, $stats) {
                 $summary = $progress->summary($enrollment);
+                $learnerStats = $stats[$enrollment->id];
 
                 return [
                     'enrollment_id' => $enrollment->id,
@@ -401,6 +443,13 @@ class AssignmentController extends Controller
                     'assignments_approved' => $summary['assignments_approved'],
                     'assignments_total' => $summary['assignments_total'],
                     'completed' => $summary['completed'],
+                    'enrolled_at' => $learnerStats['enrolled_at'],
+                    'days_enrolled' => $learnerStats['days_enrolled'],
+                    'last_activity_at' => $learnerStats['last_activity_at'],
+                    'is_slow' => $learnerStats['is_slow'],
+                    'slow_reasons' => $learnerStats['slow_reasons'],
+                    'overdue_assignments' => $learnerStats['overdue_assignments'],
+                    'pending_submissions_count' => $learnerStats['pending_submissions_count'],
                 ];
             })->values();
 
@@ -411,7 +460,770 @@ class AssignmentController extends Controller
                 'total' => $learners->count(),
                 'active' => $learners->where('enrollment_status', 'active')->count(),
                 'completed' => $learners->where('enrollment_status', 'completed')->count(),
+                'slow' => $learners->where('is_slow', true)->count(),
             ],
+        ]);
+    }
+
+
+
+    /**
+     * Teaching-space overview (Steps 2-6 read model): organization-scoped
+     * counts, course/class summaries, slow learners and a capped todo
+     * preview. Instructors and organization admins may read; admins are
+     * view-only (can_manage=false). Pending-review scope is the cohorts
+     * the instructor may grade; admins see the whole organization.
+     */
+    public function overview(Request $request, ActingContext $contexts): JsonResponse
+    {
+        [$organizationId, $role] = $this->readContext($request, $contexts);
+        $data = $this->teachingSpaceData($organizationId, $role, $request);
+        $todo = $this->todoPayload($organizationId, $role, $request, $data['enrollments'], $data['stats'], 20);
+        $slowLearners = $this->slowLearnerRows($data['enrollments'], $data['stats']);
+
+        $counts = [
+            'courses' => $data['courses']->count(),
+            'classes' => $data['classes']->count(),
+            'learners' => $data['enrollments']->count(),
+            'active_learners' => $data['enrollments']->where('status', 'active')->count(),
+            'completed_learners' => $data['enrollments']->where('status', 'completed')->count(),
+            'slow_learners' => $slowLearners->count(),
+            'pending_reviews' => $todo['counts']['pending_reviews'],
+            'overdue_assignments' => $todo['counts']['overdue_assignments'],
+            'upcoming_deadlines' => $todo['counts']['upcoming_deadlines'],
+            'draft_assignments' => $todo['counts']['draft_assignments'],
+            'assignments' => $data['assignments']->count(),
+            'published_assignments' => $data['assignments']->where('status', 'published')->count(),
+            'archived_assignments' => $data['assignments']->where('status', 'archived')->count(),
+        ];
+
+        return response()->json([
+            'overview' => $counts,
+            'counts' => $counts,
+            'courses' => $data['courses']->values(),
+            'classes' => $data['classes']->values(),
+            'slow_learners' => $slowLearners->take(20)->values(),
+            'todo' => $todo,
+            'can_manage' => $role === 'instructor',
+            'acting_role' => $role,
+        ]);
+    }
+
+    /** Full (uncapped) todo lists behind the overview preview. */
+    public function todo(Request $request, ActingContext $contexts): JsonResponse
+    {
+        [$organizationId, $role] = $this->readContext($request, $contexts);
+        $enrollments = $this->organizationEnrollments($organizationId);
+        $stats = $this->learnerStats($enrollments);
+        $todo = $this->todoPayload($organizationId, $role, $request, $enrollments, $stats, null);
+
+        return response()->json(array_merge($todo, [
+            'can_manage' => $role === 'instructor',
+            'acting_role' => $role,
+        ]));
+    }
+
+    /** Every course (learning path) in the acting organization. */
+    public function courses(Request $request, ActingContext $contexts): JsonResponse
+    {
+        [$organizationId, $role] = $this->readContext($request, $contexts);
+        $data = $this->teachingSpaceData($organizationId, $role, $request);
+
+        return response()->json([
+            'courses' => $data['courses']->values(),
+            'counts' => ['total' => $data['courses']->count()],
+            'can_manage' => $role === 'instructor',
+            'acting_role' => $role,
+        ]);
+    }
+
+    /**
+     * One course with curriculum (modules, lessons, enriched assignment
+     * payloads), its classes, learners and slow learners.
+     * Cross-organization ids look nonexistent (404), like assignment detail.
+     */
+    public function course(Request $request, LearningPath $learningPath, ActingContext $contexts): JsonResponse
+    {
+        [$organizationId, $role] = $this->readContext($request, $contexts);
+        abort_unless($learningPath->organization_id === $organizationId, 404, 'The course was not found.');
+
+        $learningPath->load([
+            'modules.lessons:id,organization_id,path_module_id,title,sort_order,status',
+            'modules.assignments',
+            'cohorts.instructors.user:id,name',
+            'cohorts.learningPath:id,title',
+        ]);
+        $enrollments = $this->organizationEnrollments($organizationId, $learningPath->id);
+        $stats = $this->learnerStats($enrollments);
+        $gradeableIds = $this->gradeableCohortIds($request, $organizationId, $role);
+        $assignments = Assignment::query()
+            ->where('organization_id', $organizationId)
+            ->whereHas('module', fn ($q) => $q->where('learning_path_id', $learningPath->id))
+            ->orderBy('path_module_id')->orderBy('sort_order')->orderBy('id')->get();
+        $assignmentPayloads = $assignments->map(fn (Assignment $assignment) => $this->payload($assignment, $request, $role))
+            ->keyBy('id');
+
+        $course = $this->courseSummary($learningPath, $enrollments, $stats, $assignments, $learningPath->cohorts, $gradeableIds, $role);
+        $course['modules'] = $learningPath->modules->map(fn (PathModule $module) => [
+            'id' => $module->id,
+            'title' => $module->title,
+            'summary' => $module->summary,
+            'sort_order' => $module->sort_order,
+            'lessons' => $module->lessons->map(fn (Lesson $lesson) => [
+                'id' => $lesson->id, 'title' => $lesson->title,
+                'sort_order' => $lesson->sort_order, 'status' => $lesson->status,
+            ])->values(),
+            'assignments' => $module->assignments
+                ->map(fn (Assignment $assignment) => $assignmentPayloads[$assignment->id] ?? null)
+                ->filter()->values(),
+        ])->values();
+
+        $classes = $learningPath->cohorts
+            ->map(fn (Cohort $cohort) => $this->classSummary(
+                $cohort,
+                $enrollments->where('cohort_id', $cohort->id),
+                $stats,
+                $gradeableIds,
+                $role,
+                $request->user()->id
+            ))->values();
+        $learners = $enrollments->map(fn (Enrollment $enrollment) => $this->learnerRow($enrollment, $stats[$enrollment->id]))->values();
+        $slowLearners = $this->slowLearnerRows($enrollments, $stats);
+
+        return response()->json([
+            'course' => $course,
+            'classes' => $classes,
+            'learners' => $learners,
+            'slow_learners' => $slowLearners->values(),
+            'counts' => $course['counts'],
+            'can_manage' => $role === 'instructor',
+            'acting_role' => $role,
+        ]);
+    }
+
+    /** Every class (cohort) in the acting organization, filterable by course. */
+    public function classes(Request $request, ActingContext $contexts): JsonResponse
+    {
+        [$organizationId, $role] = $this->readContext($request, $contexts);
+        $filters = $request->validate([
+            'course_id' => ['nullable', 'integer'],
+            'learning_path_id' => ['nullable', 'integer'],
+            'search' => ['nullable', 'string', 'max:120'],
+            'status' => ['nullable', 'string', 'max:40'],
+        ]);
+        $courseId = $filters['course_id'] ?? $filters['learning_path_id'] ?? null;
+
+        $data = $this->teachingSpaceData($organizationId, $role, $request);
+        $classes = $data['classes']
+            ->when($courseId, fn ($rows) => $rows->where('learning_path_id', (int) $courseId))
+            ->when(! empty($filters['status']), fn ($rows) => $rows->where('status', $filters['status']))
+            ->when(! empty($filters['search']), fn ($rows) => $rows->filter(
+                fn ($row) => str_contains(mb_strtolower($row['name']), mb_strtolower($filters['search']))
+            ))
+            ->values();
+
+        return response()->json([
+            'classes' => $classes,
+            'courses' => $data['courses']->map(fn ($course) => ['id' => $course['id'], 'title' => $course['title']])->values(),
+            'counts' => [
+                'total' => $classes->count(),
+                'learners' => $classes->sum('learners_count'),
+                'slow_learners' => $classes->sum('slow_learners_count'),
+            ],
+            'can_manage' => $role === 'instructor',
+            'acting_role' => $role,
+        ]);
+    }
+
+    /**
+     * One class with its learners (progress + slow-learner flags), the
+     * course assignments with class-scoped counts/applied deadlines, and
+     * its slow learners. Cross-organization ids are 404.
+     */
+    public function classDetail(Request $request, Cohort $cohort, ActingContext $contexts): JsonResponse
+    {
+        [$organizationId, $role] = $this->readContext($request, $contexts);
+        abort_unless($cohort->organization_id === $organizationId, 404, 'The class was not found.');
+
+        $cohort->load(['learningPath:id,organization_id,title,slug,status', 'instructors.user:id,name']);
+        $enrollments = $this->organizationEnrollments($organizationId, null, $cohort->id);
+        $stats = $this->learnerStats($enrollments);
+        $gradeableIds = $this->gradeableCohortIds($request, $organizationId, $role);
+
+        $assignments = Assignment::query()
+            ->where('organization_id', $organizationId)
+            ->whereHas('module', fn ($q) => $q->where('learning_path_id', $cohort->learning_path_id))
+            ->with('cohortDeadlines')
+            ->orderBy('path_module_id')->orderBy('sort_order')->orderBy('id')->get();
+
+        // Class-scoped distinct-learner counts per assignment.
+        $enrollmentIds = $enrollments->pluck('id');
+        $submissions = Submission::query()
+            ->whereIn('enrollment_id', $enrollmentIds)
+            ->whereIn('assignment_id', $assignments->pluck('id'))
+            ->orderBy('version')
+            ->get(['id', 'enrollment_id', 'assignment_id', 'status', 'version']);
+        $assignmentRows = $assignments->map(function (Assignment $assignment) use ($request, $role, $cohort, $enrollments, $submissions) {
+            $payload = $this->payload($assignment, $request, $role);
+            $rows = $submissions->where('assignment_id', $assignment->id);
+            $latestByEnrollment = $rows->groupBy('enrollment_id')->map->last();
+            $submitted = $rows->pluck('enrollment_id')->unique()->count();
+            $payload['applied_due_at'] = $assignment->appliedDueAtForCohort($cohort->id)?->toJSON();
+            $payload['class_applied_due_at'] = $payload['applied_due_at'];
+            $payload['class_counts'] = [
+                'learners_total' => $enrollments->count(),
+                'learners_submitted' => $submitted,
+                'learners_not_submitted' => max(0, $enrollments->count() - $submitted),
+                'pending_learners' => $latestByEnrollment->where('status', 'submitted')->count(),
+                'approved_learners' => $rows->where('status', 'approved')->pluck('enrollment_id')->unique()->count(),
+                'revision_requested_learners' => $latestByEnrollment->where('status', 'revision_requested')->count(),
+            ];
+
+            return $payload;
+        })->values();
+
+        $class = $this->classSummary($cohort, $enrollments, $stats, $gradeableIds, $role, $request->user()->id);
+        $learners = $enrollments->map(fn (Enrollment $enrollment) => $this->learnerRow($enrollment, $stats[$enrollment->id]))->values();
+        $slowLearners = $this->slowLearnerRows($enrollments, $stats);
+
+        return response()->json([
+            'class' => $class,
+            'course' => [
+                'id' => $cohort->learning_path_id,
+                'title' => $cohort->learningPath?->title,
+                'slug' => $cohort->learningPath?->slug,
+                'status' => $cohort->learningPath?->status,
+            ],
+            'learners' => $learners,
+            'slow_learners' => $slowLearners->values(),
+            'assignments' => $assignmentRows,
+            'counts' => $class['counts'],
+            'can_manage' => $role === 'instructor',
+            'acting_role' => $role,
+        ]);
+    }
+
+    /** Shared read model for overview / course list / class list. */
+    private function teachingSpaceData(int $organizationId, string $role, Request $request): array
+    {
+        $paths = LearningPath::query()
+            ->where('organization_id', $organizationId)
+            ->with([
+                'modules.lessons:id,path_module_id',
+                'modules.assignments:id,path_module_id,status',
+                'cohorts.instructors.user:id,name',
+                'cohorts.learningPath:id,title',
+            ])
+            ->orderBy('title')->orderBy('id')->get();
+        $enrollments = $this->organizationEnrollments($organizationId);
+        $stats = $this->learnerStats($enrollments);
+        $gradeableIds = $this->gradeableCohortIds($request, $organizationId, $role);
+        $assignments = Assignment::query()->where('organization_id', $organizationId)
+            ->with('module:id,learning_path_id')->get();
+
+        $courses = $paths->map(fn (LearningPath $path) => $this->courseSummary(
+            $path,
+            $enrollments->filter(fn (Enrollment $enrollment) => $enrollment->cohort?->learning_path_id === $path->id),
+            $stats,
+            $assignments->filter(fn (Assignment $assignment) => $assignment->module?->learning_path_id === $path->id),
+            $path->cohorts,
+            $gradeableIds,
+            $role
+        ));
+        $classes = $paths->flatMap(fn (LearningPath $path) => $path->cohorts->map(
+            fn (Cohort $cohort) => $this->classSummary(
+                $cohort,
+                $enrollments->where('cohort_id', $cohort->id),
+                $stats,
+                $gradeableIds,
+                $role,
+                $request->user()->id
+            )
+        ));
+
+        return compact('paths', 'enrollments', 'stats', 'assignments', 'courses', 'classes');
+    }
+
+    private function organizationEnrollments(int $organizationId, ?int $learningPathId = null, ?int $cohortId = null)
+    {
+        return Enrollment::query()
+            ->where('enrollments.organization_id', $organizationId)
+            ->whereIn('enrollments.status', ['active', 'completed'])
+            ->whereHas('cohort', function ($query) use ($organizationId, $learningPathId, $cohortId) {
+                $query->where('organization_id', $organizationId);
+                if ($learningPathId) {
+                    $query->where('learning_path_id', $learningPathId);
+                }
+                if ($cohortId) {
+                    $query->where('id', $cohortId);
+                }
+            })
+            ->with(['user:id,name,email', 'cohort:id,name,learning_path_id,status', 'cohort.learningPath:id,title'])
+            ->orderBy('enrollments.id')
+            ->get()
+            ->filter(fn (Enrollment $enrollment) => $enrollment->user !== null && $enrollment->cohort !== null)
+            ->values();
+    }
+
+    /** Cohort ids this viewer may grade; empty for organization admins. */
+    private function gradeableCohortIds(Request $request, int $organizationId, string $role): array
+    {
+        if ($role !== 'instructor') {
+            return [];
+        }
+
+        return CohortInstructor::query()->where('organization_id', $organizationId)
+            ->where('user_id', $request->user()->id)->pluck('cohort_id')
+            ->map(fn ($id) => (int) $id)->all();
+    }
+
+    /**
+     * Per-enrollment progress + slow-learner flags, computed in batch
+     * from existing timestamps (no schema change).
+     *
+     * Slow learner: not completed AND either
+     *  - an overdue required published assignment (applied cohort
+     *    deadline in the past) without an approved submission, or
+     *  - enrolled at least 14 days ago, exact progress below 50%, and
+     *    no lesson-completion or submission activity in the last
+     *    14 days (never active counts once enrolled 14+ days).
+     * Drafts are not submission activity. Progress mirrors
+     * LearningProgress: all lessons + required published assignments.
+     *
+     * @return array<int, array> keyed by enrollment id
+     */
+    private function learnerStats($enrollments): array
+    {
+        if ($enrollments->isEmpty()) {
+            return [];
+        }
+        $now = now();
+        $cutoff = $now->copy()->subDays(14);
+        $cohortIds = $enrollments->pluck('cohort_id')->unique()->values();
+        $pathIds = $enrollments->map(fn (Enrollment $enrollment) => $enrollment->cohort?->learning_path_id)
+            ->filter()->unique()->values();
+
+        $paths = LearningPath::query()->whereIn('id', $pathIds)->with([
+            'modules.lessons:id,path_module_id',
+            'modules.assignments' => fn ($query) => $query
+                ->where('required', true)->where('status', 'published')
+                ->select('id', 'organization_id', 'path_module_id', 'title', 'required', 'status', 'due_at')
+                ->with(['cohortDeadlines' => fn ($deadlines) => $deadlines->whereIn('cohort_id', $cohortIds)]),
+        ])->get()->keyBy('id');
+
+        $lessonProgress = LessonProgress::query()
+            ->whereIn('enrollment_id', $enrollments->pluck('id'))->get()->groupBy('enrollment_id');
+        $submissions = Submission::query()
+            ->whereIn('enrollment_id', $enrollments->pluck('id'))
+            ->orderBy('version')->get()->groupBy('enrollment_id');
+
+        $stats = [];
+        foreach ($enrollments as $enrollment) {
+            $path = $paths[$enrollment->cohort?->learning_path_id] ?? null;
+            $lessonIds = $path ? $path->modules->flatMap->lessons->pluck('id') : collect();
+            $requiredAssignments = $path ? $path->modules->flatMap->assignments : collect();
+            $progressRows = $lessonProgress[$enrollment->id] ?? collect();
+            $submissionRows = $submissions[$enrollment->id] ?? collect();
+
+            $completedLessonIds = $progressRows->where('status', 'completed')->pluck('lesson_id')
+                ->intersect($lessonIds)->unique();
+            $approvedAssignmentIds = $submissionRows->where('status', 'approved')->pluck('assignment_id')
+                ->intersect($requiredAssignments->pluck('id'))->unique();
+            $total = $lessonIds->count() + $requiredAssignments->count();
+            $done = $completedLessonIds->count() + $approvedAssignmentIds->count();
+            $completed = $enrollment->status === 'completed' || ($total > 0 && $done === $total);
+
+            $overdue = $requiredAssignments
+                ->filter(function (Assignment $assignment) use ($enrollment, $approvedAssignmentIds, $now) {
+                    $dueAt = $assignment->appliedDueAtForCohort($enrollment->cohort_id);
+
+                    return $dueAt !== null && $dueAt->lt($now)
+                        && ! $approvedAssignmentIds->contains($assignment->id);
+                })
+                ->map(fn (Assignment $assignment) => [
+                    'id' => $assignment->id,
+                    'title' => $assignment->title,
+                    'applied_due_at' => $assignment->appliedDueAtForCohort($enrollment->cohort_id)?->toJSON(),
+                ])->values();
+
+            $activityTimes = collect()
+                ->merge($progressRows->map(fn ($row) => $row->completed_at ?? $row->updated_at))
+                ->merge($submissionRows->map(fn ($row) => $row->submitted_at ?? $row->created_at))
+                ->filter();
+            $lastActivity = $activityTimes->sortBy(fn ($time) => $time->timestamp)->last();
+            $enrolledAt = $enrollment->enrolled_at ?? $enrollment->created_at;
+
+            $reasons = [];
+            if ($overdue->isNotEmpty()) {
+                $reasons[] = 'overdue_assignment';
+            }
+            if ($total > 0 && $done * 2 < $total
+                && $enrolledAt !== null && $enrolledAt->lte($cutoff)
+                && ($lastActivity === null || $lastActivity->lte($cutoff))) {
+                $reasons[] = 'inactive_low_progress';
+            }
+
+            $latestByAssignment = $submissionRows->groupBy('assignment_id')->map->last();
+            $stats[$enrollment->id] = [
+                'progress_percent' => $total > 0 ? (int) round($done * 100 / $total) : 0,
+                'lessons_completed' => $completedLessonIds->count(),
+                'lessons_total' => $lessonIds->count(),
+                'assignments_approved' => $approvedAssignmentIds->count(),
+                'assignments_total' => $requiredAssignments->count(),
+                'completed' => $completed,
+                'is_slow' => ! $completed && $reasons !== [],
+                'slow_reasons' => $completed ? [] : $reasons,
+                'overdue_assignments' => $completed ? collect() : $overdue,
+                'last_activity_at' => $lastActivity?->toJSON(),
+                'enrolled_at' => $enrolledAt?->toJSON(),
+                'days_enrolled' => $enrolledAt === null ? null
+                    : max(0, (int) floor(($now->timestamp - $enrolledAt->timestamp) / 86400)),
+                'submissions_count' => $submissionRows->count(),
+                'pending_submissions_count' => $latestByAssignment->where('status', 'submitted')->count(),
+            ];
+        }
+
+        return $stats;
+    }
+
+    private function learnerRow(Enrollment $enrollment, array $stats): array
+    {
+        return [
+            'enrollment_id' => $enrollment->id,
+            'user' => ['id' => $enrollment->user->id, 'name' => $enrollment->user->name, 'email' => $enrollment->user->email],
+            'course' => ['id' => $enrollment->cohort->learning_path_id, 'title' => $enrollment->cohort->learningPath?->title],
+            'cohort' => ['id' => $enrollment->cohort->id, 'name' => $enrollment->cohort->name],
+            'class' => ['id' => $enrollment->cohort->id, 'name' => $enrollment->cohort->name],
+            'enrollment_status' => $enrollment->status,
+            'enrolled_at' => $stats['enrolled_at'],
+            'days_enrolled' => $stats['days_enrolled'],
+            'last_activity_at' => $stats['last_activity_at'],
+            'progress_percent' => $stats['progress_percent'],
+            'lessons_completed' => $stats['lessons_completed'],
+            'lessons_total' => $stats['lessons_total'],
+            'assignments_approved' => $stats['assignments_approved'],
+            'assignments_total' => $stats['assignments_total'],
+            'completed' => $stats['completed'],
+            'is_slow' => $stats['is_slow'],
+            'slow_reasons' => $stats['slow_reasons'],
+            'overdue_assignments' => $stats['overdue_assignments'],
+            'submissions_count' => $stats['submissions_count'],
+            'pending_submissions_count' => $stats['pending_submissions_count'],
+        ];
+    }
+
+    private function slowLearnerRows($enrollments, array $stats)
+    {
+        return $enrollments
+            ->filter(fn (Enrollment $enrollment) => $stats[$enrollment->id]['is_slow'] ?? false)
+            ->map(fn (Enrollment $enrollment) => $this->learnerRow($enrollment, $stats[$enrollment->id]))
+            ->sortBy(fn ($row) => $row['last_activity_at'] ?? $row['enrolled_at'] ?? '')
+            ->values();
+    }
+
+    private function courseSummary(LearningPath $path, $enrollments, array $stats, $assignments, $cohorts, array $gradeableIds, string $role): array
+    {
+        $slowCount = $enrollments->filter(fn (Enrollment $enrollment) => $stats[$enrollment->id]['is_slow'] ?? false)->count();
+        $pending = $enrollments
+            ->filter(fn (Enrollment $enrollment) => $role === 'organization_admin'
+                || in_array((int) $enrollment->cohort_id, $gradeableIds, true))
+            ->sum(fn (Enrollment $enrollment) => $stats[$enrollment->id]['pending_submissions_count'] ?? 0);
+        $counts = [
+            'modules' => $path->relationLoaded('modules') ? $path->modules->count() : 0,
+            'lessons' => $path->relationLoaded('modules') ? $path->modules->sum(fn (PathModule $module) => $module->lessons->count()) : 0,
+            'assignments' => $assignments->count(),
+            'published_assignments' => $assignments->where('status', 'published')->count(),
+            'draft_assignments' => $assignments->where('status', 'draft')->count(),
+            'archived_assignments' => $assignments->where('status', 'archived')->count(),
+            'classes' => $cohorts->count(),
+            'learners' => $enrollments->count(),
+            'active_learners' => $enrollments->where('status', 'active')->count(),
+            'completed_learners' => $enrollments->where('status', 'completed')->count(),
+            'slow_learners' => $slowCount,
+            'pending_reviews' => $pending,
+        ];
+
+        return [
+            'id' => $path->id,
+            'organization_id' => $path->organization_id,
+            'title' => $path->title,
+            'slug' => $path->slug,
+            'summary' => $path->summary,
+            'goal' => $path->goal,
+            'attainable_gate' => $path->attainable_gate,
+            'status' => $path->status,
+            'visibility' => $path->visibility,
+            'counts' => $counts,
+            'modules_count' => $counts['modules'],
+            'lessons_count' => $counts['lessons'],
+            'assignments_count' => $counts['assignments'],
+            'classes_count' => $counts['classes'],
+            'learners_count' => $counts['learners'],
+            'completed_learners_count' => $counts['completed_learners'],
+            'slow_learners_count' => $slowCount,
+            'pending_reviews_count' => $pending,
+            'average_progress_percent' => $enrollments->isEmpty() ? 0
+                : (int) round($enrollments->avg(fn (Enrollment $enrollment) => $stats[$enrollment->id]['progress_percent'] ?? 0)),
+        ];
+    }
+
+    private function classSummary(Cohort $cohort, $enrollments, array $stats, array $gradeableIds, string $role, int $userId): array
+    {
+        $instructors = $cohort->relationLoaded('instructors')
+            ? $cohort->instructors->map(fn (CohortInstructor $instructor) => [
+                'id' => $instructor->id,
+                'user' => ['id' => $instructor->user_id, 'name' => $instructor->user?->name],
+            ])->values()
+            : collect();
+        $canGrade = $role === 'instructor' && in_array((int) $cohort->id, $gradeableIds, true);
+        $slowCount = $enrollments->filter(fn (Enrollment $enrollment) => $stats[$enrollment->id]['is_slow'] ?? false)->count();
+        $pending = ($canGrade || $role === 'organization_admin')
+            ? $enrollments->sum(fn (Enrollment $enrollment) => $stats[$enrollment->id]['pending_submissions_count'] ?? 0)
+            : null;
+        $counts = [
+            'learners' => $enrollments->count(),
+            'active_learners' => $enrollments->where('status', 'active')->count(),
+            'completed_learners' => $enrollments->where('status', 'completed')->count(),
+            'slow_learners' => $slowCount,
+            'pending_reviews' => $pending,
+        ];
+
+        return [
+            'id' => $cohort->id,
+            'organization_id' => $cohort->organization_id,
+            'learning_path_id' => $cohort->learning_path_id,
+            'course_id' => $cohort->learning_path_id,
+            'course' => ['id' => $cohort->learning_path_id, 'title' => $cohort->learningPath?->title],
+            'name' => $cohort->name,
+            'slug' => $cohort->slug,
+            'status' => $cohort->status,
+            'starts_at' => $cohort->starts_at?->toJSON(),
+            'ends_at' => $cohort->ends_at?->toJSON(),
+            'capacity' => $cohort->capacity,
+            'instructors' => $instructors,
+            'teaches' => $instructors->contains(fn ($instructor) => $instructor['user']['id'] === $userId),
+            'can_grade' => $canGrade,
+            'counts' => $counts,
+            'learners_count' => $counts['learners'],
+            'active_learners_count' => $counts['active_learners'],
+            'completed_learners_count' => $counts['completed_learners'],
+            'slow_learners_count' => $slowCount,
+            'pending_reviews_count' => $pending,
+            'average_progress_percent' => $enrollments->isEmpty() ? 0
+                : (int) round($enrollments->avg(fn (Enrollment $enrollment) => $stats[$enrollment->id]['progress_percent'] ?? 0)),
+        ];
+    }
+
+    /**
+     * Todo lists: pending reviews (gradeable scope for instructors,
+     * organization-wide view for admins), published assignments past
+     * their applied cohort deadline with learners not yet approved,
+     * deadlines in the next 14 days, slow learners and draft assignments.
+     */
+    private function todoPayload(int $organizationId, string $role, Request $request, $enrollments, array $stats, ?int $limit): array
+    {
+        $pendingQuery = Submission::query()
+            ->where('submissions.organization_id', $organizationId)
+            ->where('submissions.status', 'submitted')
+            ->whereNotExists(function ($query) {
+                $query->selectRaw('1')->from('submissions as newer')
+                    ->whereColumn('newer.enrollment_id', 'submissions.enrollment_id')
+                    ->whereColumn('newer.assignment_id', 'submissions.assignment_id')
+                    ->whereColumn('newer.version', '>', 'submissions.version');
+            });
+        if ($role === 'instructor') {
+            $pendingQuery->whereHas('enrollment.cohort.instructors', fn ($query) => $query->where('user_id', $request->user()->id));
+        }
+        $pendingReviews = $pendingQuery
+            ->with([
+                'assignment:id,title,path_module_id,due_at,required',
+                'assignment.module:id,title,learning_path_id',
+                'assignment.module.learningPath:id,title',
+                'user:id,name,email',
+                'enrollment.cohort:id,name,learning_path_id',
+            ])
+            ->orderBy('submissions.submitted_at')->orderBy('submissions.id')->get()
+            ->map(fn (Submission $submission) => [
+                'submission_id' => $submission->id,
+                'assignment_id' => $submission->assignment_id,
+                'assignment_title' => $submission->assignment?->title,
+                'course' => [
+                    'id' => $submission->assignment?->module?->learning_path_id,
+                    'title' => $submission->assignment?->module?->learningPath?->title,
+                ],
+                'class' => ['id' => $submission->enrollment?->cohort?->id, 'name' => $submission->enrollment?->cohort?->name],
+                'cohort' => ['id' => $submission->enrollment?->cohort?->id, 'name' => $submission->enrollment?->cohort?->name],
+                'learner' => $submission->user ? [
+                    'id' => $submission->user->id, 'name' => $submission->user->name, 'email' => $submission->user->email,
+                ] : null,
+                'enrollment_id' => $submission->enrollment_id,
+                'version' => $submission->version,
+                'submitted_at' => $submission->submitted_at?->toJSON(),
+                'is_late' => (bool) $submission->is_late,
+                'applied_due_at' => $submission->applied_due_at?->toJSON(),
+                'can_grade' => $role === 'instructor',
+            ]);
+
+        [$overdue, $upcoming] = $this->deadlineRows($organizationId, $enrollments);
+        $slowLearners = $this->slowLearnerRows($enrollments, $stats);
+        $drafts = Assignment::query()->where('organization_id', $organizationId)->where('status', 'draft')
+            ->with(['module:id,title,learning_path_id', 'module.learningPath:id,title'])
+            ->orderByDesc('updated_at')->orderByDesc('id')->get()
+            ->map(fn (Assignment $assignment) => [
+                'assignment_id' => $assignment->id,
+                'title' => $assignment->title,
+                'course' => ['id' => $assignment->module?->learning_path_id, 'title' => $assignment->module?->learningPath?->title],
+                'module' => ['id' => $assignment->path_module_id, 'title' => $assignment->module?->title],
+                'updated_at' => $assignment->updated_at?->toJSON(),
+            ]);
+
+        $cap = fn ($rows) => ($limit === null ? $rows : $rows->take($limit))->values();
+
+        return [
+            'counts' => [
+                'pending_reviews' => $pendingReviews->count(),
+                'overdue_assignments' => $overdue->count(),
+                'upcoming_deadlines' => $upcoming->count(),
+                'slow_learners' => $slowLearners->count(),
+                'draft_assignments' => $drafts->count(),
+            ],
+            'pending_reviews' => $cap($pendingReviews),
+            'overdue_assignments' => $cap($overdue),
+            'upcoming_deadlines' => $cap($upcoming),
+            'slow_learners' => $cap($slowLearners),
+            'draft_assignments' => $cap($drafts),
+        ];
+    }
+
+    /**
+     * One row per published assignment + class whose applied deadline is
+     * past (with learners not yet approved) or within the next 14 days.
+     *
+     * @return array{0: mixed, 1: mixed} [overdue, upcoming]
+     */
+    private function deadlineRows(int $organizationId, $enrollments): array
+    {
+        $now = now();
+        $assignments = Assignment::query()->where('organization_id', $organizationId)
+            ->where('status', 'published')
+            ->with(['module:id,title,learning_path_id', 'module.learningPath:id,title', 'cohortDeadlines'])
+            ->get();
+        $cohortsByPath = Cohort::query()->where('organization_id', $organizationId)
+            ->orderBy('id')->get()->groupBy('learning_path_id');
+        $enrollmentsByCohort = $enrollments->groupBy('cohort_id');
+        $submissionRows = Submission::query()->where('organization_id', $organizationId)
+            ->whereIn('assignment_id', $assignments->pluck('id'))
+            ->get(['assignment_id', 'enrollment_id', 'status'])
+            ->groupBy('assignment_id');
+
+        $overdue = collect();
+        $upcoming = collect();
+        foreach ($assignments as $assignment) {
+            $pathId = $assignment->module?->learning_path_id;
+            foreach ($cohortsByPath[$pathId] ?? collect() as $cohort) {
+                $dueAt = $assignment->appliedDueAtForCohort($cohort->id);
+                if ($dueAt === null) {
+                    continue;
+                }
+                $classEnrollments = $enrollmentsByCohort[$cohort->id] ?? collect();
+                $rows = ($submissionRows[$assignment->id] ?? collect())
+                    ->whereIn('enrollment_id', $classEnrollments->pluck('id'));
+                $approved = $rows->where('status', 'approved')->pluck('enrollment_id')->unique()->count();
+                $row = [
+                    'assignment_id' => $assignment->id,
+                    'title' => $assignment->title,
+                    'required' => (bool) $assignment->required,
+                    'course' => ['id' => $pathId, 'title' => $assignment->module?->learningPath?->title],
+                    'class' => ['id' => $cohort->id, 'name' => $cohort->name],
+                    'cohort' => ['id' => $cohort->id, 'name' => $cohort->name],
+                    'applied_due_at' => $dueAt->toJSON(),
+                    'learners_total' => $classEnrollments->count(),
+                    'learners_submitted' => $rows->pluck('enrollment_id')->unique()->count(),
+                    'learners_approved' => $approved,
+                    'learners_not_approved' => max(0, $classEnrollments->count() - $approved),
+                ];
+                if ($dueAt->lt($now) && $row['learners_not_approved'] > 0) {
+                    $overdue->push($row);
+                } elseif ($dueAt->gte($now) && $dueAt->lte($now->copy()->addDays(14))) {
+                    $upcoming->push($row);
+                }
+            }
+        }
+
+        return [
+            $overdue->sortBy('applied_due_at')->values(),
+            $upcoming->sortBy('applied_due_at')->values(),
+        ];
+    }
+
+    /**
+     * Mẫu A ordering: the client sends the complete ordered id list for
+     * one scope (assignments/lessons inside a chapter, chapters inside a
+     * course); the server renumbers sort_order 1..n in a transaction so
+     * positions never duplicate. Instructor-only, organization-scoped:
+     * a scope from another organization is refused, and an id list that
+     * is not exactly the scope's current set is a 422 (nothing changes).
+     */
+    public function reorderAssignments(Request $request, PathModule $module, ActingContext $contexts): JsonResponse
+    {
+        $organizationId = $this->writeContext($request, $contexts);
+        abort_unless($module->organization_id === $organizationId, 403, 'The module scope is not available.');
+
+        return $this->reorder($request, $contexts, Assignment::class,
+            Assignment::query()->where('organization_id', $organizationId)->where('path_module_id', $module->id),
+            'assignment_ids', 'assignments.reordered', 'path_module', $module->id);
+    }
+
+    public function reorderLessons(Request $request, PathModule $module, ActingContext $contexts): JsonResponse
+    {
+        $organizationId = $this->writeContext($request, $contexts);
+        abort_unless($module->organization_id === $organizationId, 403, 'The module scope is not available.');
+
+        return $this->reorder($request, $contexts, Lesson::class,
+            Lesson::query()->where('organization_id', $organizationId)->where('path_module_id', $module->id),
+            'lesson_ids', 'lessons.reordered', 'path_module', $module->id);
+    }
+
+    public function reorderModules(Request $request, LearningPath $learningPath, ActingContext $contexts): JsonResponse
+    {
+        $organizationId = $this->writeContext($request, $contexts);
+        abort_unless($learningPath->organization_id === $organizationId, 403, 'The learning path scope is not available.');
+
+        return $this->reorder($request, $contexts, PathModule::class,
+            PathModule::query()->where('organization_id', $organizationId)->where('learning_path_id', $learningPath->id),
+            'module_ids', 'modules.reordered', 'learning_path', $learningPath->id);
+    }
+
+    private function reorder(Request $request, ActingContext $contexts, string $model, $scope, string $field, string $action, string $subjectType, int $subjectId): JsonResponse
+    {
+        $validated = $request->validate([
+            $field => ['required', 'array', 'min:1'],
+            $field.'.*' => ['integer', 'distinct'],
+        ]);
+        $ids = array_map('intval', $validated[$field]);
+        $currentIds = $scope->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $sortedIds = $ids;
+        $sortedCurrent = $currentIds;
+        sort($sortedIds);
+        sort($sortedCurrent);
+        if ($sortedIds !== $sortedCurrent) {
+            throw ValidationException::withMessages([
+                $field => ['The order must list every item in this scope exactly once. Reload and try again.'],
+            ]);
+        }
+
+        DB::transaction(function () use ($model, $ids) {
+            foreach ($ids as $index => $id) {
+                $model::query()->whereKey($id)->update(['sort_order' => $index + 1]);
+            }
+        });
+
+        AuditLog::record($request->user(), $contexts->current($request), $action, $subjectType, $subjectId, [
+            'ordered_ids' => $ids,
+        ]);
+
+        return response()->json([
+            'order' => collect($ids)->map(fn ($id, $index) => ['id' => $id, 'sort_order' => $index + 1])->values(),
         ]);
     }
 
@@ -437,6 +1249,17 @@ class AssignmentController extends Controller
     {
         $sometimes = $creating ? [] : ['sometimes'];
 
+        // Normalize A2 config lists (case/whitespace/duplicates) before
+        // validation so the whitelist checks see canonical values.
+        foreach (['submission_modes', 'allowed_file_types'] as $field) {
+            if (is_array($request->input($field))) {
+                $request->merge([$field => array_values(array_unique(array_map(
+                    fn ($value) => is_string($value) ? strtolower(trim($value)) : $value,
+                    $request->input($field)
+                )))]);
+            }
+        }
+
         return $request->validate([
             'path_module_id' => [...($creating ? ['required'] : $sometimes), 'integer'],
             'title' => [...($creating ? ['required'] : $sometimes), 'string', 'max:255'],
@@ -447,11 +1270,21 @@ class AssignmentController extends Controller
             'due_at' => ['sometimes', 'nullable', 'date'],
             'late_policy' => ['sometimes', 'in:'.implode(',', Assignment::LATE_POLICIES)],
             'max_attempts' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            // A2 submission configuration: instructors narrow inside the
+            // system whitelist; max_file_size_mb may be set above the
+            // 25 MB system cap but the effective cap is always clamped
+            // (Assignment::effectiveMaxFileSizeMb).
+            'submission_modes' => ['sometimes', 'array', 'min:1'],
+            'submission_modes.*' => ['in:'.implode(',', Assignment::SUBMISSION_MODES)],
+            'allowed_file_types' => ['sometimes', 'array', 'min:1'],
+            'allowed_file_types.*' => ['in:'.implode(',', Assignment::SYSTEM_FILE_TYPES)],
+            'max_file_size_mb' => ['sometimes', 'integer', 'min:1', 'max:1024'],
+            'max_files' => ['sometimes', 'integer', 'min:1', 'max:50'],
         ]);
     }
 
     /** Assignment array with module/path, cohort overrides and learner counts. */
-    private function payload(Assignment $assignment): array
+    private function payload(Assignment $assignment, ?Request $request = null, ?string $role = null): array
     {
         $assignment->loadMissing([
             'module:id,organization_id,learning_path_id,title,sort_order',
@@ -464,6 +1297,8 @@ class AssignmentController extends Controller
         }
 
         $payload = $assignment->toArray();
+        // A2 config with defaults filled for legacy rows.
+        $payload = array_merge($payload, $assignment->submissionConfig());
 
         // Every cohort of the containing path, with its override (if any)
         // and the deadline that actually applies to its learners.
@@ -489,8 +1324,56 @@ class AssignmentController extends Controller
         $submitted = $assignment->submissions()
             ->whereIn('enrollment_id', $enrollmentIds)
             ->distinct()->count('enrollment_id');
+        $payload['learners_total'] = $enrollmentIds->count();
         $payload['learners_submitted_count'] = $submitted;
         $payload['learners_not_submitted_count'] = max(0, $enrollmentIds->count() - $submitted);
+        // Distinct-learner outcome counts: approved counts any approved
+        // attempt; pending/revision use each learner's latest attempt.
+        $outcomeRows = $assignment->submissions()
+            ->whereIn('enrollment_id', $enrollmentIds)
+            ->orderBy('version')
+            ->get(['enrollment_id', 'status', 'version']);
+        $latestByEnrollment = $outcomeRows->groupBy('enrollment_id')->map->last();
+        $payload['approved_learners_count'] = $outcomeRows->where('status', 'approved')
+            ->pluck('enrollment_id')->unique()->count();
+        $payload['pending_learners_count'] = $latestByEnrollment->where('status', 'submitted')->count();
+        $payload['revision_requested_learners_count'] = $latestByEnrollment->where('status', 'revision_requested')->count();
+        // Deadline summary across the containing path's classes; the
+        // per-class applied deadlines stay in 'cohorts' above.
+        $appliedDeadlines = $payload['cohorts']->pluck('applied_due_at')->filter()->sort()->values();
+        $payload['applied_due_at'] = $assignment->due_at?->toJSON();
+        $payload['earliest_cohort_due_at'] = $appliedDeadlines->first();
+        $payload['next_cohort_due_at'] = $appliedDeadlines->first(fn ($dueAt) => $dueAt >= now()->toJSON());
+        $payload['has_submissions'] = $assignment->submissions()->exists();
+        $payload['can_manage'] = $role === null ? ($payload['can_manage'] ?? null) : $role === 'instructor';
+        // pending_count: latest attempt per enrollment still awaiting
+        // review, scoped to cohorts this viewer may grade (queue scope).
+        // Organization admins cannot grade, so the count is null for them.
+        $payload['pending_count'] = null;
+        if ($request !== null && $role === 'instructor') {
+            $payload['pending_count'] = Submission::query()
+                ->where('submissions.assignment_id', $assignment->id)
+                ->where('submissions.status', 'submitted')
+                ->whereHas('enrollment.cohort.instructors', fn ($q) => $q->where('user_id', $request->user()->id))
+                ->whereNotExists(function ($query) {
+                    $query->selectRaw('1')->from('submissions as newer')
+                        ->whereColumn('newer.enrollment_id', 'submissions.enrollment_id')
+                        ->whereColumn('newer.assignment_id', 'submissions.assignment_id')
+                        ->whereColumn('newer.version', '>', 'submissions.version');
+                })
+                ->count();
+        }
+        $payload['counts'] = [
+            'submissions' => $payload['submissions_count'] ?? 0,
+            'learners_total' => $payload['learners_total'],
+            'learners_submitted' => $payload['learners_submitted_count'],
+            'learners_not_submitted' => $payload['learners_not_submitted_count'],
+            'approved_learners' => $payload['approved_learners_count'],
+            'pending_learners' => $payload['pending_learners_count'],
+            'revision_requested_learners' => $payload['revision_requested_learners_count'],
+            // Gradeable-scope pending count; null for organization admins.
+            'pending' => $payload['pending_count'],
+        ];
 
         return $payload;
     }

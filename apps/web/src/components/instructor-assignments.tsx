@@ -1,26 +1,43 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+/**
+ * Bước 2: compact assignment list — one row per assignment, grouped by
+ * course then chapter. Each row shows the real applied deadline per
+ * class, distinct learners submitted x/y, and pending reviews when
+ * above zero; labels are limited to draft/archived/optional.
+ * Lifecycle and delete live in the ⋯ menu. Creating happens on the
+ * assignments/new page; ordering lessons/chapters/assignments moved
+ * to the course page (Bước 3). Organization admins stay view-only.
+ */
+import { useLocale, useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { fieldErrorsOf } from "@/lib/api-error";
+import { formatInstructorDateTime } from "@/lib/instructor-datetime";
+import { isDueWithinDays } from "@/lib/instructor-todo";
 import {
-  createInstructorAssignment,
+  assignmentDeadlineSummary,
+  classDeadlines,
+  pendingReviews,
+  submittedLearners,
+  totalLearners,
+} from "@/lib/instructor-assignment-row";
+import {
   deleteInstructorAssignment,
   fetchAssignmentLearners,
   fetchInstructorAssignments,
-  setCohortDeadline,
   transitionInstructorAssignment,
-  updateInstructorAssignment,
-  type AssignmentInput,
   type AssignmentLearner,
   type InstructorAssignment,
-  type LatePolicy,
 } from "@/lib/learning";
-import { FieldError, Toast, inputErrorRing } from "./feedback";
-import { ClockIcon, FileIcon, PencilIcon, PlusIcon, SearchIcon, UsersIcon } from "./icons";
+import { Toast } from "./feedback";
+import { ClockIcon, PlusIcon, SearchIcon, UsersIcon } from "./icons";
+import { InstructorMenu, type InstructorMenuItem } from "./instructor-menu";
 import { ConfirmDialog, Select } from "./ui";
 
 type ToastState = { title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null;
+
+export const instructorCard =
+  "rounded-3xl bg-white shadow-[0_2px_16px_rgba(18,59,109,0.07)]";
 
 export function toLocalInputValue(iso: string | null | undefined): string {
   if (!iso) return "";
@@ -49,32 +66,24 @@ export function AssignmentStatusBadge({ status }: { status: InstructorAssignment
   );
 }
 
-function AssignmentsSkeleton() {
-  return (
-    <div className="mt-4 space-y-3" aria-busy="true">
-      {[0, 1, 2].map((index) => (
-        <div key={index} className="animate-pulse rounded-3xl bg-white p-5">
-          <div className="h-4 w-2/5 rounded-full bg-navy/10" />
-          <div className="mt-3 h-3 w-3/5 rounded-full bg-navy/10" />
-          <div className="mt-4 flex gap-2">
-            <div className="h-8 w-24 rounded-full bg-navy/10" />
-            <div className="h-8 w-24 rounded-full bg-navy/10" />
-            <div className="h-8 w-28 rounded-full bg-navy/10" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** Submitted / not-submitted learners for one assignment, with search + filters. */
-export function AssignmentLearnersPanel({ assignment }: { assignment: InstructorAssignment }) {
+export function AssignmentLearnersPanel({
+  assignment,
+  detail = false,
+  fixedCohortId,
+}: {
+  assignment: InstructorAssignment;
+  detail?: boolean;
+  /** Pin the list to one class (class detail); hides the class filter. */
+  fixedCohortId?: string;
+}) {
   const t = useTranslations("learning");
+  const locale = useLocale();
   const [learners, setLearners] = useState<AssignmentLearner[] | null>(null);
   const [error, setError] = useState(false);
   const [search, setSearch] = useState("");
   const [state, setState] = useState("");
-  const [cohortId, setCohortId] = useState("");
+  const [cohortId, setCohortId] = useState(fixedCohortId ?? "");
   const [toast, setToast] = useState<ToastState>(null);
 
   const load = useCallback(async () => {
@@ -122,15 +131,17 @@ export function AssignmentLearnersPanel({ assignment }: { assignment: Instructor
             { value: "not_submitted", label: t("learnersNotSubmitted") },
           ]}
         />
-        <Select
-          value={cohortId}
-          ariaLabel={t("colCohort")}
-          onChange={setCohortId}
-          options={[
-            { value: "", label: t("filterAll") },
-            ...assignment.cohorts.map((cohort) => ({ value: String(cohort.id), label: cohort.name })),
-          ]}
-        />
+        {fixedCohortId ? null : (
+          <Select
+            value={cohortId}
+            ariaLabel={t("detailColClass")}
+            onChange={setCohortId}
+            options={[
+              { value: "", label: t("filterAll") },
+              ...assignment.cohorts.map((cohort) => ({ value: String(cohort.id), label: cohort.name })),
+            ]}
+          />
+        )}
       </div>
 
       {error ? (
@@ -154,10 +165,10 @@ export function AssignmentLearnersPanel({ assignment }: { assignment: Instructor
             <thead>
               <tr className="text-xs uppercase tracking-wide text-ink/45">
                 <th className="px-3 py-2 font-semibold">{t("colLearner")}</th>
-                <th className="px-3 py-2 font-semibold">{t("colCohort")}</th>
+                <th className="px-3 py-2 font-semibold">{t("detailColClass")}</th>
                 <th className="px-3 py-2 font-semibold">{t("filterStatus")}</th>
                 <th className="px-3 py-2 font-semibold">{t("colAttempts")}</th>
-                <th className="px-3 py-2 font-semibold">{t("colSubmitted")}</th>
+                <th className="px-3 py-2 font-semibold">{t("colSubmitted")}</th>{detail ? <th className="px-3 py-2 font-semibold"><span className="sr-only">{t("detailGrade")}</span></th> : null}
               </tr>
             </thead>
             <tbody>
@@ -204,7 +215,16 @@ export function AssignmentLearnersPanel({ assignment }: { assignment: Instructor
                     ) : null}
                   </td>
                   <td className="px-3 py-3 text-ink/75">{learner.attempts_used}</td>
-                  <td className="px-3 py-3 text-ink/65">{formatDateTime(learner.submitted_at) ?? "—"}</td>
+                  <td className="px-3 py-3 text-ink/65">{formatInstructorDateTime(learner.submitted_at, locale) ?? "—"}</td>
+                  {detail ? (
+                    <td className="px-3 py-3 text-right">
+                      {learner.can_grade && learner.state === "submitted" ? (
+                        <Link href={`/me/instructor?section=queue&assignment=${assignment.id}`} className="inline-flex cursor-pointer rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy hover:bg-navy/10">
+                          {t("detailGrade")}
+                        </Link>
+                      ) : null}
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>
@@ -215,163 +235,56 @@ export function AssignmentLearnersPanel({ assignment }: { assignment: Instructor
   );
 }
 
-function CohortDeadlinesEditor({
-  assignment,
-  onUpdated,
-  notify,
-}: {
-  assignment: InstructorAssignment;
-  onUpdated: (assignment: InstructorAssignment) => void;
-  notify: (toast: ToastState) => void;
-}) {
-  const t = useTranslations("learning");
-  const tv = useTranslations("validation");
-  const initial = useMemo(() => {
-    const map: Record<number, string> = {};
-    for (const cohort of assignment.cohorts) {
-      const override = assignment.cohort_deadlines.find((item) => item.cohort_id === cohort.id);
-      map[cohort.id] = toLocalInputValue(override?.due_at);
-    }
-    return map;
-    // Initial values only; local edits own the fields after mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assignment.id]);
-  const [values, setValues] = useState<Record<number, string>>(initial);
-  const [errors, setErrors] = useState<Record<number, string | null>>({});
-  const [savingId, setSavingId] = useState<number | null>(null);
+type AssignmentFilter = "all" | "needs-grading" | "due-soon" | "draft" | "archived";
 
-  async function save(cohortId: number, clear: boolean) {
-    const raw = clear ? "" : (values[cohortId] ?? "");
-    if (raw && Number.isNaN(new Date(raw).getTime())) {
-      setErrors((current) => ({ ...current, [cohortId]: tv("cohortDeadlineInvalid") }));
-      notify({ title: t("toastAssignmentFixTitle"), message: tv("cohortDeadlineInvalid"), tone: "warning" });
-      return;
-    }
-    setErrors((current) => ({ ...current, [cohortId]: null }));
-    setSavingId(cohortId);
-    try {
-      const updated = await setCohortDeadline(assignment.id, cohortId, raw ? new Date(raw).toISOString() : null);
-      onUpdated(updated);
-      if (clear) setValues((current) => ({ ...current, [cohortId]: "" }));
-      notify(
-        raw
-          ? { title: t("toastCohortDeadlineSavedTitle"), message: t("toastCohortDeadlineSavedMessage"), tone: "success" }
-          : { title: t("toastCohortDeadlineClearedTitle"), message: t("toastCohortDeadlineClearedMessage"), tone: "success" },
-      );
-    } catch (error) {
-      const fields = fieldErrorsOf(error);
-      if (fields.due_at) setErrors((current) => ({ ...current, [cohortId]: tv("cohortDeadlineInvalid") }));
-      notify({ title: t("toastCohortDeadlineFailedTitle"), message: t("toastCohortDeadlineFailedMessage"), tone: "error" });
-    } finally {
-      setSavingId(null);
-    }
-  }
+function filterFromLocation(): AssignmentFilter {
+  if (typeof window === "undefined") return "all";
+  const params = new URLSearchParams(window.location.search);
+  const filter = params.get("filter");
+  if (filter === "needs-grading" || filter === "due-soon" || filter === "draft" || filter === "archived") return filter;
+  // Links from before Bước 2 carried ?status=draft|archived.
+  const status = params.get("status");
+  if (status === "draft" || status === "archived") return status;
+  return "all";
+}
 
+function AssignmentsSkeleton() {
   return (
-    <div className="mt-4 border-t border-navy/10 pt-4">
-      <h4 className="flex items-center gap-1.5 text-sm font-bold text-navy">
-        <ClockIcon className="h-4 w-4" /> {t("cohortDeadlines")}
-      </h4>
-      <p className="mt-1 text-sm text-ink/60">{t("cohortDeadlinesHint")}</p>
-      <p className="mt-1 text-sm text-ink/60">
-        {t("dueLabel")}: {formatDateTime(assignment.due_at) ?? t("noDeadline")}
-      </p>
-      {assignment.cohorts.length === 0 ? (
-        <p className="mt-3 rounded-2xl bg-mist px-4 py-4 text-sm text-ink/65">{t("cohortsEmpty")}</p>
-      ) : (
-        <div className="mt-2 divide-y divide-navy/5">
-          {assignment.cohorts.map((cohort) => {
-            const override = assignment.cohort_deadlines.find((item) => item.cohort_id === cohort.id);
-            const errorId = `cohort-deadline-${assignment.id}-${cohort.id}-error`;
-            return (
-              <div key={cohort.id} className="py-3">
-                <div className="flex flex-wrap items-end gap-3">
-                  <div className="min-w-44 flex-1">
-                    <label htmlFor={`cohort-deadline-${assignment.id}-${cohort.id}`} className="text-sm font-semibold text-ink">
-                      {cohort.name}
-                    </label>
-                    <span className="block text-xs text-ink/50">
-                      {override?.due_at ? formatDateTime(override.due_at) : t("cohortDeadlineDefault")}
-                    </span>
-                    <input
-                      id={`cohort-deadline-${assignment.id}-${cohort.id}`}
-                      type="datetime-local"
-                      value={values[cohort.id] ?? ""}
-                      onChange={(event) => {
-                        setValues((current) => ({ ...current, [cohort.id]: event.target.value }));
-                        setErrors((current) => ({ ...current, [cohort.id]: null }));
-                      }}
-                      aria-invalid={Boolean(errors[cohort.id])}
-                      aria-describedby={errorId}
-                      className={`mt-2 w-full rounded-2xl bg-mist px-3 py-2.5 text-sm text-ink outline-none ring-navy/20 focus:ring-2 ${errors[cohort.id] ? inputErrorRing : ""}`}
-                    />
-                    <FieldError id={errorId} message={errors[cohort.id]} />
-                  </div>
-                  <div className="flex gap-2 pb-6">
-                    <button
-                      type="button"
-                      disabled={savingId === cohort.id}
-                      onClick={() => save(cohort.id, false)}
-                      className="cursor-pointer rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {t("cohortDeadlineSave")}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={savingId === cohort.id}
-                      onClick={() => save(cohort.id, true)}
-                      className="cursor-pointer rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {t("cohortDeadlineClear")}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+    <div className="mt-5 space-y-4" aria-busy="true">
+      {[0, 1].map((index) => (
+        <div key={index} className={`${instructorCard} animate-pulse p-5`}>
+          <div className="h-4 w-2/5 rounded-full bg-navy/10" />
+          <div className="mt-4 space-y-3">
+            {[0, 1, 2].map((row) => (
+              <div key={row} className="h-10 rounded-2xl bg-mist" />
+            ))}
+          </div>
         </div>
-      )}
+      ))}
     </div>
   );
 }
 
-type FormState = {
-  pathModuleId: string;
-  title: string;
-  instructions: string;
-  required: boolean;
-  sortOrder: string;
-  dueAt: string;
-  latePolicy: LatePolicy;
-  maxAttempts: string;
-};
-
-const emptyForm: FormState = {
-  pathModuleId: "",
-  title: "",
-  instructions: "",
-  required: true,
-  sortOrder: "0",
-  dueAt: "",
-  latePolicy: "allow_late",
-  maxAttempts: "",
-};
-
 export function InstructorAssignments({ canManageHint }: { canManageHint: boolean }) {
   const t = useTranslations("learning");
-  const tv = useTranslations("validation");
+  const locale = useLocale();
   const [assignments, setAssignments] = useState<InstructorAssignment[] | null>(null);
-  const [payloadModules, setPayloadModules] = useState<Array<{ id: number; title: string; learning_path: { id: number; title: string } }>>([]);
   const [payloadCanManage, setPayloadCanManage] = useState<boolean | null>(null);
   const [loadError, setLoadError] = useState(false);
-  const [courseId, setCourseId] = useState("");
-  const [status, setStatus] = useState("");
-  const [formTarget, setFormTarget] = useState<InstructorAssignment | "new" | null>(null);
-  const [form, setForm] = useState<FormState>(emptyForm);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string | null>>({});
-  const [saving, setSaving] = useState(false);
-  const [learnersFor, setLearnersFor] = useState<number | null>(null);
-  const [deadlinesFor, setDeadlinesFor] = useState<number | null>(null);
+  const [courseId, setCourseId] = useState(() =>
+    typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("course") ?? "",
+  );
+  const [filter, setFilter] = useState<AssignmentFilter>(filterFromLocation);
+  // Filters live on the URL so Back from a detail page restores them.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (courseId) url.searchParams.set("course", courseId);
+    else url.searchParams.delete("course");
+    if (filter !== "all") url.searchParams.set("filter", filter);
+    else url.searchParams.delete("filter");
+    url.searchParams.delete("status");
+    window.history.replaceState(null, "", url);
+  }, [courseId, filter]);
   const [deleteTarget, setDeleteTarget] = useState<InstructorAssignment | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
 
@@ -382,8 +295,9 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
     try {
       const data = await fetchInstructorAssignments();
       setAssignments(data.assignments);
-      setPayloadModules(data.modules ?? []);
-      setPayloadCanManage(data.can_manage ?? data.assignments.find((item) => item.can_manage !== undefined)?.can_manage ?? null);
+      setPayloadCanManage(
+        data.can_manage ?? data.assignments.find((item) => item.can_manage !== undefined)?.can_manage ?? null,
+      );
     } catch {
       setLoadError(true);
       setToast({ title: t("toastAssignmentsLoadFailedTitle"), message: t("toastAssignmentsLoadFailedMessage"), tone: "error" });
@@ -394,132 +308,56 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
     load();
   }, [load]);
 
-  const modules = useMemo(() => {
-    const map = new Map<number, { id: number; label: string }>();
-    for (const module of payloadModules) {
-      map.set(module.id, { id: module.id, label: `${module.title} · ${module.learning_path.title}` });
-    }
-    for (const assignment of assignments ?? []) {
-      if (!map.has(assignment.module.id)) {
-        map.set(assignment.module.id, {
-          id: assignment.module.id,
-          label: `${assignment.module.title} · ${assignment.module.learning_path.title}`,
-        });
-      }
-    }
-    return [...map.values()];
-  }, [assignments, payloadModules]);
-
   const courses = useMemo(() => {
     const map = new Map<number, string>();
-    for (const assignment of assignments ?? []) map.set(assignment.module.learning_path.id, assignment.module.learning_path.title);
+    for (const assignment of assignments ?? []) {
+      map.set(assignment.module.learning_path.id, assignment.module.learning_path.title);
+    }
     return [...map.entries()].map(([id, title]) => ({ id, title }));
   }, [assignments]);
 
+  // Course -> chapter -> one row per assignment, chapter order kept by
+  // sort_order; empty chapters/courses disappear under a filter.
   const grouped = useMemo(() => {
-    const filtered = (assignments ?? []).filter(
-      (assignment) =>
-        (!courseId || String(assignment.module.learning_path.id) === courseId) &&
-        (!status || assignment.status === status),
-    );
-    const map = new Map<string, InstructorAssignment[]>();
-    for (const assignment of filtered) {
-      const key = assignment.module.learning_path.title;
-      map.set(key, [...(map.get(key) ?? []), assignment]);
+    const matches = (assignment: InstructorAssignment) => {
+      if (courseId && String(assignment.module.learning_path.id) !== courseId) return false;
+      if (filter === "needs-grading") return pendingReviews(assignment) > 0;
+      if (filter === "due-soon") {
+        const entries = classDeadlines(assignment);
+        return entries.length > 0
+          ? entries.some((entry) => isDueWithinDays(entry.date))
+          : isDueWithinDays(assignment.due_at);
+      }
+      if (filter === "draft") return assignment.status === "draft";
+      if (filter === "archived") return assignment.status === "archived";
+      return true;
+    };
+    const courseMap = new Map<
+      number,
+      { pathId: number; pathTitle: string; chapters: Array<{ moduleId: number; moduleTitle: string; assignments: InstructorAssignment[] }> }
+    >();
+    for (const assignment of assignments ?? []) {
+      if (!matches(assignment)) continue;
+      const path = assignment.module.learning_path;
+      if (!courseMap.has(path.id)) courseMap.set(path.id, { pathId: path.id, pathTitle: path.title, chapters: [] });
+      const course = courseMap.get(path.id)!;
+      let chapter = course.chapters.find((item) => item.moduleId === assignment.module.id);
+      if (!chapter) {
+        chapter = { moduleId: assignment.module.id, moduleTitle: assignment.module.title, assignments: [] };
+        course.chapters.push(chapter);
+      }
+      chapter.assignments.push(assignment);
     }
-    return [...map.entries()];
-  }, [assignments, courseId, status]);
+    for (const course of courseMap.values()) {
+      for (const chapter of course.chapters) {
+        chapter.assignments.sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
+      }
+    }
+    return [...courseMap.values()];
+  }, [assignments, courseId, filter]);
 
   function replaceAssignment(updated: InstructorAssignment) {
     setAssignments((current) => (current ?? []).map((item) => (item.id === updated.id ? updated : item)));
-  }
-
-  function openCreate() {
-    setForm({ ...emptyForm, pathModuleId: modules[0] ? String(modules[0].id) : "" });
-    setFieldErrors({});
-    setFormTarget("new");
-  }
-
-  function openEdit(assignment: InstructorAssignment) {
-    setForm({
-      pathModuleId: String(assignment.path_module_id),
-      title: assignment.title,
-      instructions: assignment.instructions ?? "",
-      required: assignment.required,
-      sortOrder: String(assignment.sort_order),
-      dueAt: toLocalInputValue(assignment.due_at),
-      latePolicy: assignment.late_policy,
-      maxAttempts: assignment.max_attempts === null ? "" : String(assignment.max_attempts),
-    });
-    setFieldErrors({});
-    setFormTarget(assignment);
-  }
-
-  function validate(): Record<string, string> {
-    const errors: Record<string, string> = {};
-    if (!form.pathModuleId) errors.path_module_id = tv("chooseAssignmentModule");
-    if (!form.title.trim()) errors.title = tv("enterAssignmentTitle");
-    else if (form.title.trim().length > 255) errors.title = tv("assignmentTitleTooLong");
-    if (form.instructions.length > 5000) errors.instructions = tv("assignmentInstructionsTooLong");
-    if (!/^\d+$/.test(form.sortOrder.trim())) errors.sort_order = tv("assignmentSortOrderInvalid");
-    if (form.dueAt && Number.isNaN(new Date(form.dueAt).getTime())) errors.due_at = tv("assignmentDueAtInvalid");
-    if (form.maxAttempts.trim() && !/^[1-9]\d*$/.test(form.maxAttempts.trim())) {
-      errors.max_attempts = tv("assignmentMaxAttemptsInvalid");
-    }
-    if (form.latePolicy !== "allow_late" && form.latePolicy !== "lock_after_due") {
-      errors.late_policy = tv("assignmentLatePolicyInvalid");
-    }
-    return errors;
-  }
-
-  async function saveForm() {
-    const errors = validate();
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      setToast({ title: t("toastAssignmentFixTitle"), message: Object.values(errors)[0], tone: "warning" });
-      return;
-    }
-    const input: AssignmentInput = {
-      path_module_id: Number(form.pathModuleId),
-      title: form.title.trim(),
-      instructions: form.instructions.trim() || null,
-      required: form.required,
-      sort_order: Number(form.sortOrder),
-      due_at: form.dueAt ? new Date(form.dueAt).toISOString() : null,
-      late_policy: form.latePolicy,
-      max_attempts: form.maxAttempts.trim() ? Number(form.maxAttempts) : null,
-    };
-    setSaving(true);
-    try {
-      if (formTarget === "new") {
-        const created = await createInstructorAssignment(input);
-        setAssignments((current) => [...(current ?? []), created]);
-        setToast({ title: t("toastAssignmentCreatedTitle"), message: t("toastAssignmentCreatedMessage"), tone: "success" });
-      } else if (formTarget) {
-        replaceAssignment(await updateInstructorAssignment(formTarget.id, input));
-        setToast({ title: t("toastAssignmentUpdatedTitle"), message: t("toastAssignmentUpdatedMessage"), tone: "success" });
-      }
-      setFormTarget(null);
-      setFieldErrors({});
-    } catch (error) {
-      const fields = fieldErrorsOf(error);
-      const mapped: Record<string, string> = {};
-      if (fields.path_module_id) mapped.path_module_id = tv("chooseAssignmentModule");
-      if (fields.title) mapped.title = form.title.trim() ? tv("assignmentTitleTooLong") : tv("enterAssignmentTitle");
-      if (fields.instructions) mapped.instructions = tv("assignmentInstructionsTooLong");
-      if (fields.sort_order) mapped.sort_order = tv("assignmentSortOrderInvalid");
-      if (fields.due_at) mapped.due_at = tv("assignmentDueAtInvalid");
-      if (fields.max_attempts) mapped.max_attempts = tv("assignmentMaxAttemptsInvalid");
-      if (fields.late_policy) mapped.late_policy = tv("assignmentLatePolicyInvalid");
-      if (Object.keys(mapped).length > 0) {
-        setFieldErrors(mapped);
-        setToast({ title: t("toastAssignmentFixTitle"), message: Object.values(mapped)[0], tone: "warning" });
-      } else {
-        setToast({ title: t("toastAssignmentSaveFailedTitle"), message: t("toastAssignmentSaveFailedMessage"), tone: "error" });
-      }
-    } finally {
-      setSaving(false);
-    }
   }
 
   async function transition(assignment: InstructorAssignment, action: "publish" | "archive" | "reopen") {
@@ -549,172 +387,25 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
     }
   }
 
-  const inputClass = (field: string) =>
-    `mt-2 w-full rounded-2xl bg-mist px-3 py-2.5 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2 ${fieldErrors[field] ? inputErrorRing : ""}`;
-
-  function renderAssignmentForm() {
-    if (!formTarget) return null;
-    return (
-      <div className={`mt-5 rounded-3xl p-5 ${formTarget === "new" ? "bg-white" : "bg-mist"}`}>
-        <h3 className="text-base font-bold text-ink">
-          {formTarget === "new" ? t("assignmentFormCreateTitle") : t("assignmentFormEditTitle")}
-        </h3>
-        {modules.length === 0 ? (
-          <div className="mt-3 rounded-2xl bg-mist p-4">
-            <p className="text-sm font-semibold text-ink">{t("assignmentNoModules")}</p>
-            <p className="mt-1 text-sm leading-6 text-ink/65">{t("assignmentNoModulesNote")}</p>
-          </div>
-        ) : null}
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div>
-            <span className="text-sm font-semibold text-ink">{t("fieldModule")}</span>
-            <div className="mt-2">
-              <Select
-                value={form.pathModuleId}
-                ariaLabel={t("fieldModule")}
-                onChange={(value) => {
-                  setForm((current) => ({ ...current, pathModuleId: value }));
-                  setFieldErrors((current) => ({ ...current, path_module_id: null }));
-                }}
-                options={modules.map((module) => ({ value: String(module.id), label: module.label }))}
-              />
-            </div>
-            <FieldError id="assignment-module-error" message={fieldErrors.path_module_id} />
-          </div>
-          <div>
-            <label htmlFor="assignment-title" className="text-sm font-semibold text-ink">{t("fieldAssignmentTitle")}</label>
-            <input
-              id="assignment-title"
-              value={form.title}
-              onChange={(event) => {
-                setForm((current) => ({ ...current, title: event.target.value }));
-                setFieldErrors((current) => ({ ...current, title: null }));
-              }}
-              aria-invalid={Boolean(fieldErrors.title)}
-              aria-describedby="assignment-title-error"
-              className={inputClass("title")}
-            />
-            <FieldError id="assignment-title-error" message={fieldErrors.title} />
-          </div>
-          <div className="sm:col-span-2">
-            <label htmlFor="assignment-instructions" className="text-sm font-semibold text-ink">{t("fieldInstructions")}</label>
-            <textarea
-              id="assignment-instructions"
-              value={form.instructions}
-              rows={4}
-              onChange={(event) => {
-                setForm((current) => ({ ...current, instructions: event.target.value }));
-                setFieldErrors((current) => ({ ...current, instructions: null }));
-              }}
-              aria-invalid={Boolean(fieldErrors.instructions)}
-              aria-describedby="assignment-instructions-error"
-              className={inputClass("instructions")}
-            />
-            <FieldError id="assignment-instructions-error" message={fieldErrors.instructions} />
-          </div>
-          <div>
-            <label htmlFor="assignment-due-at" className="text-sm font-semibold text-ink">{t("fieldDueAt")}</label>
-            <input
-              id="assignment-due-at"
-              type="datetime-local"
-              value={form.dueAt}
-              onChange={(event) => {
-                setForm((current) => ({ ...current, dueAt: event.target.value }));
-                setFieldErrors((current) => ({ ...current, due_at: null }));
-              }}
-              aria-invalid={Boolean(fieldErrors.due_at)}
-              aria-describedby="assignment-due-at-error"
-              className={inputClass("due_at")}
-            />
-            <p className="text-xs text-ink/55">{t("fieldDueAtHint")}</p>
-            <FieldError id="assignment-due-at-error" message={fieldErrors.due_at} />
-          </div>
-          <div>
-            <span className="text-sm font-semibold text-ink">{t("fieldLatePolicy")}</span>
-            <div className="mt-2">
-              <Select
-                value={form.latePolicy}
-                ariaLabel={t("fieldLatePolicy")}
-                onChange={(value) => {
-                  setForm((current) => ({ ...current, latePolicy: value as LatePolicy }));
-                  setFieldErrors((current) => ({ ...current, late_policy: null }));
-                }}
-                options={[
-                  { value: "allow_late", label: t("latePolicyAllow") },
-                  { value: "lock_after_due", label: t("latePolicyBlock") },
-                ]}
-              />
-            </div>
-            <FieldError id="assignment-late-policy-error" message={fieldErrors.late_policy} />
-          </div>
-          <div>
-            <label htmlFor="assignment-sort-order" className="text-sm font-semibold text-ink">{t("fieldSortOrder")}</label>
-            <input
-              id="assignment-sort-order"
-              inputMode="numeric"
-              value={form.sortOrder}
-              onChange={(event) => {
-                setForm((current) => ({ ...current, sortOrder: event.target.value }));
-                setFieldErrors((current) => ({ ...current, sort_order: null }));
-              }}
-              aria-invalid={Boolean(fieldErrors.sort_order)}
-              aria-describedby="assignment-sort-order-error"
-              className={inputClass("sort_order")}
-            />
-            <FieldError id="assignment-sort-order-error" message={fieldErrors.sort_order} />
-          </div>
-          <div>
-            <label htmlFor="assignment-max-attempts" className="text-sm font-semibold text-ink">{t("fieldMaxAttempts")}</label>
-            <input
-              id="assignment-max-attempts"
-              inputMode="numeric"
-              value={form.maxAttempts}
-              onChange={(event) => {
-                setForm((current) => ({ ...current, maxAttempts: event.target.value }));
-                setFieldErrors((current) => ({ ...current, max_attempts: null }));
-              }}
-              aria-invalid={Boolean(fieldErrors.max_attempts)}
-              aria-describedby="assignment-max-attempts-error"
-              className={inputClass("max_attempts")}
-            />
-            <p className="text-xs text-ink/55">{t("fieldMaxAttemptsHint")}</p>
-            <FieldError id="assignment-max-attempts-error" message={fieldErrors.max_attempts} />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-mist p-4">
-              <input
-                type="checkbox"
-                checked={form.required}
-                onChange={(event) => setForm((current) => ({ ...current, required: event.target.checked }))}
-                className="mt-0.5 h-4 w-4 accent-[#16265c]"
-              />
-              <span>
-                <span className="block text-sm font-semibold text-ink">{t("fieldRequired")}</span>
-                <span className="mt-0.5 block text-sm text-ink/60">{t("fieldRequiredHint")}</span>
-              </span>
-            </label>
-          </div>
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={saving || modules.length === 0}
-            onClick={saveForm}
-            className="cursor-pointer rounded-full bg-navy px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {t("saveAssignment")}
-          </button>
-          <button
-            type="button"
-            onClick={() => setFormTarget(null)}
-            className="cursor-pointer rounded-full bg-mist px-5 py-2.5 text-sm font-semibold text-navy"
-          >
-            {t("cancel")}
-          </button>
-        </div>
-      </div>
-    );
+  function rowMenu(assignment: InstructorAssignment): { items: InstructorMenuItem[]; note?: string } {
+    const items: InstructorMenuItem[] = [];
+    if (assignment.status === "draft") {
+      items.push({ label: t("assignmentPublish"), onClick: () => transition(assignment, "publish") });
+    }
+    if (assignment.status === "published") {
+      items.push({ label: t("assignmentArchive"), onClick: () => transition(assignment, "archive") });
+    }
+    if (assignment.status === "archived") {
+      items.push({ label: t("assignmentReopen"), onClick: () => transition(assignment, "reopen") });
+    }
+    const locked = assignment.has_submissions ?? assignment.submissions_count > 0;
+    if (!locked) {
+      items.push({ label: t("assignmentDelete"), danger: true, onClick: () => setDeleteTarget(assignment) });
+    }
+    return { items, note: locked ? t("assignmentDeleteBlocked") : undefined };
   }
+
+  const fromQuery = `section=assignments${courseId ? `&course=${courseId}` : ""}${filter !== "all" ? `&filter=${filter}` : ""}`;
 
   return (
     <section aria-label={t("assignmentsTitle")}>
@@ -723,47 +414,59 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
           <h2 className="text-xl font-bold text-navy">{t("assignmentsTitle")}</h2>
           <p className="mt-1 text-sm text-ink/60">{t("assignmentsSubtitle")}</p>
           {!canManage ? (
-            <p className="mt-2 inline-block rounded-full bg-mist px-3 py-1 text-xs font-bold text-navy">{t("workspaceViewOnly")}</p>
+            <p className="mt-2 inline-block rounded-full bg-white px-3 py-1 text-xs font-bold text-navy shadow-[0_2px_16px_rgba(18,59,109,0.07)]">
+              {t("workspaceViewOnly")}
+            </p>
           ) : null}
         </div>
         {canManage ? (
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white"
+          <Link
+            href={`/me/instructor/assignments/new${courseId ? `?course=${courseId}` : ""}`}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-navy px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-navy/90"
           >
             <PlusIcon className="h-4 w-4" /> {t("assignmentCreate")}
-          </button>
+          </Link>
         ) : null}
       </div>
       {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
-
       {!canManage ? <p className="mt-3 text-sm text-ink/60">{t("workspaceViewOnlyNote")}</p> : null}
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("filterStatus")}>
+          {(
+            [
+              ["all", t("filterAll")],
+              ["needs-grading", t("filterNeedsGrading")],
+              ["due-soon", t("filterDueSoon")],
+              ["draft", t("assignmentStatus.draft")],
+              ["archived", t("assignmentStatus.archived")],
+            ] as Array<[AssignmentFilter, string]>
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filter === value}
+              onClick={() => setFilter(value)}
+              className={`min-h-11 cursor-pointer rounded-full px-4 py-2 text-sm font-semibold transition ${
+                filter === value
+                  ? "bg-navy text-white"
+                  : "bg-white text-navy shadow-[0_2px_16px_rgba(18,59,109,0.07)] hover:bg-mist"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <Select
           value={courseId}
           ariaLabel={t("filterCourse")}
           onChange={setCourseId}
           options={[{ value: "", label: t("allCourses") }, ...courses.map((course) => ({ value: String(course.id), label: course.title }))]}
         />
-        <Select
-          value={status}
-          ariaLabel={t("filterStatus")}
-          onChange={setStatus}
-          options={[
-            { value: "", label: t("filterAll") },
-            { value: "draft", label: t("assignmentStatus.draft") },
-            { value: "published", label: t("assignmentStatus.published") },
-            { value: "archived", label: t("assignmentStatus.archived") },
-          ]}
-        />
       </div>
 
-      {formTarget === "new" ? renderAssignmentForm() : null}
-
       {loadError ? (
-        <div className="mt-5 rounded-3xl bg-white px-5 py-6 text-center">
+        <div className={`${instructorCard} mt-5 px-5 py-6 text-center`}>
           <p className="text-sm font-medium text-ink/70">{t("assignmentsLoadError")}</p>
           <button type="button" onClick={load} className="mt-3 cursor-pointer rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
             {t("retry")}
@@ -772,112 +475,85 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
       ) : assignments === null ? (
         <AssignmentsSkeleton />
       ) : grouped.length === 0 ? (
-        <p className="mt-5 rounded-3xl bg-white px-5 py-6 text-center text-sm font-medium text-ink/65">{t("assignmentsEmpty")}</p>
+        <p className={`${instructorCard} mt-5 px-5 py-6 text-center text-sm font-medium text-ink/65`}>
+          {t("assignmentsEmpty")}
+        </p>
       ) : (
-        grouped.map(([courseTitle, items]) => (
-          <div key={courseTitle} className="mt-6">
-            <h3 className="text-sm font-bold uppercase tracking-wide text-ink/50">{courseTitle}</h3>
-            <div className="mt-3 space-y-3">
-              {items.map((assignment) => {
-                const manage = assignment.can_manage ?? canManage;
-                return (
-                  <article key={assignment.id} className="rounded-3xl bg-white p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-ink">{assignment.title}</span>
-                          <AssignmentStatusBadge status={assignment.status} />
-                          <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${assignment.required ? "bg-navy/10 text-navy" : "bg-white text-ink/55"}`}>
-                            {assignment.required ? t("requiredBadge") : t("optionalBadge")}
-                          </span>
-                        </p>
-                        <p className="mt-1 text-sm text-ink/60">
-                          {assignment.module.title} · {t("submissionsCount", { count: assignment.submissions_count })}
-                        </p>
-                        <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-ink/60">
-                          <span className="inline-flex items-center gap-1">
-                            <ClockIcon className="h-4 w-4" />
-                            {t("dueLabel")}: {formatDateTime(assignment.due_at) ?? t("noDeadline")}
-                          </span>
-                          <span>{assignment.late_policy === "lock_after_due" ? t("latePolicyBlock") : t("latePolicyAllow")}</span>
-                          <span>
-                            {assignment.max_attempts === null
-                              ? t("unlimitedAttempts")
-                              : t("maxAttemptsLabel", { count: assignment.max_attempts })}
-                          </span>
-                        </p>
-                        {assignment.instructions ? (
-                          <p className="mt-2 line-clamp-2 text-sm leading-6 text-ink/70">{assignment.instructions}</p>
-                        ) : null}
-                      </div>
-                    </div>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setLearnersFor(learnersFor === assignment.id ? null : assignment.id)}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy"
-                      >
-                        <UsersIcon className="h-4 w-4" />
-                        {learnersFor === assignment.id ? t("hideLearners") : t("viewLearners")}
-                      </button>
-                      {manage ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => openEdit(assignment)}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy"
-                          >
-                            <PencilIcon className="h-4 w-4" /> {t("assignmentEdit")}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeadlinesFor(deadlinesFor === assignment.id ? null : assignment.id)}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy"
-                          >
-                            <ClockIcon className="h-4 w-4" /> {t("cohortDeadlines")}
-                          </button>
-                          {assignment.status === "draft" ? (
-                            <button type="button" onClick={() => transition(assignment, "publish")} className="cursor-pointer rounded-full bg-teal-brand px-4 py-2 text-sm font-semibold text-white">
-                              {t("assignmentPublish")}
-                            </button>
-                          ) : null}
-                          {assignment.status === "published" ? (
-                            <button type="button" onClick={() => transition(assignment, "archive")} className="cursor-pointer rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy">
-                              {t("assignmentArchive")}
-                            </button>
-                          ) : null}
-                          {assignment.status === "archived" ? (
-                            <button type="button" onClick={() => transition(assignment, "reopen")} className="cursor-pointer rounded-full bg-teal-brand px-4 py-2 text-sm font-semibold text-white">
-                              {t("assignmentReopen")}
-                            </button>
-                          ) : null}
-                          {assignment.submissions_count === 0 ? (
-                            <button type="button" onClick={() => setDeleteTarget(assignment)} className="cursor-pointer rounded-full bg-mist px-4 py-2 text-sm font-semibold text-red-700">
-                              {t("assignmentDelete")}
-                            </button>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-mist px-4 py-2 text-sm font-medium text-ink/50">
-                              <FileIcon className="h-4 w-4" /> {t("assignmentDeleteBlocked")}
+        grouped.map((course) => (
+          <section key={course.pathId} className={`${instructorCard} mt-5 p-5 sm:p-6`} aria-label={course.pathTitle}>
+            <h3 className="text-base font-bold text-navy">{course.pathTitle}</h3>
+            {course.chapters.map((chapter) => (
+              <div key={chapter.moduleId} className="mt-4">
+                <h4 className="text-xs font-bold uppercase tracking-wide text-ink/45">{chapter.moduleTitle}</h4>
+                <ul className="mt-1 divide-y divide-navy/5">
+                  {chapter.assignments.map((assignment) => {
+                    const deadline = assignmentDeadlineSummary(assignment);
+                    const pending = pendingReviews(assignment);
+                    const manage = assignment.can_manage ?? canManage;
+                    const menu = rowMenu(assignment);
+                    const deadlineTitle = deadline.entries
+                      .map(
+                        (entry) =>
+                          `${entry.className}: ${formatInstructorDateTime(entry.date, locale) ?? t("noDeadline")}`,
+                      )
+                      .join("\n");
+                    return (
+                      <li key={assignment.id} className="flex items-center gap-2 py-2.5">
+                        <div className="min-w-0 flex-1">
+                          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <Link
+                              href={`/me/instructor/assignments/${assignment.id}?tab=submissions&from=${encodeURIComponent(fromQuery)}`}
+                              className="min-w-0 cursor-pointer truncate font-semibold text-ink underline-offset-4 hover:text-navy hover:underline"
+                            >
+                              {assignment.title}
+                            </Link>
+                            {assignment.status === "draft" || assignment.status === "archived" ? (
+                              <AssignmentStatusBadge status={assignment.status} />
+                            ) : null}
+                            {!assignment.required ? (
+                              <span className="rounded-full bg-mist px-2.5 py-1 text-xs font-bold text-ink/55">
+                                {t("optionalBadge")}
+                              </span>
+                            ) : null}
+                          </p>
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-ink/60">
+                            <span
+                              className="inline-flex items-center gap-1"
+                              title={deadline.entries.length > 1 ? deadlineTitle : undefined}
+                            >
+                              <ClockIcon className="h-4 w-4 shrink-0" />
+                              {deadline.date
+                                ? `${deadline.className ? `${deadline.className}: ` : ""}${formatInstructorDateTime(deadline.date, locale)}${deadline.otherClasses > 0 ? ` · ${t("assignmentDeadlineMoreClasses", { count: deadline.otherClasses })}` : ""}`
+                                : t("noDeadline")}
                             </span>
-                          )}
-                        </>
-                      ) : null}
-                    </div>
-                    {formTarget !== "new" && formTarget?.id === assignment.id ? renderAssignmentForm() : null}
-                    {deadlinesFor === assignment.id && manage ? (
-                      <CohortDeadlinesEditor
-                        key={assignment.id}
-                        assignment={assignment}
-                        onUpdated={replaceAssignment}
-                        notify={setToast}
-                      />
-                    ) : null}
-                    {learnersFor === assignment.id ? <AssignmentLearnersPanel assignment={assignment} /> : null}
-                  </article>
-                );
-              })}
-            </div>
-          </div>
+                            <span className="inline-flex items-center gap-1">
+                              <UsersIcon className="h-4 w-4 shrink-0" />
+                              {t("assignmentSubmittedOf", {
+                                submitted: submittedLearners(assignment),
+                                total: totalLearners(assignment),
+                              })}
+                            </span>
+                            {pending > 0 ? (
+                              <span className="rounded-full bg-navy/10 px-2.5 py-0.5 text-xs font-bold text-navy">
+                                {t("detailPendingCount", { count: pending })}
+                              </span>
+                            ) : null}
+                          </p>
+                        </div>
+                        {manage ? (
+                          <InstructorMenu
+                            label={`${t("detailMoreActions")}: ${assignment.title}`}
+                            items={menu.items}
+                            note={menu.note}
+                          />
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </section>
         ))
       )}
 

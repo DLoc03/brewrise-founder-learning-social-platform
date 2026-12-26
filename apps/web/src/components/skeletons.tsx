@@ -239,7 +239,7 @@ function StaticFilterRow({
         <input
           disabled
           placeholder={searchPlaceholder}
-          className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink/45"
+          className="w-full border-0 bg-transparent text-sm text-ink outline-none placeholder:text-ink/45"
         />
       </label>
       {labels.map((label) => (
@@ -468,7 +468,7 @@ export function ProjectsShell({ copy }: { copy: ProjectsShellCopy }) {
         <input
           disabled
           placeholder={copy.createPlaceholder}
-          className="min-w-0 flex-1 basis-64 rounded-full bg-mist px-4 py-2.5 text-sm outline-none placeholder:text-ink/45"
+          className="min-w-0 flex-1 basis-64 rounded-full bg-white px-4 py-2.5 text-sm outline-none placeholder:text-ink/45"
         />
         <button
           type="button"
