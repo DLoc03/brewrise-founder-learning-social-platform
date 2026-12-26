@@ -146,6 +146,12 @@ Mobile has exactly one menu layer: the bottom app bar and its Menu sheet with se
 - Assignment states (draft, published, archived), required/optional, applied deadline, late policy, attempts used/left, and late flags are labelled in text, never colour alone. Organization admins see the same workspace view-only.
 - Learner course sidebar carries Path/Learners/Discuss taskbar tabs; Discuss stays an honest coming state until the relationship slice. A bookmarked lesson with an optional note offers quick jump in long curricula.
 
+## Curriculum ordering
+
+- Instructor assignment management groups by course, then chapter. Inside a chapter, lessons and assignments each reorder by drag handle (insert at the drop target) or by a Position picker whose options name the item currently occupying each position (choosing one swaps the two). Chapters reorder the same way inside their course.
+- Ordering saves immediately: the client sends the complete ordered id list for the scope and the server renumbers positions 1..n, so duplicates cannot occur. A failed save restores the previous order and says so in a toast.
+- No numeric order field in forms: a new assignment appends at the end of its chapter and is then moved in the list. While a status filter hides items, reordering is paused with an explanatory note, because a partial list must never be renumbered.
+
 ## Layout layers
 
 Brewrise is a social platform; layout is layered by audience and no single layout wraps every page. Three terms are used consistently:

@@ -52,6 +52,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/instructor/assignments/{assignment}/cohort-deadlines/{cohort}', [AssignmentController::class, 'cohortDeadline']);
     Route::get('/instructor/assignments/{assignment}/learners', [AssignmentController::class, 'learners']);
     Route::get('/instructor/learners', [AssignmentController::class, 'courseLearners']);
+    Route::put('/instructor/modules/{module}/assignments/order', [AssignmentController::class, 'reorderAssignments']);
+    Route::put('/instructor/modules/{module}/lessons/order', [AssignmentController::class, 'reorderLessons']);
+    Route::put('/instructor/paths/{learningPath}/modules/order', [AssignmentController::class, 'reorderModules']);
     Route::get('/projects', [ProjectController::class, 'index']);
     Route::post('/projects', [ProjectController::class, 'store']);
     Route::patch('/projects/{project}', [ProjectController::class, 'update']);

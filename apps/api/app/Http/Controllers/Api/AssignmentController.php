@@ -9,12 +9,14 @@ use App\Models\Cohort;
 use App\Models\CohortAssignmentDeadline;
 use App\Models\Enrollment;
 use App\Models\InstructorReview;
+use App\Models\Lesson;
 use App\Models\LearningPath;
 use App\Models\PathModule;
 use App\Services\ActingContext;
 use App\Services\LearningProgress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -50,7 +52,7 @@ class AssignmentController extends Controller
         // created before any assignment exists to derive modules from.
         $modules = PathModule::query()
             ->where('organization_id', $organizationId)
-            ->with('learningPath:id,organization_id,title,slug')
+            ->with(['learningPath:id,organization_id,title,slug', 'lessons:id,organization_id,path_module_id,title,sort_order,status'])
             ->orderBy('learning_path_id')->orderBy('sort_order')->orderBy('id')
             ->get(['id', 'organization_id', 'learning_path_id', 'title', 'sort_order']);
 
@@ -78,7 +80,7 @@ class AssignmentController extends Controller
             'title' => $validated['title'],
             'instructions' => $validated['instructions'] ?? null,
             'required' => $validated['required'] ?? true,
-            'sort_order' => $validated['sort_order'] ?? 0,
+            'sort_order' => $validated['sort_order'] ?? ((int) Assignment::query()->where('path_module_id', $module->id)->max('sort_order') + 1),
             'due_at' => $validated['due_at'] ?? null,
             'late_policy' => $validated['late_policy'] ?? 'allow_late',
             'max_attempts' => $validated['max_attempts'] ?? null,
@@ -418,6 +420,78 @@ class AssignmentController extends Controller
                 'active' => $learners->where('enrollment_status', 'active')->count(),
                 'completed' => $learners->where('enrollment_status', 'completed')->count(),
             ],
+        ]);
+    }
+
+
+    /**
+     * Mẫu A ordering: the client sends the complete ordered id list for
+     * one scope (assignments/lessons inside a chapter, chapters inside a
+     * course); the server renumbers sort_order 1..n in a transaction so
+     * positions never duplicate. Instructor-only, organization-scoped:
+     * a scope from another organization is refused, and an id list that
+     * is not exactly the scope's current set is a 422 (nothing changes).
+     */
+    public function reorderAssignments(Request $request, PathModule $module, ActingContext $contexts): JsonResponse
+    {
+        $organizationId = $this->writeContext($request, $contexts);
+        abort_unless($module->organization_id === $organizationId, 403, 'The module scope is not available.');
+
+        return $this->reorder($request, $contexts, Assignment::class,
+            Assignment::query()->where('organization_id', $organizationId)->where('path_module_id', $module->id),
+            'assignment_ids', 'assignments.reordered', 'path_module', $module->id);
+    }
+
+    public function reorderLessons(Request $request, PathModule $module, ActingContext $contexts): JsonResponse
+    {
+        $organizationId = $this->writeContext($request, $contexts);
+        abort_unless($module->organization_id === $organizationId, 403, 'The module scope is not available.');
+
+        return $this->reorder($request, $contexts, Lesson::class,
+            Lesson::query()->where('organization_id', $organizationId)->where('path_module_id', $module->id),
+            'lesson_ids', 'lessons.reordered', 'path_module', $module->id);
+    }
+
+    public function reorderModules(Request $request, LearningPath $learningPath, ActingContext $contexts): JsonResponse
+    {
+        $organizationId = $this->writeContext($request, $contexts);
+        abort_unless($learningPath->organization_id === $organizationId, 403, 'The learning path scope is not available.');
+
+        return $this->reorder($request, $contexts, PathModule::class,
+            PathModule::query()->where('organization_id', $organizationId)->where('learning_path_id', $learningPath->id),
+            'module_ids', 'modules.reordered', 'learning_path', $learningPath->id);
+    }
+
+    private function reorder(Request $request, ActingContext $contexts, string $model, $scope, string $field, string $action, string $subjectType, int $subjectId): JsonResponse
+    {
+        $validated = $request->validate([
+            $field => ['required', 'array', 'min:1'],
+            $field.'.*' => ['integer', 'distinct'],
+        ]);
+        $ids = array_map('intval', $validated[$field]);
+        $currentIds = $scope->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $sortedIds = $ids;
+        $sortedCurrent = $currentIds;
+        sort($sortedIds);
+        sort($sortedCurrent);
+        if ($sortedIds !== $sortedCurrent) {
+            throw ValidationException::withMessages([
+                $field => ['The order must list every item in this scope exactly once. Reload and try again.'],
+            ]);
+        }
+
+        DB::transaction(function () use ($model, $ids) {
+            foreach ($ids as $index => $id) {
+                $model::query()->whereKey($id)->update(['sort_order' => $index + 1]);
+            }
+        });
+
+        AuditLog::record($request->user(), $contexts->current($request), $action, $subjectType, $subjectId, [
+            'ordered_ids' => $ids,
+        ]);
+
+        return response()->json([
+            'order' => collect($ids)->map(fn ($id, $index) => ['id' => $id, 'sort_order' => $index + 1])->values(),
         ]);
     }
 

@@ -353,3 +353,78 @@ it('updates late policy to lock_after_due and lists course learners by course an
     $this->getJson('/api/instructor/learners?learning_path_id=999999')
         ->assertOk()->assertJsonCount(0, 'learners');
 });
+
+it('reorders assignments lessons and chapters by complete id list renumbering from one', function () {
+    $t = makeA1Tenant();
+    $second = $t['module']->assignments()->create([
+        'organization_id' => $t['organization']->id, 'title' => 'Assignment 2',
+        'sort_order' => 7, 'required' => false, 'status' => 'draft',
+    ]);
+    $lesson2 = $t['module']->lessons()->create([
+        'organization_id' => $t['organization']->id, 'title' => 'Lesson 2', 'content' => 'C', 'sort_order' => 9,
+    ]);
+    $module2 = $t['path']->modules()->create([
+        'organization_id' => $t['organization']->id, 'title' => 'Module 2', 'sort_order' => 5,
+    ]);
+    a1ActAs($this, $t['instructor'], $t['organization'], 'instructor');
+
+    $this->putJson("/api/instructor/modules/{$t['module']->id}/assignments/order", [
+        'assignment_ids' => [$second->id, $t['assignment']->id],
+    ])->assertOk()
+        ->assertJsonPath('order.0.id', $second->id)
+        ->assertJsonPath('order.0.sort_order', 1)
+        ->assertJsonPath('order.1.sort_order', 2);
+    expect($second->fresh()->sort_order)->toBe(1)
+        ->and($t['assignment']->fresh()->sort_order)->toBe(2);
+
+    $this->putJson("/api/instructor/modules/{$t['module']->id}/lessons/order", [
+        'lesson_ids' => [$lesson2->id, $t['lesson']->id],
+    ])->assertOk();
+    expect($lesson2->fresh()->sort_order)->toBe(1)
+        ->and($t['lesson']->fresh()->sort_order)->toBe(2);
+
+    $this->putJson("/api/instructor/paths/{$t['path']->id}/modules/order", [
+        'module_ids' => [$module2->id, $t['module']->id],
+    ])->assertOk();
+    expect($module2->fresh()->sort_order)->toBe(1)
+        ->and($t['module']->fresh()->sort_order)->toBe(2);
+});
+
+it('refuses incomplete duplicate and cross organization reorder lists without changes', function () {
+    $t = makeA1Tenant();
+    $other = makeA1Tenant('-other');
+    $second = $t['module']->assignments()->create([
+        'organization_id' => $t['organization']->id, 'title' => 'Assignment 2',
+        'sort_order' => 2, 'required' => false, 'status' => 'draft',
+    ]);
+    a1ActAs($this, $t['instructor'], $t['organization'], 'instructor');
+
+    // Incomplete set and duplicated ids are refused.
+    $this->putJson("/api/instructor/modules/{$t['module']->id}/assignments/order", [
+        'assignment_ids' => [$t['assignment']->id],
+    ])->assertStatus(422);
+    $this->putJson("/api/instructor/modules/{$t['module']->id}/assignments/order", [
+        'assignment_ids' => [$t['assignment']->id, $t['assignment']->id],
+    ])->assertStatus(422);
+    // An assignment from another organization makes the set invalid.
+    $this->putJson("/api/instructor/modules/{$t['module']->id}/assignments/order", [
+        'assignment_ids' => [$t['assignment']->id, $other['assignment']->id],
+    ])->assertStatus(422);
+    // A chapter from another organization is out of scope entirely.
+    $this->putJson("/api/instructor/modules/{$other['module']->id}/assignments/order", [
+        'assignment_ids' => [$other['assignment']->id],
+    ])->assertForbidden();
+    $this->putJson("/api/instructor/paths/{$other['path']->id}/modules/order", [
+        'module_ids' => [$other['module']->id],
+    ])->assertForbidden();
+
+    expect($t['assignment']->fresh()->sort_order)->toBe(1)
+        ->and($second->fresh()->sort_order)->toBe(2);
+
+    // Organization admins stay view-only for ordering too.
+    a1ActAs($this, $t['orgAdmin'], $t['organization'], 'organization_admin');
+    $this->putJson("/api/instructor/modules/{$t['module']->id}/assignments/order", [
+        'assignment_ids' => [$second->id, $t['assignment']->id],
+    ])->assertForbidden();
+    expect($t['assignment']->fresh()->sort_order)->toBe(1);
+});

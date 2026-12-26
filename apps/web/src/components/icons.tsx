@@ -48,3 +48,4 @@ export const LockIcon = base(<><rect x="5" y="11" width="14" height="9" rx="2" /
 export const FileIcon = base(<><path d="M6 2.5h8L19 7.5v14H6z" /><path d="M13.5 2.5v5.5H19" /></>);
 export const BookmarkIcon = base(<path d="M6 3.5h12V21l-6-4.2L6 21z" />);
 export const MessageIcon = base(<path d="M21 12a8 8 0 0 1-8 8H4l2.3-2.9A8 8 0 1 1 21 12z" />);
+export const GripIcon = base(<><circle cx="9" cy="6" r="1.4" fill="currentColor" stroke="none" /><circle cx="15" cy="6" r="1.4" fill="currentColor" stroke="none" /><circle cx="9" cy="12" r="1.4" fill="currentColor" stroke="none" /><circle cx="15" cy="12" r="1.4" fill="currentColor" stroke="none" /><circle cx="9" cy="18" r="1.4" fill="currentColor" stroke="none" /><circle cx="15" cy="18" r="1.4" fill="currentColor" stroke="none" /></>);

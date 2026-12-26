@@ -202,7 +202,16 @@ export type InstructorAssignment = {
   cohorts: Array<{ id: number; name: string }>;
   can_manage?: boolean;
 };
-export type InstructorAssignmentsPayload = { assignments: InstructorAssignment[]; can_manage?: boolean; modules?: Array<{ id: number; title: string; learning_path: { id: number; title: string } }> };
+export type InstructorModuleLesson = { id: number; title: string; sort_order: number; status?: string };
+export type InstructorModule = {
+  id: number;
+  title: string;
+  sort_order?: number;
+  learning_path_id?: number;
+  learning_path: { id: number; title: string };
+  lessons?: InstructorModuleLesson[];
+};
+export type InstructorAssignmentsPayload = { assignments: InstructorAssignment[]; can_manage?: boolean; modules?: InstructorModule[] };
 export type AssignmentInput = {
   path_module_id: number;
   title: string;
@@ -501,6 +510,29 @@ export async function transitionInstructorAssignment(
     method: "POST",
   });
   return data.assignment;
+}
+
+export type OrderEntry = { id: number; sort_order: number };
+
+async function putOrder(url: string, field: string, ids: number[]): Promise<OrderEntry[]> {
+  const data = await request<{ order: OrderEntry[] }>(url, {
+    method: "PUT",
+    body: JSON.stringify({ [field]: ids }),
+  });
+  return Array.isArray(data?.order) ? data.order : ids.map((id, index) => ({ id, sort_order: index + 1 }));
+}
+
+/** Mẫu A ordering: complete ordered id list per scope, server renumbers 1..n. */
+export function reorderModuleAssignments(moduleId: number, assignmentIds: number[]): Promise<OrderEntry[]> {
+  return putOrder(`/api/instructor/modules/${moduleId}/assignments/order`, "assignment_ids", assignmentIds);
+}
+
+export function reorderModuleLessons(moduleId: number, lessonIds: number[]): Promise<OrderEntry[]> {
+  return putOrder(`/api/instructor/modules/${moduleId}/lessons/order`, "lesson_ids", lessonIds);
+}
+
+export function reorderPathModules(pathId: number, moduleIds: number[]): Promise<OrderEntry[]> {
+  return putOrder(`/api/instructor/paths/${pathId}/modules/order`, "module_ids", moduleIds);
 }
 
 export async function deleteInstructorAssignment(id: number): Promise<void> {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
 import { fieldErrorsOf } from "@/lib/api-error";
 import {
   FILE_TYPE_WHITELIST,
@@ -14,17 +14,21 @@ import {
   deleteInstructorAssignment,
   fetchAssignmentLearners,
   fetchInstructorAssignments,
+  reorderModuleAssignments,
+  reorderModuleLessons,
+  reorderPathModules,
   setCohortDeadline,
   transitionInstructorAssignment,
   updateInstructorAssignment,
   type AssignmentInput,
   type AssignmentLearner,
   type InstructorAssignment,
+  type InstructorModule,
   type LatePolicy,
   type SubmissionMode,
 } from "@/lib/learning";
 import { FieldError, Toast, inputErrorRing } from "./feedback";
-import { ClockIcon, FileIcon, PencilIcon, PlusIcon, SearchIcon, UsersIcon } from "./icons";
+import { ClockIcon, FileIcon, GripIcon, PencilIcon, PlusIcon, SearchIcon, UsersIcon } from "./icons";
 import { ConfirmDialog, Select } from "./ui";
 
 const FILE_TYPE_GROUPS: Array<{ labelKey: string; types: string[] }> = [
@@ -354,7 +358,6 @@ type FormState = {
   title: string;
   instructions: string;
   required: boolean;
-  sortOrder: string;
   dueAt: string;
   latePolicy: LatePolicy;
   maxAttempts: string;
@@ -369,7 +372,6 @@ const emptyForm: FormState = {
   title: "",
   instructions: "",
   required: true,
-  sortOrder: "0",
   dueAt: "",
   latePolicy: "allow_late",
   maxAttempts: "",
@@ -383,7 +385,7 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
   const t = useTranslations("learning");
   const tv = useTranslations("validation");
   const [assignments, setAssignments] = useState<InstructorAssignment[] | null>(null);
-  const [payloadModules, setPayloadModules] = useState<Array<{ id: number; title: string; learning_path: { id: number; title: string } }>>([]);
+  const [payloadModules, setPayloadModules] = useState<InstructorModule[]>([]);
   const [payloadCanManage, setPayloadCanManage] = useState<boolean | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [courseId, setCourseId] = useState("");
@@ -417,14 +419,19 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
   }, [load]);
 
   const modules = useMemo(() => {
-    const map = new Map<number, { id: number; label: string }>();
+    const map = new Map<number, InstructorModule & { label: string }>();
     for (const module of payloadModules) {
-      map.set(module.id, { id: module.id, label: `${module.title} · ${module.learning_path.title}` });
+      map.set(module.id, { ...module, label: `${module.title} · ${module.learning_path.title}` });
     }
     for (const assignment of assignments ?? []) {
       if (!map.has(assignment.module.id)) {
         map.set(assignment.module.id, {
           id: assignment.module.id,
+          title: assignment.module.title,
+          sort_order: 0,
+          learning_path_id: assignment.module.learning_path.id,
+          learning_path: assignment.module.learning_path,
+          lessons: [],
           label: `${assignment.module.title} · ${assignment.module.learning_path.title}`,
         });
       }
@@ -438,19 +445,185 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
     return [...map.entries()].map(([id, title]) => ({ id, title }));
   }, [assignments]);
 
+  // Mẫu A: course -> chapter -> lessons/assignments, each scope sorted
+  // by its own sort_order so drag-drop and position picks act in-chapter.
   const grouped = useMemo(() => {
-    const filtered = (assignments ?? []).filter(
-      (assignment) =>
-        (!courseId || String(assignment.module.learning_path.id) === courseId) &&
-        (!status || assignment.status === status),
-    );
-    const map = new Map<string, InstructorAssignment[]>();
-    for (const assignment of filtered) {
-      const key = assignment.module.learning_path.title;
-      map.set(key, [...(map.get(key) ?? []), assignment]);
+    const bySort = <T extends { sort_order?: number; id: number }>(items: T[]) =>
+      [...items].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id);
+    const courseMap = new Map<number, { pathId: number; pathTitle: string; chapters: Array<{ module: (typeof modules)[number]; assignments: InstructorAssignment[]; lessons: NonNullable<InstructorModule["lessons"]> }> }>();
+    for (const module of modules) {
+      const pathId = module.learning_path.id;
+      if (courseId && String(pathId) !== courseId) continue;
+      if (!courseMap.has(pathId)) courseMap.set(pathId, { pathId, pathTitle: module.learning_path.title, chapters: [] });
+      const chapterAssignments = bySort(
+        (assignments ?? []).filter(
+          (assignment) => assignment.path_module_id === module.id && (!status || assignment.status === status),
+        ),
+      );
+      courseMap.get(pathId)!.chapters.push({
+        module,
+        assignments: chapterAssignments,
+        lessons: bySort(module.lessons ?? []),
+      });
     }
-    return [...map.entries()];
-  }, [assignments, courseId, status]);
+    for (const course of courseMap.values()) {
+      course.chapters.sort((a, b) => (a.module.sort_order ?? 0) - (b.module.sort_order ?? 0) || a.module.id - b.module.id);
+    }
+    return [...courseMap.values()].filter((course) => course.chapters.length > 0);
+  }, [assignments, modules, courseId, status]);
+
+  const reorderEnabled = canManage && !status;
+  const [dragItem, setDragItem] = useState<{ kind: "assignment" | "lesson" | "chapter"; scopeId: number; id: number } | null>(null);
+  const [dragOverId, setDragOverId] = useState<number | null>(null);
+  const [reordering, setReordering] = useState(false);
+
+  async function applyAssignmentOrder(moduleId: number, orderedIds: number[]) {
+    const snapshot = assignments;
+    setAssignments((current) =>
+      (current ?? []).map((item) =>
+        item.path_module_id === moduleId ? { ...item, sort_order: orderedIds.indexOf(item.id) + 1 } : item,
+      ),
+    );
+    setReordering(true);
+    try {
+      await reorderModuleAssignments(moduleId, orderedIds);
+      setToast({ title: t("toastReorderSavedTitle"), message: t("toastReorderSavedMessage"), tone: "success" });
+    } catch {
+      setAssignments(snapshot);
+      setToast({ title: t("toastReorderFailedTitle"), message: t("toastReorderFailedMessage"), tone: "error" });
+    } finally {
+      setReordering(false);
+    }
+  }
+
+  async function applyLessonOrder(moduleId: number, orderedIds: number[]) {
+    const snapshot = payloadModules;
+    setPayloadModules((current) =>
+      current.map((module) =>
+        module.id === moduleId
+          ? { ...module, lessons: (module.lessons ?? []).map((lesson) => ({ ...lesson, sort_order: orderedIds.indexOf(lesson.id) + 1 })) }
+          : module,
+      ),
+    );
+    setReordering(true);
+    try {
+      await reorderModuleLessons(moduleId, orderedIds);
+      setToast({ title: t("toastReorderSavedTitle"), message: t("toastLessonReorderSavedMessage"), tone: "success" });
+    } catch {
+      setPayloadModules(snapshot);
+      setToast({ title: t("toastReorderFailedTitle"), message: t("toastReorderFailedMessage"), tone: "error" });
+    } finally {
+      setReordering(false);
+    }
+  }
+
+  async function applyChapterOrder(pathId: number, orderedIds: number[]) {
+    const snapshot = payloadModules;
+    setPayloadModules((current) =>
+      current.map((module) =>
+        module.learning_path.id === pathId ? { ...module, sort_order: orderedIds.indexOf(module.id) + 1 } : module,
+      ),
+    );
+    setReordering(true);
+    try {
+      await reorderPathModules(pathId, orderedIds);
+      setToast({ title: t("toastReorderSavedTitle"), message: t("toastChapterReorderSavedMessage"), tone: "success" });
+    } catch {
+      setPayloadModules(snapshot);
+      setToast({ title: t("toastReorderFailedTitle"), message: t("toastReorderFailedMessage"), tone: "error" });
+    } finally {
+      setReordering(false);
+    }
+  }
+
+  /** Drag = insert at target; position select = swap with the occupant. */
+  function movedIds(ids: number[], fromId: number, toIndex: number): number[] {
+    const next = [...ids];
+    const from = next.indexOf(fromId);
+    if (from < 0 || from === toIndex) return ids;
+    next.splice(from, 1);
+    next.splice(toIndex, 0, fromId);
+    return next;
+  }
+
+  function swappedIds(ids: number[], id: number, toIndex: number): number[] {
+    const next = [...ids];
+    const from = next.indexOf(id);
+    if (from < 0 || from === toIndex) return ids;
+    [next[from], next[toIndex]] = [next[toIndex], next[from]];
+    return next;
+  }
+
+  function positionSelect(
+    items: Array<{ id: number; title: string }>,
+    currentId: number,
+    onSwap: (orderedIds: number[]) => void,
+  ) {
+    const ids = items.map((item) => item.id);
+    const index = ids.indexOf(currentId);
+    return (
+      <label className="inline-flex items-center gap-1.5 text-xs font-bold text-ink/60">
+        {t("positionLabel")}
+        <select
+          value={index}
+          disabled={!reorderEnabled || reordering || items.length < 2}
+          aria-label={`${t("positionLabel")} — ${items[index]?.title ?? ""}`}
+          onChange={(event) => onSwap(swappedIds(ids, currentId, Number(event.target.value)))}
+          className="max-w-56 cursor-pointer rounded-full border border-navy/15 bg-white px-2.5 py-1.5 text-xs font-semibold text-navy outline-none focus:border-navy/50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {items.map((item, itemIndex) => (
+            <option key={item.id} value={itemIndex}>
+              {t("positionOccupied", { position: itemIndex + 1, title: item.title })}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+
+  function dragHandle(kind: "assignment" | "lesson" | "chapter", scopeId: number, id: number, title: string) {
+    if (!reorderEnabled) return null;
+    return (
+      <span
+        draggable={!reordering}
+        role="button"
+        aria-label={`${t("dragToReorder")}: ${title}`}
+        title={t("dragToReorder")}
+        onDragStart={(event) => {
+          setDragItem({ kind, scopeId, id });
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", String(id));
+        }}
+        onDragEnd={() => {
+          setDragItem(null);
+          setDragOverId(null);
+        }}
+        className="inline-flex h-9 w-7 shrink-0 cursor-grab items-center justify-center rounded-lg text-ink/40 hover:bg-navy/5 hover:text-navy active:cursor-grabbing"
+      >
+        <GripIcon className="h-5 w-5" />
+      </span>
+    );
+  }
+
+  function dropProps(kind: "assignment" | "lesson" | "chapter", scopeId: number, targetIndex: number, ids: number[], onMove: (orderedIds: number[]) => void) {
+    return {
+      onDragOver: (event: DragEvent) => {
+        if (dragItem?.kind === kind && dragItem.scopeId === scopeId) {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+          setDragOverId(ids[targetIndex]);
+        }
+      },
+      onDrop: (event: DragEvent) => {
+        event.preventDefault();
+        setDragOverId(null);
+        if (dragItem?.kind === kind && dragItem.scopeId === scopeId && dragItem.id !== ids[targetIndex]) {
+          onMove(movedIds(ids, dragItem.id, targetIndex));
+        }
+        setDragItem(null);
+      },
+    };
+  }
 
   function replaceAssignment(updated: InstructorAssignment) {
     setAssignments((current) => (current ?? []).map((item) => (item.id === updated.id ? updated : item)));
@@ -468,7 +641,6 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
       title: assignment.title,
       instructions: assignment.instructions ?? "",
       required: assignment.required,
-      sortOrder: String(assignment.sort_order),
       dueAt: toLocalInputValue(assignment.due_at),
       latePolicy: assignment.late_policy,
       maxAttempts: assignment.max_attempts === null ? "" : String(assignment.max_attempts),
@@ -487,7 +659,6 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
     if (!form.title.trim()) errors.title = tv("enterAssignmentTitle");
     else if (form.title.trim().length > 255) errors.title = tv("assignmentTitleTooLong");
     if (form.instructions.length > 5000) errors.instructions = tv("assignmentInstructionsTooLong");
-    if (!/^\d+$/.test(form.sortOrder.trim())) errors.sort_order = tv("assignmentSortOrderInvalid");
     if (form.dueAt && Number.isNaN(new Date(form.dueAt).getTime())) errors.due_at = tv("assignmentDueAtInvalid");
     if (form.maxAttempts.trim() && !/^[1-9]\d*$/.test(form.maxAttempts.trim())) {
       errors.max_attempts = tv("assignmentMaxAttemptsInvalid");
@@ -521,7 +692,12 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
       title: form.title.trim(),
       instructions: form.instructions.trim() || null,
       required: form.required,
-      sort_order: Number(form.sortOrder),
+      // Position is managed by drag-drop / position picker in the chapter
+      // list; a new assignment appends at the end of its chapter.
+      sort_order:
+        formTarget === "new"
+          ? Math.max(0, ...(assignments ?? []).filter((item) => item.path_module_id === Number(form.pathModuleId)).map((item) => item.sort_order)) + 1
+          : (formTarget?.sort_order ?? 0),
       due_at: form.dueAt ? new Date(form.dueAt).toISOString() : null,
       late_policy: form.latePolicy,
       max_attempts: form.maxAttempts.trim() ? Number(form.maxAttempts) : null,
@@ -548,7 +724,6 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
       if (fields.path_module_id) mapped.path_module_id = tv("chooseAssignmentModule");
       if (fields.title) mapped.title = form.title.trim() ? tv("assignmentTitleTooLong") : tv("enterAssignmentTitle");
       if (fields.instructions) mapped.instructions = tv("assignmentInstructionsTooLong");
-      if (fields.sort_order) mapped.sort_order = tv("assignmentSortOrderInvalid");
       if (fields.due_at) mapped.due_at = tv("assignmentDueAtInvalid");
       if (fields.max_attempts) mapped.max_attempts = tv("assignmentMaxAttemptsInvalid");
       if (fields.late_policy) mapped.late_policy = tv("assignmentLatePolicyInvalid");
@@ -692,22 +867,6 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
               />
             </div>
             <FieldError id="assignment-late-policy-error" message={fieldErrors.late_policy} />
-          </div>
-          <div>
-            <label htmlFor="assignment-sort-order" className="text-sm font-semibold text-ink">{t("fieldSortOrder")}</label>
-            <input
-              id="assignment-sort-order"
-              inputMode="numeric"
-              value={form.sortOrder}
-              onChange={(event) => {
-                setForm((current) => ({ ...current, sortOrder: event.target.value }));
-                setFieldErrors((current) => ({ ...current, sort_order: null }));
-              }}
-              aria-invalid={Boolean(fieldErrors.sort_order)}
-              aria-describedby="assignment-sort-order-error"
-              className={inputClass("sort_order")}
-            />
-            <FieldError id="assignment-sort-order-error" message={fieldErrors.sort_order} />
           </div>
           <div>
             <label htmlFor="assignment-max-attempts" className="text-sm font-semibold text-ink">{t("fieldMaxAttempts")}</label>
@@ -963,16 +1122,68 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
       ) : grouped.length === 0 ? (
         <p className="mt-5 rounded-3xl bg-white px-5 py-6 text-center text-sm font-medium text-ink/65">{t("assignmentsEmpty")}</p>
       ) : (
-        grouped.map(([courseTitle, items]) => (
-          <div key={courseTitle} className="mt-6">
-            <h3 className="text-sm font-bold uppercase tracking-wide text-ink/50">{courseTitle}</h3>
-            <div className="mt-3 space-y-3">
-              {items.map((assignment) => {
+        grouped.map((course) => (
+          <div key={course.pathId} className="mt-6">
+            <h3 className="text-sm font-bold uppercase tracking-wide text-ink/50">{course.pathTitle}</h3>
+            {status ? <p className="mt-2 text-sm text-ink/60">{t("reorderDisabledFiltered")}</p> : null}
+            <div className="mt-3 space-y-4">
+              {course.chapters.map((chapter, chapterIndex) => (
+                <section
+                  key={chapter.module.id}
+                  {...dropProps("chapter", course.pathId, chapterIndex, course.chapters.map((item) => item.module.id), (ids) => applyChapterOrder(course.pathId, ids))}
+                  className={`rounded-3xl bg-white p-5 ${dragItem?.kind === "chapter" && dragItem.id === chapter.module.id ? "opacity-50" : ""} ${dragOverId === chapter.module.id && dragItem?.kind === "chapter" && dragItem.id !== chapter.module.id ? "outline-2 outline-dashed outline-navy/50" : ""}`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    {dragHandle("chapter", course.pathId, chapter.module.id, chapter.module.title)}
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-navy text-sm font-extrabold text-white">
+                      {chapterIndex + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="font-bold text-ink">{chapter.module.title}</h4>
+                      <p className="text-xs text-ink/55">{t("chapterAssignmentsHint")}</p>
+                    </div>
+                    {positionSelect(course.chapters.map((item) => item.module), chapter.module.id, (ids) => applyChapterOrder(course.pathId, ids))}
+                  </div>
+
+                  <h5 className="mt-5 text-xs font-bold uppercase tracking-wide text-ink/45">{t("chapterLessons")}</h5>
+                  {chapter.lessons.length === 0 ? (
+                    <p className="mt-2 rounded-2xl bg-mist px-4 py-3 text-sm text-ink/60">{t("chapterEmptyLessons")}</p>
+                  ) : (
+                    <div className="mt-2 space-y-2">
+                      {chapter.lessons.map((lesson, lessonIndex) => (
+                        <div
+                          key={lesson.id}
+                          {...dropProps("lesson", chapter.module.id, lessonIndex, chapter.lessons.map((item) => item.id), (ids) => applyLessonOrder(chapter.module.id, ids))}
+                          className={`flex flex-wrap items-center gap-2 rounded-2xl bg-mist px-3 py-2 ${dragItem?.kind === "lesson" && dragItem.id === lesson.id ? "opacity-50" : ""} ${dragOverId === lesson.id && dragItem?.kind === "lesson" && dragItem.id !== lesson.id ? "outline-2 outline-dashed outline-navy/50" : ""}`}
+                        >
+                          {dragHandle("lesson", chapter.module.id, lesson.id, lesson.title)}
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-navy text-xs font-extrabold text-white">{lessonIndex + 1}</span>
+                          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{lesson.title}</span>
+                          {positionSelect(chapter.lessons, lesson.id, (ids) => applyLessonOrder(chapter.module.id, ids))}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <h5 className="mt-5 text-xs font-bold uppercase tracking-wide text-ink/45">{t("chapterAssignments")}</h5>
+                  {chapter.assignments.length === 0 ? (
+                    <p className="mt-2 rounded-2xl bg-mist px-4 py-3 text-sm text-ink/60">{t("chapterEmptyAssignments")}</p>
+                  ) : (
+                    <div className="mt-2 space-y-3">
+              {chapter.assignments.map((assignment, assignmentIndex) => {
                 const manage = assignment.can_manage ?? canManage;
                 return (
-                  <article key={assignment.id} className="rounded-3xl bg-white p-5">
+                  <article
+                      key={assignment.id}
+                      {...dropProps("assignment", chapter.module.id, assignmentIndex, chapter.assignments.map((item) => item.id), (ids) => applyAssignmentOrder(chapter.module.id, ids))}
+                      className={`rounded-3xl bg-mist p-5 ${dragItem?.kind === "assignment" && dragItem.id === assignment.id ? "opacity-50" : ""} ${dragOverId === assignment.id && dragItem?.id !== assignment.id ? "outline-2 outline-dashed outline-navy/50" : ""}`}
+                    >
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
+                      {dragHandle("assignment", chapter.module.id, assignment.id, assignment.title)}
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-navy text-sm font-extrabold text-white" aria-label={t("positionCurrent", { position: assignmentIndex + 1 })}>
+                        {assignmentIndex + 1}
+                      </span>
+                      <div className="min-w-0 flex-1">
                         <p className="flex flex-wrap items-center gap-2">
                           <span className="font-bold text-ink">{assignment.title}</span>
                           <AssignmentStatusBadge status={assignment.status} />
@@ -1019,6 +1230,7 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
                           <p className="mt-2 line-clamp-2 text-sm leading-6 text-ink/70">{assignment.instructions}</p>
                         ) : null}
                       </div>
+                      {positionSelect(chapter.assignments, assignment.id, (ids) => applyAssignmentOrder(chapter.module.id, ids))}
                     </div>
                     <div className="mt-4 flex flex-wrap gap-2">
                       <button
@@ -1084,7 +1296,11 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
                     {learnersFor === assignment.id ? <AssignmentLearnersPanel assignment={assignment} /> : null}
                   </article>
                 );
-              })}
+                      })}
+                    </div>
+                  )}
+                </section>
+              ))}
             </div>
           </div>
         ))
