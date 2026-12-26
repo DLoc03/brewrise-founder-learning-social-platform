@@ -141,15 +141,37 @@ export type Submission = {
   submitted_at?: string;
   is_late?: boolean;
   applied_due_at?: string | null;
-  assignment?: { id: number; title: string; module?: { id: number; title: string; learning_path_id: number } };
+  assignment?: {
+    id: number;
+    title: string;
+    /** Present on grading-queue rows. */
+    instructions?: string | null;
+    required?: boolean;
+    status?: AssignmentStatus;
+    due_at?: string | null;
+    late_policy?: LatePolicy;
+    max_attempts?: number | null;
+    submission_modes?: SubmissionMode[] | null;
+    allowed_file_types?: string[] | null;
+    max_file_size_mb?: number | null;
+    max_files?: number | null;
+    module?: { id: number; title: string; learning_path_id: number; learning_path?: { id: number; title: string } };
+  };
   user?: { id: number; name: string; email: string };
   enrollment?: { id: number; cohort?: { id: number; name: string; learning_path_id: number; learning_path?: { id: number; title: string } } };
-  reviews?: Array<{ id: number; decision: string; feedback: string | null; instructor?: { id: number; name: string } }>;
+  reviews?: Array<{ id: number; decision: string; feedback: string | null; created_at?: string; instructor?: { id: number; name: string } }>;
+  /** Grading queue: every attempt for this learner+assignment, oldest first, each with reviews. */
+  attempt_history?: Submission[];
+  attempts_used?: number;
+  /** False for organization admins viewing the queue. */
+  can_grade?: boolean;
 };
 export type GradingQueue = {
   submissions: Submission[];
   counts: { pending: number; approved: number; revision_requested: number; all: number };
   courses: Array<{ id: number; title: string; modules?: Array<{ id: number; title: string; assignments?: Array<{ id: number; title: string }> }> }>;
+  can_manage?: boolean;
+  acting_role?: "instructor" | "organization_admin";
 };
 export type GradingFilters = { status: string; courseId?: string; assignmentId?: string; search?: string };
 /** A2 autosaved draft; never counts as an attempt, never graded. */
@@ -200,8 +222,39 @@ export type InstructorAssignment = {
   submissions_count: number;
   cohort_deadlines: Array<{ id: number; cohort_id: number; due_at: string | null; cohort: { id: number; name: string } }>;
   cohorts: Array<{ id: number; name: string; learning_path_id?: number; status?: string; override_due_at?: string | null; applied_due_at?: string | null }>;
+  learners_total?: number;
   learners_submitted_count?: number;
   learners_not_submitted_count?: number;
+  /** Distinct-learner outcome counts (latest attempt unless noted). */
+  approved_learners_count?: number;
+  pending_learners_count?: number;
+  revision_requested_learners_count?: number;
+  counts?: {
+    submissions: number;
+    learners_total: number;
+    learners_submitted: number;
+    learners_not_submitted: number;
+    approved_learners: number;
+    pending_learners: number;
+    revision_requested_learners: number;
+    /** Gradeable-scope pending count; null for organization admins. */
+    pending: number | null;
+  };
+  /** Default deadline; per-class applied deadlines live in cohorts[]. */
+  applied_due_at?: string | null;
+  earliest_cohort_due_at?: string | null;
+  next_cohort_due_at?: string | null;
+  /** Applied deadline for this class, present on the class-detail payload. */
+  class_applied_due_at?: string | null;
+  /** Class-scoped counts, present on the class-detail payload. */
+  class_counts?: {
+    learners_total: number;
+    learners_submitted: number;
+    learners_not_submitted: number;
+    pending_learners: number;
+    approved_learners: number;
+    revision_requested_learners: number;
+  };
   has_submissions?: boolean;
   /** Latest-attempt pending count in gradeable scope; null when viewer cannot grade. */
   pending_count?: number | null;
@@ -244,11 +297,18 @@ export type CourseLearner = {
   assignments_approved: number;
   assignments_total: number;
   completed: boolean;
+  enrolled_at?: string | null;
+  days_enrolled?: number | null;
+  last_activity_at?: string | null;
+  is_slow?: boolean;
+  slow_reasons?: SlowReason[];
+  overdue_assignments?: OverdueAssignment[];
+  pending_submissions_count?: number;
 };
 export type CourseLearnersPayload = {
   courses: Array<{ id: number; title: string; cohorts: Array<{ id: number; name: string; status: string }> }>;
   learners: CourseLearner[];
-  counts: { total: number; active: number; completed: number };
+  counts: { total: number; active: number; completed: number; slow?: number };
 };
 export type AssignmentLearner = {
   enrollment_id: number;
@@ -263,6 +323,225 @@ export type AssignmentLearner = {
   can_grade?: boolean;
   latest_submission_id?: number | null;
   applied_due_at?: string | null;
+};
+
+/**
+ * Teaching-space read models (instructor Steps 2-6). Course = learning
+ * path, class = cohort. Organization admins read everything with
+ * can_manage=false; pending-review counts are gradeable-scope for
+ * instructors and organization-wide for admins.
+ *
+ * Slow learner (server-computed): not completed AND (overdue required
+ * published assignment not approved OR enrolled >= 14 days with exact
+ * progress < 50% and no lesson/submission activity in 14 days).
+ */
+export type SlowReason = "overdue_assignment" | "inactive_low_progress";
+export type OverdueAssignment = { id: number; title: string; applied_due_at: string | null };
+export type InstructorLearner = {
+  enrollment_id: number;
+  user: { id: number; name: string; email: string };
+  course: { id: number; title: string | null };
+  cohort: { id: number; name: string };
+  class: { id: number; name: string };
+  enrollment_status: string;
+  enrolled_at: string | null;
+  days_enrolled: number | null;
+  last_activity_at: string | null;
+  progress_percent: number;
+  lessons_completed: number;
+  lessons_total: number;
+  assignments_approved: number;
+  assignments_total: number;
+  completed: boolean;
+  is_slow: boolean;
+  slow_reasons: SlowReason[];
+  overdue_assignments: OverdueAssignment[];
+  submissions_count: number;
+  pending_submissions_count: number;
+};
+export type InstructorCourseCounts = {
+  modules: number;
+  lessons: number;
+  assignments: number;
+  published_assignments: number;
+  draft_assignments: number;
+  archived_assignments: number;
+  classes: number;
+  learners: number;
+  active_learners: number;
+  completed_learners: number;
+  slow_learners: number;
+  pending_reviews: number;
+};
+export type InstructorCourse = {
+  id: number;
+  organization_id: number;
+  title: string;
+  slug: string;
+  summary: string | null;
+  goal: string | null;
+  attainable_gate: string | null;
+  status: string;
+  visibility: string;
+  counts: InstructorCourseCounts;
+  modules_count: number;
+  lessons_count: number;
+  assignments_count: number;
+  classes_count: number;
+  learners_count: number;
+  completed_learners_count: number;
+  slow_learners_count: number;
+  pending_reviews_count: number;
+  average_progress_percent: number;
+  /** Present on course detail only. */
+  modules?: Array<{
+    id: number;
+    title: string;
+    summary: string | null;
+    sort_order: number;
+    lessons: Array<{ id: number; title: string; sort_order: number; status?: string }>;
+    assignments: InstructorAssignment[];
+  }>;
+};
+export type InstructorClassCounts = {
+  learners: number;
+  active_learners: number;
+  completed_learners: number;
+  slow_learners: number;
+  /** Null when the instructor does not teach this class. */
+  pending_reviews: number | null;
+};
+export type InstructorClass = {
+  id: number;
+  organization_id: number;
+  learning_path_id: number;
+  course_id: number;
+  course: { id: number; title: string | null };
+  name: string;
+  slug: string;
+  status: string;
+  starts_at: string | null;
+  ends_at: string | null;
+  capacity: number | null;
+  instructors: Array<{ id: number; user: { id: number; name: string | null } }>;
+  teaches: boolean;
+  can_grade: boolean;
+  counts: InstructorClassCounts;
+  learners_count: number;
+  active_learners_count: number;
+  completed_learners_count: number;
+  slow_learners_count: number;
+  pending_reviews_count: number | null;
+  average_progress_percent: number;
+};
+export type InstructorTodo = {
+  counts: {
+    pending_reviews: number;
+    overdue_assignments: number;
+    upcoming_deadlines: number;
+    slow_learners: number;
+    draft_assignments: number;
+  };
+  pending_reviews: Array<{
+    submission_id: number;
+    assignment_id: number;
+    assignment_title: string | null;
+    course: { id: number | null; title: string | null };
+    class: { id: number | null; name: string | null };
+    cohort: { id: number | null; name: string | null };
+    learner: { id: number; name: string; email: string } | null;
+    enrollment_id: number;
+    version: number;
+    submitted_at: string | null;
+    is_late: boolean;
+    applied_due_at: string | null;
+    can_grade: boolean;
+  }>;
+  overdue_assignments: InstructorDeadlineRow[];
+  /** Applied deadlines within the next 14 days. */
+  upcoming_deadlines: InstructorDeadlineRow[];
+  slow_learners: InstructorLearner[];
+  draft_assignments: Array<{
+    assignment_id: number;
+    title: string;
+    course: { id: number | null; title: string | null };
+    module: { id: number; title: string | null };
+    updated_at: string | null;
+  }>;
+  can_manage?: boolean;
+  acting_role?: "instructor" | "organization_admin";
+};
+export type InstructorDeadlineRow = {
+  assignment_id: number;
+  title: string;
+  required: boolean;
+  course: { id: number | null; title: string | null };
+  class: { id: number; name: string };
+  cohort: { id: number; name: string };
+  applied_due_at: string;
+  learners_total: number;
+  learners_submitted: number;
+  learners_approved: number;
+  learners_not_approved: number;
+};
+export type InstructorOverviewCounts = {
+  courses: number;
+  classes: number;
+  learners: number;
+  active_learners: number;
+  completed_learners: number;
+  slow_learners: number;
+  pending_reviews: number;
+  overdue_assignments: number;
+  upcoming_deadlines: number;
+  draft_assignments: number;
+  assignments: number;
+  published_assignments: number;
+  archived_assignments: number;
+};
+export type InstructorOverview = {
+  overview: InstructorOverviewCounts;
+  counts: InstructorOverviewCounts;
+  courses: InstructorCourse[];
+  classes: InstructorClass[];
+  /** Capped at 20; counts.slow_learners is the full total. */
+  slow_learners: InstructorLearner[];
+  /** Lists capped at 20; todo.counts are full totals. */
+  todo: InstructorTodo;
+  can_manage: boolean;
+  acting_role: "instructor" | "organization_admin";
+};
+export type InstructorCoursesPayload = {
+  courses: InstructorCourse[];
+  counts: { total: number };
+  can_manage: boolean;
+  acting_role: "instructor" | "organization_admin";
+};
+export type InstructorCourseDetail = {
+  course: InstructorCourse;
+  classes: InstructorClass[];
+  learners: InstructorLearner[];
+  slow_learners: InstructorLearner[];
+  counts: InstructorCourseCounts;
+  can_manage: boolean;
+  acting_role: "instructor" | "organization_admin";
+};
+export type InstructorClassesPayload = {
+  classes: InstructorClass[];
+  courses: Array<{ id: number; title: string }>;
+  counts: { total: number; learners: number; slow_learners: number };
+  can_manage: boolean;
+  acting_role: "instructor" | "organization_admin";
+};
+export type InstructorClassDetail = {
+  class: InstructorClass;
+  course: { id: number; title: string | null; slug: string | null; status: string | null };
+  learners: InstructorLearner[];
+  slow_learners: InstructorLearner[];
+  assignments: InstructorAssignment[];
+  counts: InstructorClassCounts;
+  can_manage: boolean;
+  acting_role: "instructor" | "organization_admin";
 };
 
 function csrfToken(): string {
@@ -604,4 +883,42 @@ export async function fetchCourseLearners(
     learners: Array.isArray(data?.learners) ? data.learners : [],
     counts: data?.counts ?? { total: 0, active: 0, completed: 0 },
   };
+}
+
+export async function fetchInstructorOverview(): Promise<InstructorOverview> {
+  return request<InstructorOverview>("/api/instructor/overview");
+}
+
+/** Full todo lists; the overview payload carries a capped preview. */
+export async function fetchInstructorTodo(): Promise<InstructorTodo> {
+  return request<InstructorTodo>("/api/instructor/todo");
+}
+
+export async function fetchInstructorCourses(): Promise<InstructorCoursesPayload> {
+  const data = await request<InstructorCoursesPayload>("/api/instructor/courses");
+  return { ...data, courses: Array.isArray(data?.courses) ? data.courses : [] };
+}
+
+export async function fetchInstructorCourse(id: number): Promise<InstructorCourseDetail> {
+  return request<InstructorCourseDetail>(`/api/instructor/courses/${id}`);
+}
+
+export async function fetchInstructorClasses(
+  filters: { courseId?: string; search?: string; status?: string } = {},
+): Promise<InstructorClassesPayload> {
+  const params = new URLSearchParams();
+  if (filters.courseId) params.set("course_id", filters.courseId);
+  if (filters.search) params.set("search", filters.search);
+  if (filters.status) params.set("status", filters.status);
+  const query = params.toString();
+  const data = await request<InstructorClassesPayload>(`/api/instructor/classes${query ? `?${query}` : ""}`);
+  return {
+    ...data,
+    classes: Array.isArray(data?.classes) ? data.classes : [],
+    courses: Array.isArray(data?.courses) ? data.courses : [],
+  };
+}
+
+export async function fetchInstructorClass(id: number): Promise<InstructorClassDetail> {
+  return request<InstructorClassDetail>(`/api/instructor/classes/${id}`);
 }

@@ -347,11 +347,15 @@ class LearningController extends Controller
     /**
      * Global grading queue: one row per current submission across every
      * course the instructor teaches in the acting organization.
+     * Organization admins may view the whole organization's queue
+     * (can_grade=false); reviewing stays instructor-only.
      * Tabs: pending (submitted) / approved / revision_requested / all.
+     * Each row carries the assignment instructions and the full attempt
+     * history (every version with its reviews) for that learner.
      */
     public function instructorQueue(Request $request, ActingContext $contexts): JsonResponse
     {
-        $organizationId = $this->instructorOrganizationId($request, $contexts);
+        [$organizationId, $role] = $this->instructorReadContext($request, $contexts);
         $filters = $request->validate([
             'status' => ['nullable', 'in:pending,approved,revision_requested,all'],
             'course_id' => ['nullable', 'integer'],
@@ -362,7 +366,8 @@ class LearningController extends Controller
 
         $base = Submission::query()
             ->where('submissions.organization_id', $organizationId)
-            ->whereHas('enrollment.cohort.instructors', fn ($query) => $query->where('user_id', $request->user()->id))
+            ->when($role === 'instructor', fn ($query) => $query
+                ->whereHas('enrollment.cohort.instructors', fn ($inner) => $inner->where('user_id', $request->user()->id)))
             // Current attempt only: no newer version for the same enrollment+assignment.
             ->whereNotExists(function ($query) {
                 $query->selectRaw('1')->from('submissions as newer')
@@ -396,8 +401,9 @@ class LearningController extends Controller
         $submissions = $query
             ->with([
                 // Submission rows carry is_late/applied_due_at columns.
-                'assignment:id,title,path_module_id,status,due_at,late_policy,required,submission_modes,allowed_file_types,max_file_size_mb,max_files',
+                'assignment:id,title,instructions,path_module_id,status,due_at,late_policy,required,max_attempts,submission_modes,allowed_file_types,max_file_size_mb,max_files',
                 'assignment.module:id,title,learning_path_id',
+                'assignment.module.learningPath:id,title',
                 'user:id,name,email',
                 'enrollment.cohort:id,name,learning_path_id',
                 'enrollment.cohort.learningPath:id,title',
@@ -415,15 +421,41 @@ class LearningController extends Controller
             }
         }
 
-        // Filter options scoped to what this instructor teaches.
+        // Full attempt history per row: every version for the same
+        // enrollment+assignment, oldest first, each with its reviews,
+        // attachments and links (the current attempt is included).
+        $history = Submission::query()
+            ->where('organization_id', $organizationId)
+            ->whereIn('enrollment_id', $submissions->pluck('enrollment_id')->unique())
+            ->whereIn('assignment_id', $submissions->pluck('assignment_id')->unique())
+            ->with(['reviews.instructor:id,name', 'attachments', 'links'])
+            ->orderBy('version')->orderBy('id')
+            ->get()
+            ->groupBy(fn (Submission $attempt) => $attempt->enrollment_id.':'.$attempt->assignment_id);
+        foreach ($submissions as $queueSubmission) {
+            $attempts = $history[$queueSubmission->enrollment_id.':'.$queueSubmission->assignment_id] ?? collect();
+            $queueSubmission->setAttribute('attempt_history', $attempts->values());
+            $queueSubmission->setAttribute('attempts_used', $attempts->count());
+            $queueSubmission->setAttribute('can_grade', $role === 'instructor');
+        }
+
+        // Filter options scoped to what this instructor teaches;
+        // organization admins see every course in the organization.
         $courses = LearningPath::query()
             ->where('organization_id', $organizationId)
-            ->whereHas('cohorts.instructors', fn ($q) => $q->where('user_id', $request->user()->id))
+            ->when($role === 'instructor', fn ($query) => $query
+                ->whereHas('cohorts.instructors', fn ($q) => $q->where('user_id', $request->user()->id)))
             ->with('modules.assignments:id,path_module_id,title')
             ->orderBy('title')
             ->get(['id', 'title']);
 
-        return response()->json(['submissions' => $submissions, 'counts' => $counts, 'courses' => $courses]);
+        return response()->json([
+            'submissions' => $submissions,
+            'counts' => $counts,
+            'courses' => $courses,
+            'can_manage' => $role === 'instructor',
+            'acting_role' => $role,
+        ]);
     }
 
     public function reviewSubmission(Request $request, Submission $submission, ActingContext $contexts, LearningProgress $progress): JsonResponse
@@ -640,6 +672,31 @@ class LearningController extends Controller
     {
         return $lesson->organization_id === $enrollment->organization_id
             && $lesson->module?->learning_path_id === $enrollment->cohort->learning_path_id;
+    }
+
+    /**
+     * Queue reads allow instructor or organization_admin acting context
+     * of the organization (admins view-only); writes use
+     * instructorOrganizationId below.
+     *
+     * @return array{0: int, 1: string} organization id and membership role
+     */
+    private function instructorReadContext(Request $request, ActingContext $contexts): array
+    {
+        $context = $contexts->current($request);
+        $organizationId = (int) ($context['organization_id'] ?? 0);
+        $role = $context['membership_role'] ?? null;
+        $allowed = ($context['type'] ?? null) === 'organization'
+            && in_array($role, ['instructor', 'organization_admin'], true)
+            && $organizationId > 0
+            && $request->user()->organizationMemberships()
+                ->where('organization_id', $organizationId)
+                ->where('membership_role', $role)
+                ->where('status', 'active')
+                ->exists();
+        abort_unless($allowed, 403, 'The instructor or organization admin context is required.');
+
+        return [$organizationId, $role];
     }
 
     /** Instructor actions require the matching organization acting context. */

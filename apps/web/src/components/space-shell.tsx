@@ -12,12 +12,15 @@ import {
   type UserSnapshot,
 } from "@/lib/auth";
 import { directEntry, needsOrganizationPicker, organizationPickerHref, roleGroups } from "@/lib/role-groups";
+import { fetchInstructorOverview } from "@/lib/learning";
 import {
+  PENDING_REVIEWS_EVENT,
   TEACHING_SECTIONS,
   TEACHING_SECTION_EVENT,
   isTeachingSection,
   selectTeachingSection,
   teachingSectionFromLocation,
+  teachingSectionHref,
   type TeachingSection,
 } from "@/lib/space-sections";
 import { AccountMenu } from "./account-menu";
@@ -48,19 +51,15 @@ function spaceRoleFromPath(pathname: string): RoleKey {
   return segment && isRoleKey(segment) ? segment : "personal";
 }
 
+// Flat instructor sidebar (Bước 5), in this order, no groups:
+// Tổng quan / Chấm bài (pending badge) / Lớp học / Bài tập / Khóa học.
 const TEACHING_SECTION_ICONS: Record<TeachingSection, ReactNode> = {
-  overview: <ChartIcon className="h-4.5 w-4.5 shrink-0" />,
-  courses: <BookIcon className="h-4.5 w-4.5 shrink-0" />,
-  assignments: <FileIcon className="h-4.5 w-4.5 shrink-0" />,
-  queue: <GraduationIcon className="h-4.5 w-4.5 shrink-0" />,
-  learners: <UsersIcon className="h-4.5 w-4.5 shrink-0" />,
+  overview: <ChartIcon className="h-5 w-5 shrink-0" />,
+  queue: <GraduationIcon className="h-5 w-5 shrink-0" />,
+  classes: <UsersIcon className="h-5 w-5 shrink-0" />,
+  assignments: <FileIcon className="h-5 w-5 shrink-0" />,
+  courses: <BookIcon className="h-5 w-5 shrink-0" />,
 };
-
-const TEACHING_GROUPS: Array<{ key: string; labelKey: string; icon: ReactNode; sections: TeachingSection[] }> = [
-  { key: "operate", labelKey: "workspaceGroupOperate", icon: <ChartIcon className="h-5 w-5 shrink-0" />, sections: ["overview", "courses"] },
-  { key: "teaching-work", labelKey: "workspaceGroupTeachingWork", icon: <GraduationIcon className="h-5 w-5 shrink-0" />, sections: ["assignments", "queue"] },
-  { key: "people", labelKey: "workspaceGroupPeople", icon: <UsersIcon className="h-5 w-5 shrink-0" />, sections: ["learners"] },
-];
 
 /**
  * Protected layout (docs/UI_GUIDELINES.md, Layout layers): role-only
@@ -70,9 +69,11 @@ const TEACHING_GROUPS: Array<{ key: string; labelKey: string; icon: ReactNode; s
  * content floats in the middle. Exactly ONE sidebar, sticky inside
  * the container so navigation never drifts away; grouped menus open
  * as flyout panels to the right on hover/click instead of expanding
- * downward and pushing content. Groups hold the role spaces and, for
- * the teaching/organization space, its sections (Overview, My
- * courses, Assignments, Grading queue, Learners). On mobile the
+ * downward and pushing content. The flyout holds the role spaces
+ * (Không gian của tôi); the teaching/organization sections are a
+ * flat list under it — Tổng quan, Chấm bài with a pending badge,
+ * Lớp học, Bài tập, Khóa học — with no groups and no Chuyển vai trò
+ * entry (role switching lives in the avatar menu only). On mobile the
  * sidebar becomes a horizontal scrolling menu row. No second inner
  * sidebar and no title topbar repeating what the sidebar already
  * names; the slim top strip carries only language + account actions.
@@ -107,6 +108,7 @@ export function SpaceShell({
   const [busy, setBusy] = useState(false);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [section, setSection] = useState<TeachingSection>("overview");
+  const [pendingReviews, setPendingReviews] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -139,6 +141,30 @@ export function SpaceShell({
     return () => {
       window.removeEventListener(TEACHING_SECTION_EVENT, onSection);
       window.removeEventListener("popstate", onPop);
+    };
+  }, [pathname]);
+
+  // Pending-grading badge on Chấm bài; re-read after each review.
+  useEffect(() => {
+    if (!/^\/me\/(instructor|organization_admin)(\/|$)/.test(pathname)) {
+      setPendingReviews(null);
+      return;
+    }
+    let cancelled = false;
+    const refresh = () => {
+      fetchInstructorOverview()
+        .then((data) => {
+          if (!cancelled) setPendingReviews(data.counts?.pending_reviews ?? data.todo?.counts?.pending_reviews ?? null);
+        })
+        .catch(() => {
+          if (!cancelled) setPendingReviews(null);
+        });
+    };
+    refresh();
+    window.addEventListener(PENDING_REVIEWS_EVENT, refresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(PENDING_REVIEWS_EVENT, refresh);
     };
   }, [pathname]);
 
@@ -292,11 +318,20 @@ export function SpaceShell({
 
   const teachingSectionLabel: Record<TeachingSection, string> = {
     overview: learning("workspaceTabOverview"),
-    courses: learning("workspaceTabCourses"),
-    assignments: learning("workspaceTabAssignments"),
     queue: learning("workspaceTabQueue"),
-    learners: learning("workspaceTabLearners"),
+    classes: learning("workspaceTabClasses"),
+    assignments: learning("workspaceTabAssignments"),
+    courses: learning("workspaceTabCourses"),
   };
+
+  // Classes is its own route; other sections swap in place on the
+  // workspace page and navigate back to it from any sub-route.
+  function goTeachingSection(item: TeachingSection) {
+    setOpenGroup(null);
+    const href = teachingSectionHref(item, pathname);
+    if (href) router.push(href);
+    else selectTeachingSection(item);
+  }
 
   // Quick search is scoped to this private role space only: no other
   // roles, platform pages, switcher, or back links leak into it.
@@ -305,7 +340,7 @@ export function SpaceShell({
         label: teachingSectionLabel[item],
         desc: t(`spaceName.${routeRole}`),
         icon: TEACHING_SECTION_ICONS[item],
-        onSelect: () => selectTeachingSection(item),
+        onSelect: () => goTeachingSection(item),
       }))
     : [{ label: t(`spaceName.${routeRole}`), href: roleDashboardHref(routeRole), icon: <RoleIcon role={routeRole} className="h-5 w-5" /> }];
 
@@ -400,52 +435,45 @@ export function SpaceShell({
                 </div>
               </div>
 
-              {inTeachingSpace ? TEACHING_GROUPS.map((group) => (
-                <div
-                  key={group.key}
-                  className="contents lg:relative lg:block"
-                  onMouseEnter={() => setOpenGroup(group.key)}
-                  onMouseLeave={() => setOpenGroup((open) => (open === group.key ? null : open))}
-                >
-                  <button
-                    type="button"
-                    aria-haspopup="true"
-                    aria-expanded={openGroup === group.key}
-                    onClick={() => setOpenGroup((open) => (open === group.key ? null : group.key))}
-                    className={groupHeaderClass(openGroup === group.key || group.sections.includes(section))}
-                  >
-                    {group.icon}
-                    <span className="min-w-0 flex-1 text-left">
-                      <span className="block truncate">{learning(group.labelKey)}</span>
-                      <span className="hidden truncate text-xs font-medium text-white/60 lg:block">
-                        {group.sections.includes(section) ? teachingSectionLabel[section] : group.sections.map((item) => teachingSectionLabel[item]).join(" · ")}
-                      </span>
-                    </span>
-                    <ChevronDownIcon className="h-4 w-4 shrink-0 -rotate-90" />
-                  </button>
-                  <div className={flyoutPanelClass(openGroup === group.key)}>
-                    <div className={flyoutCardClass}>
-                      <p className="hidden px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-ink/45 lg:block">{learning(group.labelKey)}</p>
-                      {group.sections.map((item) => (
-                        <button
-                          key={item}
-                          type="button"
-                          aria-current={section === item ? "page" : undefined}
-                          onClick={() => { setOpenGroup(null); selectTeachingSection(item); }}
-                          className={panelItemClass(section === item)}
+              {inTeachingSpace
+                ? TEACHING_SECTIONS.map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      aria-current={section === item ? "page" : undefined}
+                      aria-label={
+                        item === "queue" && pendingReviews
+                          ? `${teachingSectionLabel[item]}: ${learning("detailPendingCount", { count: pendingReviews })}`
+                          : undefined
+                      }
+                      onClick={() => goTeachingSection(item)}
+                      className={`${itemClass(section === item)} cursor-pointer text-left`}
+                    >
+                      {TEACHING_SECTION_ICONS[item]}
+                      <span className="min-w-0 flex-1 truncate">{teachingSectionLabel[item]}</span>
+                      {item === "queue" && pendingReviews ? (
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                            section === item ? "bg-navy text-white" : "bg-amber-brand text-navy"
+                          }`}
                         >
-                          {TEACHING_SECTION_ICONS[item]}
-                          <span className="truncate">{teachingSectionLabel[item]}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )) : null}
+                          {pendingReviews}
+                        </span>
+                      ) : null}
+                    </button>
+                  ))
+                : null}
 
-              <Link href="/me/switch" className={itemClass(false)}>
-                <UsersIcon className="h-5 w-5 shrink-0" />
-                {nav("switchRole")}
+              {/* Role switching is avatar-only in the teaching space. */}
+              {!inTeachingSpace ? (
+                <Link href="/me/switch" className={itemClass(false)}>
+                  <UsersIcon className="h-5 w-5 shrink-0" />
+                  {nav("switchRole")}
+                </Link>
+              ) : null}
+              <Link href="/" className={`${itemClass(false)} lg:hidden`}>
+                <ArrowLeftIcon className="h-5 w-5 shrink-0" />
+                {t("backToPlatform")}
               </Link>
             </nav>
             {/* Compact footer: one main menu back to the platform. */}

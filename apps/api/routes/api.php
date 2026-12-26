@@ -40,6 +40,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/enrollments/{enrollment}/assignments/{assignment}/draft/attachments', [SubmissionController::class, 'storeDraftAttachment']);
     Route::delete('/enrollments/{enrollment}/assignments/{assignment}/draft/attachments/{attachment}', [SubmissionController::class, 'deleteDraftAttachment']);
     Route::get('/submission-attachments/{attachment}/download', [SubmissionController::class, 'download']);
+    Route::get('/instructor/overview', [AssignmentController::class, 'overview']);
+    Route::get('/instructor/todo', [AssignmentController::class, 'todo']);
+    Route::get('/instructor/courses', [AssignmentController::class, 'courses']);
+    Route::get('/instructor/courses/{learningPath}', [AssignmentController::class, 'course']);
+    Route::get('/instructor/classes', [AssignmentController::class, 'classes']);
+    Route::get('/instructor/classes/{cohort}', [AssignmentController::class, 'classDetail']);
     Route::get('/instructor/submissions', [LearningController::class, 'instructorQueue']);
     Route::post('/instructor/submissions/{submission}/review', [LearningController::class, 'reviewSubmission']);
     Route::get('/instructor/assignments', [AssignmentController::class, 'index']);

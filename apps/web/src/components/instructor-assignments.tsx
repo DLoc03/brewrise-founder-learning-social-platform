@@ -1,50 +1,47 @@
 "use client";
 
+/**
+ * Bước 2: compact assignment list — one row per assignment, grouped by
+ * course then chapter. Each row shows the real applied deadline per
+ * class, distinct learners submitted x/y, and pending reviews when
+ * above zero; labels are limited to draft/archived/optional.
+ * Lifecycle and delete live in the ⋯ menu. Creating happens on the
+ * assignments/new page; ordering lessons/chapters/assignments moved
+ * to the course page (Bước 3). Organization admins stay view-only.
+ */
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatInstructorDateTime } from "@/lib/instructor-datetime";
-import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
-import { fieldErrorsOf } from "@/lib/api-error";
+import { isDueWithinDays } from "@/lib/instructor-todo";
 import {
-  FILE_TYPE_WHITELIST,
-  SUBMISSION_MODES,
-  assignmentFileTypes,
-  assignmentMaxFileSizeMb,
-  assignmentMaxFiles,
-  assignmentModes,
-  createInstructorAssignment,
+  assignmentDeadlineSummary,
+  classDeadlines,
+  pendingReviews,
+  submittedLearners,
+  totalLearners,
+} from "@/lib/instructor-assignment-row";
+import {
   deleteInstructorAssignment,
   fetchAssignmentLearners,
   fetchInstructorAssignments,
-  reorderModuleAssignments,
-  reorderModuleLessons,
-  reorderPathModules,
-  setCohortDeadline,
   transitionInstructorAssignment,
-  updateInstructorAssignment,
-  type AssignmentInput,
   type AssignmentLearner,
   type InstructorAssignment,
-  type InstructorModule,
-  type LatePolicy,
-  type SubmissionMode,
 } from "@/lib/learning";
-import { FieldError, Toast, inputErrorRing } from "./feedback";
-import { ClockIcon, FileIcon, GripIcon, PencilIcon, PlusIcon, SearchIcon, UsersIcon } from "./icons";
+import { Toast } from "./feedback";
+import { ClockIcon, PlusIcon, SearchIcon, UsersIcon } from "./icons";
+import { InstructorMenu, type InstructorMenuItem } from "./instructor-menu";
 import { ConfirmDialog, Select } from "./ui";
-
-const FILE_TYPE_GROUPS: Array<{ labelKey: string; types: string[] }> = [
-  { labelKey: "fileGroupDocuments", types: ["pdf", "doc", "docx", "txt", "md"] },
-  { labelKey: "fileGroupData", types: ["xls", "xlsx", "ppt", "pptx", "csv"] },
-  { labelKey: "fileGroupMedia", types: ["png", "jpg", "jpeg", "webp"] },
-  { labelKey: "fileGroupArchive", types: ["zip"] },
-];
 
 type ToastState = { title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null;
 
+export const instructorCard =
+  "rounded-3xl bg-white shadow-[0_2px_16px_rgba(18,59,109,0.07)]";
+
 export function toLocalInputValue(iso: string | null | undefined): string {
   if (!iso) return "";
-const date = new Date(iso);
+  const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
@@ -69,33 +66,24 @@ export function AssignmentStatusBadge({ status }: { status: InstructorAssignment
   );
 }
 
-function AssignmentsSkeleton() {
-  return (
-    <div className="mt-4 space-y-3" aria-busy="true">
-      {[0, 1, 2].map((index) => (
-        <div key={index} className="animate-pulse rounded-3xl bg-white p-5">
-          <div className="h-4 w-2/5 rounded-full bg-navy/10" />
-          <div className="mt-3 h-3 w-3/5 rounded-full bg-navy/10" />
-          <div className="mt-4 flex gap-2">
-            <div className="h-8 w-24 rounded-full bg-navy/10" />
-            <div className="h-8 w-24 rounded-full bg-navy/10" />
-            <div className="h-8 w-28 rounded-full bg-navy/10" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** Submitted / not-submitted learners for one assignment, with search + filters. */
-export function AssignmentLearnersPanel({ assignment, detail = false }: { assignment: InstructorAssignment; detail?: boolean }) {
+export function AssignmentLearnersPanel({
+  assignment,
+  detail = false,
+  fixedCohortId,
+}: {
+  assignment: InstructorAssignment;
+  detail?: boolean;
+  /** Pin the list to one class (class detail); hides the class filter. */
+  fixedCohortId?: string;
+}) {
   const t = useTranslations("learning");
   const locale = useLocale();
   const [learners, setLearners] = useState<AssignmentLearner[] | null>(null);
   const [error, setError] = useState(false);
   const [search, setSearch] = useState("");
   const [state, setState] = useState("");
-  const [cohortId, setCohortId] = useState("");
+  const [cohortId, setCohortId] = useState(fixedCohortId ?? "");
   const [toast, setToast] = useState<ToastState>(null);
 
   const load = useCallback(async () => {
@@ -143,15 +131,17 @@ export function AssignmentLearnersPanel({ assignment, detail = false }: { assign
             { value: "not_submitted", label: t("learnersNotSubmitted") },
           ]}
         />
-        <Select
-          value={cohortId}
-          ariaLabel={detail ? t("detailColClass") : t("colCohort")}
-          onChange={setCohortId}
-          options={[
-            { value: "", label: t("filterAll") },
-            ...assignment.cohorts.map((cohort) => ({ value: String(cohort.id), label: cohort.name })),
-          ]}
-        />
+        {fixedCohortId ? null : (
+          <Select
+            value={cohortId}
+            ariaLabel={t("detailColClass")}
+            onChange={setCohortId}
+            options={[
+              { value: "", label: t("filterAll") },
+              ...assignment.cohorts.map((cohort) => ({ value: String(cohort.id), label: cohort.name })),
+            ]}
+          />
+        )}
       </div>
 
       {error ? (
@@ -175,7 +165,7 @@ export function AssignmentLearnersPanel({ assignment, detail = false }: { assign
             <thead>
               <tr className="text-xs uppercase tracking-wide text-ink/45">
                 <th className="px-3 py-2 font-semibold">{t("colLearner")}</th>
-                <th className="px-3 py-2 font-semibold">{detail ? t("detailColClass") : t("colCohort")}</th>
+                <th className="px-3 py-2 font-semibold">{t("detailColClass")}</th>
                 <th className="px-3 py-2 font-semibold">{t("filterStatus")}</th>
                 <th className="px-3 py-2 font-semibold">{t("colAttempts")}</th>
                 <th className="px-3 py-2 font-semibold">{t("colSubmitted")}</th>{detail ? <th className="px-3 py-2 font-semibold"><span className="sr-only">{t("detailGrade")}</span></th> : null}
@@ -225,7 +215,7 @@ export function AssignmentLearnersPanel({ assignment, detail = false }: { assign
                     ) : null}
                   </td>
                   <td className="px-3 py-3 text-ink/75">{learner.attempts_used}</td>
-                  <td className="px-3 py-3 text-ink/65">{(detail ? formatInstructorDateTime(learner.submitted_at, locale) : formatDateTime(learner.submitted_at)) ?? "—"}</td>
+                  <td className="px-3 py-3 text-ink/65">{formatInstructorDateTime(learner.submitted_at, locale) ?? "—"}</td>
                   {detail ? (
                     <td className="px-3 py-3 text-right">
                       {learner.can_grade && learner.state === "submitted" ? (
@@ -245,180 +235,56 @@ export function AssignmentLearnersPanel({ assignment, detail = false }: { assign
   );
 }
 
-function CohortDeadlinesEditor({
-  assignment,
-  onUpdated,
-  notify,
-}: {
-  assignment: InstructorAssignment;
-  onUpdated: (assignment: InstructorAssignment) => void;
-  notify: (toast: ToastState) => void;
-}) {
-  const t = useTranslations("learning");
-  const tv = useTranslations("validation");
-  const initial = useMemo(() => {
-    const map: Record<number, string> = {};
-    for (const cohort of assignment.cohorts) {
-      const override = assignment.cohort_deadlines.find((item) => item.cohort_id === cohort.id);
-      map[cohort.id] = toLocalInputValue(override?.due_at);
-    }
-    return map;
-    // Initial values only; local edits own the fields after mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assignment.id]);
-  const [values, setValues] = useState<Record<number, string>>(initial);
-  const [errors, setErrors] = useState<Record<number, string | null>>({});
-  const [savingId, setSavingId] = useState<number | null>(null);
+type AssignmentFilter = "all" | "needs-grading" | "due-soon" | "draft" | "archived";
 
-  async function save(cohortId: number, clear: boolean) {
-    const raw = clear ? "" : (values[cohortId] ?? "");
-    if (raw && Number.isNaN(new Date(raw).getTime())) {
-      setErrors((current) => ({ ...current, [cohortId]: tv("cohortDeadlineInvalid") }));
-      notify({ title: t("toastAssignmentFixTitle"), message: tv("cohortDeadlineInvalid"), tone: "warning" });
-      return;
-    }
-    setErrors((current) => ({ ...current, [cohortId]: null }));
-    setSavingId(cohortId);
-    try {
-      const updated = await setCohortDeadline(assignment.id, cohortId, raw ? new Date(raw).toISOString() : null);
-      onUpdated(updated);
-      if (clear) setValues((current) => ({ ...current, [cohortId]: "" }));
-      notify(
-        raw
-          ? { title: t("toastCohortDeadlineSavedTitle"), message: t("toastCohortDeadlineSavedMessage"), tone: "success" }
-          : { title: t("toastCohortDeadlineClearedTitle"), message: t("toastCohortDeadlineClearedMessage"), tone: "success" },
-      );
-    } catch (error) {
-      const fields = fieldErrorsOf(error);
-      if (fields.due_at) setErrors((current) => ({ ...current, [cohortId]: tv("cohortDeadlineInvalid") }));
-      notify({ title: t("toastCohortDeadlineFailedTitle"), message: t("toastCohortDeadlineFailedMessage"), tone: "error" });
-    } finally {
-      setSavingId(null);
-    }
-  }
+function filterFromLocation(): AssignmentFilter {
+  if (typeof window === "undefined") return "all";
+  const params = new URLSearchParams(window.location.search);
+  const filter = params.get("filter");
+  if (filter === "needs-grading" || filter === "due-soon" || filter === "draft" || filter === "archived") return filter;
+  // Links from before Bước 2 carried ?status=draft|archived.
+  const status = params.get("status");
+  if (status === "draft" || status === "archived") return status;
+  return "all";
+}
 
+function AssignmentsSkeleton() {
   return (
-    <div className="mt-4 border-t border-navy/10 pt-4">
-      <h4 className="flex items-center gap-1.5 text-sm font-bold text-navy">
-        <ClockIcon className="h-4 w-4" /> {t("cohortDeadlines")}
-      </h4>
-      <p className="mt-1 text-sm text-ink/60">{t("cohortDeadlinesHint")}</p>
-      <p className="mt-1 text-sm text-ink/60">
-        {t("dueLabel")}: {formatDateTime(assignment.due_at) ?? t("noDeadline")}
-      </p>
-      {assignment.cohorts.length === 0 ? (
-        <p className="mt-3 rounded-2xl bg-mist px-4 py-4 text-sm text-ink/65">{t("cohortsEmpty")}</p>
-      ) : (
-        <div className="mt-2 divide-y divide-navy/5">
-          {assignment.cohorts.map((cohort) => {
-            const override = assignment.cohort_deadlines.find((item) => item.cohort_id === cohort.id);
-            const errorId = `cohort-deadline-${assignment.id}-${cohort.id}-error`;
-            return (
-              <div key={cohort.id} className="py-3">
-                <div className="flex flex-wrap items-end gap-3">
-                  <div className="min-w-44 flex-1">
-                    <label htmlFor={`cohort-deadline-${assignment.id}-${cohort.id}`} className="text-sm font-semibold text-ink">
-                      {cohort.name}
-                    </label>
-                    <span className="block text-xs text-ink/50">
-                      {override?.due_at ? formatDateTime(override.due_at) : t("cohortDeadlineDefault")}
-                    </span>
-                    <input
-                      id={`cohort-deadline-${assignment.id}-${cohort.id}`}
-                      type="datetime-local"
-                      value={values[cohort.id] ?? ""}
-                      onChange={(event) => {
-                        setValues((current) => ({ ...current, [cohort.id]: event.target.value }));
-                        setErrors((current) => ({ ...current, [cohort.id]: null }));
-                      }}
-                      aria-invalid={Boolean(errors[cohort.id])}
-                      aria-describedby={errorId}
-                      className={`mt-2 w-full rounded-2xl bg-white px-3 py-2.5 text-sm text-ink outline-none ring-navy/20 focus:ring-2 ${errors[cohort.id] ? inputErrorRing : ""}`}
-                    />
-                    <FieldError id={errorId} message={errors[cohort.id]} />
-                  </div>
-                  <div className="flex gap-2 pb-6">
-                    <button
-                      type="button"
-                      disabled={savingId === cohort.id}
-                      onClick={() => save(cohort.id, false)}
-                      className="cursor-pointer rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {t("cohortDeadlineSave")}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={savingId === cohort.id}
-                      onClick={() => save(cohort.id, true)}
-                      className="cursor-pointer rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {t("cohortDeadlineClear")}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+    <div className="mt-5 space-y-4" aria-busy="true">
+      {[0, 1].map((index) => (
+        <div key={index} className={`${instructorCard} animate-pulse p-5`}>
+          <div className="h-4 w-2/5 rounded-full bg-navy/10" />
+          <div className="mt-4 space-y-3">
+            {[0, 1, 2].map((row) => (
+              <div key={row} className="h-10 rounded-2xl bg-mist" />
+            ))}
+          </div>
         </div>
-      )}
+      ))}
     </div>
   );
 }
 
-type FormState = {
-  pathModuleId: string;
-  title: string;
-  instructions: string;
-  required: boolean;
-  dueAt: string;
-  latePolicy: LatePolicy;
-  maxAttempts: string;
-  submissionModes: SubmissionMode[];
-  allowedFileTypes: string[];
-  maxFileSizeMb: string;
-  maxFiles: string;
-};
-
-const emptyForm: FormState = {
-  pathModuleId: "",
-  title: "",
-  instructions: "",
-  required: true,
-  dueAt: "",
-  latePolicy: "allow_late",
-  maxAttempts: "",
-  submissionModes: ["text", "file", "url"],
-  allowedFileTypes: [...FILE_TYPE_WHITELIST],
-  maxFileSizeMb: "10",
-  maxFiles: "5",
-};
-
 export function InstructorAssignments({ canManageHint }: { canManageHint: boolean }) {
   const t = useTranslations("learning");
-  const tv = useTranslations("validation");
+  const locale = useLocale();
   const [assignments, setAssignments] = useState<InstructorAssignment[] | null>(null);
-  const [payloadModules, setPayloadModules] = useState<InstructorModule[]>([]);
   const [payloadCanManage, setPayloadCanManage] = useState<boolean | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [courseId, setCourseId] = useState(() =>
     typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("course") ?? "",
   );
-  const [status, setStatus] = useState(() =>
-    typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("status") ?? "",
-  );
+  const [filter, setFilter] = useState<AssignmentFilter>(filterFromLocation);
   // Filters live on the URL so Back from a detail page restores them.
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (courseId) url.searchParams.set("course", courseId); else url.searchParams.delete("course");
-    if (status) url.searchParams.set("status", status); else url.searchParams.delete("status");
+    if (courseId) url.searchParams.set("course", courseId);
+    else url.searchParams.delete("course");
+    if (filter !== "all") url.searchParams.set("filter", filter);
+    else url.searchParams.delete("filter");
+    url.searchParams.delete("status");
     window.history.replaceState(null, "", url);
-  }, [courseId, status]);
-  const [formTarget, setFormTarget] = useState<InstructorAssignment | "new" | null>(null);
-  const [form, setForm] = useState<FormState>(emptyForm);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string | null>>({});
-  const [saving, setSaving] = useState(false);
-  const [learnersFor, setLearnersFor] = useState<number | null>(null);
-  const [deadlinesFor, setDeadlinesFor] = useState<number | null>(null);
+  }, [courseId, filter]);
   const [deleteTarget, setDeleteTarget] = useState<InstructorAssignment | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
 
@@ -429,8 +295,9 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
     try {
       const data = await fetchInstructorAssignments();
       setAssignments(data.assignments);
-      setPayloadModules(data.modules ?? []);
-      setPayloadCanManage(data.can_manage ?? data.assignments.find((item) => item.can_manage !== undefined)?.can_manage ?? null);
+      setPayloadCanManage(
+        data.can_manage ?? data.assignments.find((item) => item.can_manage !== undefined)?.can_manage ?? null,
+      );
     } catch {
       setLoadError(true);
       setToast({ title: t("toastAssignmentsLoadFailedTitle"), message: t("toastAssignmentsLoadFailedMessage"), tone: "error" });
@@ -441,329 +308,56 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
     load();
   }, [load]);
 
-  const modules = useMemo(() => {
-    const map = new Map<number, InstructorModule & { label: string }>();
-    for (const module of payloadModules) {
-      map.set(module.id, { ...module, label: `${module.title} · ${module.learning_path.title}` });
-    }
-    for (const assignment of assignments ?? []) {
-      if (!map.has(assignment.module.id)) {
-        map.set(assignment.module.id, {
-          id: assignment.module.id,
-          title: assignment.module.title,
-          sort_order: 0,
-          learning_path_id: assignment.module.learning_path.id,
-          learning_path: assignment.module.learning_path,
-          lessons: [],
-          label: `${assignment.module.title} · ${assignment.module.learning_path.title}`,
-        });
-      }
-    }
-    return [...map.values()];
-  }, [assignments, payloadModules]);
-
   const courses = useMemo(() => {
     const map = new Map<number, string>();
-    for (const assignment of assignments ?? []) map.set(assignment.module.learning_path.id, assignment.module.learning_path.title);
+    for (const assignment of assignments ?? []) {
+      map.set(assignment.module.learning_path.id, assignment.module.learning_path.title);
+    }
     return [...map.entries()].map(([id, title]) => ({ id, title }));
   }, [assignments]);
 
-  // Mẫu A: course -> chapter -> lessons/assignments, each scope sorted
-  // by its own sort_order so drag-drop and position picks act in-chapter.
+  // Course -> chapter -> one row per assignment, chapter order kept by
+  // sort_order; empty chapters/courses disappear under a filter.
   const grouped = useMemo(() => {
-    const bySort = <T extends { sort_order?: number; id: number }>(items: T[]) =>
-      [...items].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id);
-    const courseMap = new Map<number, { pathId: number; pathTitle: string; chapters: Array<{ module: (typeof modules)[number]; assignments: InstructorAssignment[]; lessons: NonNullable<InstructorModule["lessons"]> }> }>();
-    for (const module of modules) {
-      const pathId = module.learning_path.id;
-      if (courseId && String(pathId) !== courseId) continue;
-      if (!courseMap.has(pathId)) courseMap.set(pathId, { pathId, pathTitle: module.learning_path.title, chapters: [] });
-      const chapterAssignments = bySort(
-        (assignments ?? []).filter(
-          (assignment) => assignment.path_module_id === module.id && (!status || assignment.status === status),
-        ),
-      );
-      courseMap.get(pathId)!.chapters.push({
-        module,
-        assignments: chapterAssignments,
-        lessons: bySort(module.lessons ?? []),
-      });
+    const matches = (assignment: InstructorAssignment) => {
+      if (courseId && String(assignment.module.learning_path.id) !== courseId) return false;
+      if (filter === "needs-grading") return pendingReviews(assignment) > 0;
+      if (filter === "due-soon") {
+        const entries = classDeadlines(assignment);
+        return entries.length > 0
+          ? entries.some((entry) => isDueWithinDays(entry.date))
+          : isDueWithinDays(assignment.due_at);
+      }
+      if (filter === "draft") return assignment.status === "draft";
+      if (filter === "archived") return assignment.status === "archived";
+      return true;
+    };
+    const courseMap = new Map<
+      number,
+      { pathId: number; pathTitle: string; chapters: Array<{ moduleId: number; moduleTitle: string; assignments: InstructorAssignment[] }> }
+    >();
+    for (const assignment of assignments ?? []) {
+      if (!matches(assignment)) continue;
+      const path = assignment.module.learning_path;
+      if (!courseMap.has(path.id)) courseMap.set(path.id, { pathId: path.id, pathTitle: path.title, chapters: [] });
+      const course = courseMap.get(path.id)!;
+      let chapter = course.chapters.find((item) => item.moduleId === assignment.module.id);
+      if (!chapter) {
+        chapter = { moduleId: assignment.module.id, moduleTitle: assignment.module.title, assignments: [] };
+        course.chapters.push(chapter);
+      }
+      chapter.assignments.push(assignment);
     }
     for (const course of courseMap.values()) {
-      course.chapters.sort((a, b) => (a.module.sort_order ?? 0) - (b.module.sort_order ?? 0) || a.module.id - b.module.id);
+      for (const chapter of course.chapters) {
+        chapter.assignments.sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
+      }
     }
-    return [...courseMap.values()].filter((course) => course.chapters.length > 0);
-  }, [assignments, modules, courseId, status]);
-
-  const reorderEnabled = canManage && !status;
-  const [dragItem, setDragItem] = useState<{ kind: "assignment" | "lesson" | "chapter"; scopeId: number; id: number } | null>(null);
-  const [dragOverId, setDragOverId] = useState<number | null>(null);
-  const [reordering, setReordering] = useState(false);
-
-  async function applyAssignmentOrder(moduleId: number, orderedIds: number[]) {
-    const snapshot = assignments;
-    setAssignments((current) =>
-      (current ?? []).map((item) =>
-        item.path_module_id === moduleId ? { ...item, sort_order: orderedIds.indexOf(item.id) + 1 } : item,
-      ),
-    );
-    setReordering(true);
-    try {
-      await reorderModuleAssignments(moduleId, orderedIds);
-      setToast({ title: t("toastReorderSavedTitle"), message: t("toastReorderSavedMessage"), tone: "success" });
-    } catch {
-      setAssignments(snapshot);
-      setToast({ title: t("toastReorderFailedTitle"), message: t("toastReorderFailedMessage"), tone: "error" });
-    } finally {
-      setReordering(false);
-    }
-  }
-
-  async function applyLessonOrder(moduleId: number, orderedIds: number[]) {
-    const snapshot = payloadModules;
-    setPayloadModules((current) =>
-      current.map((module) =>
-        module.id === moduleId
-          ? { ...module, lessons: (module.lessons ?? []).map((lesson) => ({ ...lesson, sort_order: orderedIds.indexOf(lesson.id) + 1 })) }
-          : module,
-      ),
-    );
-    setReordering(true);
-    try {
-      await reorderModuleLessons(moduleId, orderedIds);
-      setToast({ title: t("toastReorderSavedTitle"), message: t("toastLessonReorderSavedMessage"), tone: "success" });
-    } catch {
-      setPayloadModules(snapshot);
-      setToast({ title: t("toastReorderFailedTitle"), message: t("toastReorderFailedMessage"), tone: "error" });
-    } finally {
-      setReordering(false);
-    }
-  }
-
-  async function applyChapterOrder(pathId: number, orderedIds: number[]) {
-    const snapshot = payloadModules;
-    setPayloadModules((current) =>
-      current.map((module) =>
-        module.learning_path.id === pathId ? { ...module, sort_order: orderedIds.indexOf(module.id) + 1 } : module,
-      ),
-    );
-    setReordering(true);
-    try {
-      await reorderPathModules(pathId, orderedIds);
-      setToast({ title: t("toastReorderSavedTitle"), message: t("toastChapterReorderSavedMessage"), tone: "success" });
-    } catch {
-      setPayloadModules(snapshot);
-      setToast({ title: t("toastReorderFailedTitle"), message: t("toastReorderFailedMessage"), tone: "error" });
-    } finally {
-      setReordering(false);
-    }
-  }
-
-  /** Drag = insert at target; position select = swap with the occupant. */
-  function movedIds(ids: number[], fromId: number, toIndex: number): number[] {
-    const next = [...ids];
-    const from = next.indexOf(fromId);
-    if (from < 0 || from === toIndex) return ids;
-    next.splice(from, 1);
-    next.splice(toIndex, 0, fromId);
-    return next;
-  }
-
-  function swappedIds(ids: number[], id: number, toIndex: number): number[] {
-    const next = [...ids];
-    const from = next.indexOf(id);
-    if (from < 0 || from === toIndex) return ids;
-    [next[from], next[toIndex]] = [next[toIndex], next[from]];
-    return next;
-  }
-
-  function positionSelect(
-    items: Array<{ id: number; title: string }>,
-    currentId: number,
-    onSwap: (orderedIds: number[]) => void,
-  ) {
-    const ids = items.map((item) => item.id);
-    const index = ids.indexOf(currentId);
-    return (
-      <label className="inline-flex items-center gap-1.5 text-xs font-bold text-ink/60">
-        {t("positionLabel")}
-        <select
-          value={index}
-          disabled={!reorderEnabled || reordering || items.length < 2}
-          aria-label={`${t("positionLabel")} — ${items[index]?.title ?? ""}`}
-          onChange={(event) => onSwap(swappedIds(ids, currentId, Number(event.target.value)))}
-          className="max-w-56 cursor-pointer rounded-full border border-navy/15 bg-white px-2.5 py-1.5 text-xs font-semibold text-navy outline-none focus:border-navy/50 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {items.map((item, itemIndex) => (
-            <option key={item.id} value={itemIndex}>
-              {t("positionOccupied", { position: itemIndex + 1, title: item.title })}
-            </option>
-          ))}
-        </select>
-      </label>
-    );
-  }
-
-  function dragHandle(kind: "assignment" | "lesson" | "chapter", scopeId: number, id: number, title: string) {
-    if (!reorderEnabled) return null;
-    return (
-      <span
-        draggable={!reordering}
-        role="button"
-        aria-label={`${t("dragToReorder")}: ${title}`}
-        title={t("dragToReorder")}
-        onDragStart={(event) => {
-          setDragItem({ kind, scopeId, id });
-          event.dataTransfer.effectAllowed = "move";
-          event.dataTransfer.setData("text/plain", String(id));
-        }}
-        onDragEnd={() => {
-          setDragItem(null);
-          setDragOverId(null);
-        }}
-        className="inline-flex h-9 w-7 shrink-0 cursor-grab items-center justify-center rounded-lg text-ink/40 hover:bg-navy/5 hover:text-navy active:cursor-grabbing"
-      >
-        <GripIcon className="h-5 w-5" />
-      </span>
-    );
-  }
-
-  function dropProps(kind: "assignment" | "lesson" | "chapter", scopeId: number, targetIndex: number, ids: number[], onMove: (orderedIds: number[]) => void) {
-    return {
-      onDragOver: (event: DragEvent) => {
-        if (dragItem?.kind === kind && dragItem.scopeId === scopeId) {
-          event.preventDefault();
-          event.dataTransfer.dropEffect = "move";
-          setDragOverId(ids[targetIndex]);
-        }
-      },
-      onDrop: (event: DragEvent) => {
-        event.preventDefault();
-        setDragOverId(null);
-        if (dragItem?.kind === kind && dragItem.scopeId === scopeId && dragItem.id !== ids[targetIndex]) {
-          onMove(movedIds(ids, dragItem.id, targetIndex));
-        }
-        setDragItem(null);
-      },
-    };
-  }
+    return [...courseMap.values()];
+  }, [assignments, courseId, filter]);
 
   function replaceAssignment(updated: InstructorAssignment) {
     setAssignments((current) => (current ?? []).map((item) => (item.id === updated.id ? updated : item)));
-  }
-
-  function openCreate() {
-    setForm({ ...emptyForm, pathModuleId: modules[0] ? String(modules[0].id) : "" });
-    setFieldErrors({});
-    setFormTarget("new");
-  }
-
-  function openEdit(assignment: InstructorAssignment) {
-    setForm({
-      pathModuleId: String(assignment.path_module_id),
-      title: assignment.title,
-      instructions: assignment.instructions ?? "",
-      required: assignment.required,
-      dueAt: toLocalInputValue(assignment.due_at),
-      latePolicy: assignment.late_policy,
-      maxAttempts: assignment.max_attempts === null ? "" : String(assignment.max_attempts),
-      submissionModes: assignmentModes(assignment),
-      allowedFileTypes: assignmentFileTypes(assignment),
-      maxFileSizeMb: String(assignmentMaxFileSizeMb(assignment)),
-      maxFiles: String(assignmentMaxFiles(assignment)),
-    });
-    setFieldErrors({});
-    setFormTarget(assignment);
-  }
-
-  function validate(): Record<string, string> {
-    const errors: Record<string, string> = {};
-    if (!form.pathModuleId) errors.path_module_id = tv("chooseAssignmentModule");
-    if (!form.title.trim()) errors.title = tv("enterAssignmentTitle");
-    else if (form.title.trim().length > 255) errors.title = tv("assignmentTitleTooLong");
-    if (form.instructions.length > 5000) errors.instructions = tv("assignmentInstructionsTooLong");
-    if (form.dueAt && Number.isNaN(new Date(form.dueAt).getTime())) errors.due_at = tv("assignmentDueAtInvalid");
-    if (form.maxAttempts.trim() && !/^[1-9]\d*$/.test(form.maxAttempts.trim())) {
-      errors.max_attempts = tv("assignmentMaxAttemptsInvalid");
-    }
-    if (form.latePolicy !== "allow_late" && form.latePolicy !== "lock_after_due") {
-      errors.late_policy = tv("assignmentLatePolicyInvalid");
-    }
-    if (form.submissionModes.length === 0) errors.submission_modes = tv("chooseSubmissionMode");
-    if (form.submissionModes.includes("file")) {
-      if (form.allowedFileTypes.length === 0) errors.allowed_file_types = tv("chooseAllowedFileType");
-      const size = Number(form.maxFileSizeMb);
-      if (!form.maxFileSizeMb.trim() || Number.isNaN(size) || size <= 0 || size > 25) {
-        errors.max_file_size_mb = tv("maxFileSizeMbInvalid");
-      }
-      if (!/^\d+$/.test(form.maxFiles.trim()) || Number(form.maxFiles) < 1 || Number(form.maxFiles) > 50) {
-        errors.max_files = tv("maxFilesInvalid");
-      }
-    }
-    return errors;
-  }
-
-  async function saveForm() {
-    const errors = validate();
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      setToast({ title: t("toastAssignmentFixTitle"), message: Object.values(errors)[0], tone: "warning" });
-      return;
-    }
-    const input: AssignmentInput = {
-      path_module_id: Number(form.pathModuleId),
-      title: form.title.trim(),
-      instructions: form.instructions.trim() || null,
-      required: form.required,
-      // Position is managed by drag-drop / position picker in the chapter
-      // list; a new assignment appends at the end of its chapter.
-      sort_order:
-        formTarget === "new"
-          ? Math.max(0, ...(assignments ?? []).filter((item) => item.path_module_id === Number(form.pathModuleId)).map((item) => item.sort_order)) + 1
-          : (formTarget?.sort_order ?? 0),
-      due_at: form.dueAt ? new Date(form.dueAt).toISOString() : null,
-      late_policy: form.latePolicy,
-      max_attempts: form.maxAttempts.trim() ? Number(form.maxAttempts) : null,
-      submission_modes: form.submissionModes,
-      allowed_file_types: form.allowedFileTypes,
-      max_file_size_mb: Number(form.maxFileSizeMb) || 10,
-      max_files: Number(form.maxFiles) || 5,
-    };
-    setSaving(true);
-    try {
-      if (formTarget === "new") {
-        const created = await createInstructorAssignment(input);
-        setAssignments((current) => [...(current ?? []), created]);
-        setToast({ title: t("toastAssignmentCreatedTitle"), message: t("toastAssignmentCreatedMessage"), tone: "success" });
-      } else if (formTarget) {
-        replaceAssignment(await updateInstructorAssignment(formTarget.id, input));
-        setToast({ title: t("toastAssignmentUpdatedTitle"), message: t("toastAssignmentUpdatedMessage"), tone: "success" });
-      }
-      setFormTarget(null);
-      setFieldErrors({});
-    } catch (error) {
-      const fields = fieldErrorsOf(error);
-      const mapped: Record<string, string> = {};
-      if (fields.path_module_id) mapped.path_module_id = tv("chooseAssignmentModule");
-      if (fields.title) mapped.title = form.title.trim() ? tv("assignmentTitleTooLong") : tv("enterAssignmentTitle");
-      if (fields.instructions) mapped.instructions = tv("assignmentInstructionsTooLong");
-      if (fields.due_at) mapped.due_at = tv("assignmentDueAtInvalid");
-      if (fields.max_attempts) mapped.max_attempts = tv("assignmentMaxAttemptsInvalid");
-      if (fields.late_policy) mapped.late_policy = tv("assignmentLatePolicyInvalid");
-      const fieldKeys = Object.keys(fields);
-      if (fieldKeys.some((key) => key.startsWith("submission_modes"))) mapped.submission_modes = tv("chooseSubmissionMode");
-      if (fieldKeys.some((key) => key.startsWith("allowed_file_types"))) mapped.allowed_file_types = tv("chooseAllowedFileType");
-      if (fields.max_file_size_mb) mapped.max_file_size_mb = tv("maxFileSizeMbInvalid");
-      if (fields.max_files) mapped.max_files = tv("maxFilesInvalid");
-      if (Object.keys(mapped).length > 0) {
-        setFieldErrors(mapped);
-        setToast({ title: t("toastAssignmentFixTitle"), message: Object.values(mapped)[0], tone: "warning" });
-      } else {
-        setToast({ title: t("toastAssignmentSaveFailedTitle"), message: t("toastAssignmentSaveFailedMessage"), tone: "error" });
-      }
-    } finally {
-      setSaving(false);
-    }
   }
 
   async function transition(assignment: InstructorAssignment, action: "publish" | "archive" | "reopen") {
@@ -793,299 +387,25 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
     }
   }
 
-  const inputClass = (field: string) =>
-    `mt-2 w-full rounded-2xl bg-white px-3 py-2.5 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2 ${fieldErrors[field] ? inputErrorRing : ""}`;
-
-  function renderAssignmentForm() {
-    if (!formTarget) return null;
-    return (
-      <div className={`mt-5 rounded-3xl p-5 ${formTarget === "new" ? "bg-white" : "bg-mist"}`}>
-        <h3 className="text-base font-bold text-ink">
-          {formTarget === "new" ? t("assignmentFormCreateTitle") : t("assignmentFormEditTitle")}
-        </h3>
-        {modules.length === 0 ? (
-          <div className="mt-3 rounded-2xl bg-mist p-4">
-            <p className="text-sm font-semibold text-ink">{t("assignmentNoModules")}</p>
-            <p className="mt-1 text-sm leading-6 text-ink/65">{t("assignmentNoModulesNote")}</p>
-          </div>
-        ) : null}
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div>
-            <span className="text-sm font-semibold text-ink">{t("fieldModule")}</span>
-            <div className="mt-2">
-              <Select
-                value={form.pathModuleId}
-                ariaLabel={t("fieldModule")}
-                onChange={(value) => {
-                  setForm((current) => ({ ...current, pathModuleId: value }));
-                  setFieldErrors((current) => ({ ...current, path_module_id: null }));
-                }}
-                options={modules.map((module) => ({ value: String(module.id), label: module.label }))}
-              />
-            </div>
-            <FieldError id="assignment-module-error" message={fieldErrors.path_module_id} />
-          </div>
-          <div>
-            <label htmlFor="assignment-title" className="text-sm font-semibold text-ink">{t("fieldAssignmentTitle")}</label>
-            <input
-              id="assignment-title"
-              value={form.title}
-              onChange={(event) => {
-                setForm((current) => ({ ...current, title: event.target.value }));
-                setFieldErrors((current) => ({ ...current, title: null }));
-              }}
-              aria-invalid={Boolean(fieldErrors.title)}
-              aria-describedby="assignment-title-error"
-              className={inputClass("title")}
-            />
-            <FieldError id="assignment-title-error" message={fieldErrors.title} />
-          </div>
-          <div className="sm:col-span-2">
-            <label htmlFor="assignment-instructions" className="text-sm font-semibold text-ink">{t("fieldInstructions")}</label>
-            <textarea
-              id="assignment-instructions"
-              value={form.instructions}
-              rows={4}
-              onChange={(event) => {
-                setForm((current) => ({ ...current, instructions: event.target.value }));
-                setFieldErrors((current) => ({ ...current, instructions: null }));
-              }}
-              aria-invalid={Boolean(fieldErrors.instructions)}
-              aria-describedby="assignment-instructions-error"
-              className={inputClass("instructions")}
-            />
-            <FieldError id="assignment-instructions-error" message={fieldErrors.instructions} />
-          </div>
-          <div>
-            <label htmlFor="assignment-due-at" className="text-sm font-semibold text-ink">{t("fieldDueAt")}</label>
-            <input
-              id="assignment-due-at"
-              type="datetime-local"
-              value={form.dueAt}
-              onChange={(event) => {
-                setForm((current) => ({ ...current, dueAt: event.target.value }));
-                setFieldErrors((current) => ({ ...current, due_at: null }));
-              }}
-              aria-invalid={Boolean(fieldErrors.due_at)}
-              aria-describedby="assignment-due-at-error"
-              className={inputClass("due_at")}
-            />
-            <p className="text-xs text-ink/55">{t("fieldDueAtHint")}</p>
-            <FieldError id="assignment-due-at-error" message={fieldErrors.due_at} />
-          </div>
-          <div>
-            <span className="text-sm font-semibold text-ink">{t("fieldLatePolicy")}</span>
-            <div className="mt-2">
-              <Select
-                value={form.latePolicy}
-                ariaLabel={t("fieldLatePolicy")}
-                onChange={(value) => {
-                  setForm((current) => ({ ...current, latePolicy: value as LatePolicy }));
-                  setFieldErrors((current) => ({ ...current, late_policy: null }));
-                }}
-                options={[
-                  { value: "allow_late", label: t("latePolicyAllow") },
-                  { value: "lock_after_due", label: t("latePolicyBlock") },
-                ]}
-              />
-            </div>
-            <FieldError id="assignment-late-policy-error" message={fieldErrors.late_policy} />
-          </div>
-          <div>
-            <label htmlFor="assignment-max-attempts" className="text-sm font-semibold text-ink">{t("fieldMaxAttempts")}</label>
-            <input
-              id="assignment-max-attempts"
-              inputMode="numeric"
-              value={form.maxAttempts}
-              onChange={(event) => {
-                setForm((current) => ({ ...current, maxAttempts: event.target.value }));
-                setFieldErrors((current) => ({ ...current, max_attempts: null }));
-              }}
-              aria-invalid={Boolean(fieldErrors.max_attempts)}
-              aria-describedby="assignment-max-attempts-error"
-              className={inputClass("max_attempts")}
-            />
-            <p className="text-xs text-ink/55">{t("fieldMaxAttemptsHint")}</p>
-            <FieldError id="assignment-max-attempts-error" message={fieldErrors.max_attempts} />
-          </div>
-          <div className="sm:col-span-2">
-            <span className="text-sm font-semibold text-ink">{t("fieldSubmissionModes")}</span>
-            <p className="mt-1 text-xs leading-5 text-ink/55">{t("fieldSubmissionModesHint")}</p>
-            <div className="mt-2 grid gap-2 sm:grid-cols-3">
-              {SUBMISSION_MODES.map((mode) => {
-                const checked = form.submissionModes.includes(mode);
-                return (
-                  <label
-                    key={mode}
-                    className={`flex cursor-pointer items-start gap-2.5 rounded-2xl p-3.5 ${checked ? "bg-navy/5 ring-1 ring-navy/40" : "bg-mist"}`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={(event) => {
-                        setForm((current) => ({
-                          ...current,
-                          submissionModes: event.target.checked
-                            ? [...current.submissionModes, mode]
-                            : current.submissionModes.filter((item) => item !== mode),
-                        }));
-                        setFieldErrors((current) => ({ ...current, submission_modes: null }));
-                      }}
-                      className="mt-0.5 h-4 w-4 shrink-0 accent-[#123B6D]"
-                    />
-                    <span>
-                      <span className="block text-sm font-semibold text-ink">
-                        {mode === "text" ? t("submissionModeText") : mode === "file" ? t("submissionModeFile") : t("submissionModeUrl")}
-                      </span>
-                      <span className="mt-0.5 block text-xs leading-5 text-ink/60">
-                        {mode === "text" ? t("submissionModeTextHint") : mode === "file" ? t("submissionModeFileHint") : t("submissionModeUrlHint")}
-                      </span>
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-            <FieldError id="assignment-submission-modes-error" message={fieldErrors.submission_modes} />
-          </div>
-          {form.submissionModes.includes("file") ? (
-            <>
-              <div className="sm:col-span-2">
-                <span className="text-sm font-semibold text-ink">{t("fieldAllowedFileTypes")}</span>
-                <p className="mt-1 text-xs leading-5 text-ink/55">{t("fieldAllowedFileTypesHint")}</p>
-                <div className="mt-2 space-y-2.5">
-                  {FILE_TYPE_GROUPS.map((group) => {
-                    const allActive = group.types.every((type) => form.allowedFileTypes.includes(type));
-                    return (
-                      <div key={group.labelKey} className="flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          aria-pressed={allActive}
-                          onClick={() => {
-                            setForm((current) => ({
-                              ...current,
-                              allowedFileTypes: allActive
-                                ? current.allowedFileTypes.filter((item) => !group.types.includes(item))
-                                : [...new Set([...current.allowedFileTypes, ...group.types])],
-                            }));
-                            setFieldErrors((current) => ({ ...current, allowed_file_types: null }));
-                          }}
-                          className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold transition ${allActive ? "bg-teal-brand text-white" : "bg-navy/10 text-navy hover:bg-navy/15"}`}
-                        >
-                          {t(group.labelKey)}
-                        </button>
-                        {group.types.map((type) => {
-                          const active = form.allowedFileTypes.includes(type);
-                          return (
-                            <button
-                              key={type}
-                              type="button"
-                              aria-pressed={active}
-                              onClick={() => {
-                                setForm((current) => ({
-                                  ...current,
-                                  allowedFileTypes: active
-                                    ? current.allowedFileTypes.filter((item) => item !== type)
-                                    : [...current.allowedFileTypes, type],
-                                }));
-                                setFieldErrors((current) => ({ ...current, allowed_file_types: null }));
-                              }}
-                              className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold uppercase transition ${active ? "bg-navy text-white" : "bg-mist text-ink/50 hover:bg-navy/5"}`}
-                            >
-                              {type}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    );
-                  })}
-                  <button
-                    type="button"
-                    aria-pressed={form.allowedFileTypes.length === FILE_TYPE_WHITELIST.length}
-                    onClick={() => {
-                      setForm((current) => ({
-                        ...current,
-                        allowedFileTypes: current.allowedFileTypes.length === FILE_TYPE_WHITELIST.length ? [] : [...FILE_TYPE_WHITELIST],
-                      }));
-                      setFieldErrors((current) => ({ ...current, allowed_file_types: null }));
-                    }}
-                    className="cursor-pointer rounded-full bg-navy/10 px-3.5 py-1.5 text-xs font-bold text-navy hover:bg-navy/15"
-                  >
-                    {t("fileSelectAll")}
-                  </button>
-                </div>
-                <FieldError id="assignment-allowed-file-types-error" message={fieldErrors.allowed_file_types} />
-              </div>
-              <div>
-                <label htmlFor="assignment-max-file-size" className="text-sm font-semibold text-ink">{t("fieldMaxFileSizeMb")}</label>
-                <input
-                  id="assignment-max-file-size"
-                  inputMode="decimal"
-                  value={form.maxFileSizeMb}
-                  onChange={(event) => {
-                    setForm((current) => ({ ...current, maxFileSizeMb: event.target.value }));
-                    setFieldErrors((current) => ({ ...current, max_file_size_mb: null }));
-                  }}
-                  aria-invalid={Boolean(fieldErrors.max_file_size_mb)}
-                  aria-describedby="assignment-max-file-size-error"
-                  className={inputClass("max_file_size_mb")}
-                />
-                <p className="text-xs text-ink/55">{t("fieldMaxFileSizeMbHint")}</p>
-                <FieldError id="assignment-max-file-size-error" message={fieldErrors.max_file_size_mb} />
-              </div>
-              <div>
-                <label htmlFor="assignment-max-files" className="text-sm font-semibold text-ink">{t("fieldMaxFiles")}</label>
-                <input
-                  id="assignment-max-files"
-                  inputMode="numeric"
-                  value={form.maxFiles}
-                  onChange={(event) => {
-                    setForm((current) => ({ ...current, maxFiles: event.target.value }));
-                    setFieldErrors((current) => ({ ...current, max_files: null }));
-                  }}
-                  aria-invalid={Boolean(fieldErrors.max_files)}
-                  aria-describedby="assignment-max-files-error"
-                  className={inputClass("max_files")}
-                />
-                <p className="text-xs text-ink/55">{t("fieldMaxFilesHint")}</p>
-                <FieldError id="assignment-max-files-error" message={fieldErrors.max_files} />
-              </div>
-            </>
-          ) : null}
-          <div className="sm:col-span-2">
-            <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-mist p-4">
-              <input
-                type="checkbox"
-                checked={form.required}
-                onChange={(event) => setForm((current) => ({ ...current, required: event.target.checked }))}
-                className="mt-0.5 h-4 w-4 accent-[#16265c]"
-              />
-              <span>
-                <span className="block text-sm font-semibold text-ink">{t("fieldRequired")}</span>
-                <span className="mt-0.5 block text-sm text-ink/60">{t("fieldRequiredHint")}</span>
-              </span>
-            </label>
-          </div>
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={saving || modules.length === 0}
-            onClick={saveForm}
-            className="cursor-pointer rounded-full bg-navy px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {t("saveAssignment")}
-          </button>
-          <button
-            type="button"
-            onClick={() => setFormTarget(null)}
-            className="cursor-pointer rounded-full bg-mist px-5 py-2.5 text-sm font-semibold text-navy"
-          >
-            {t("cancel")}
-          </button>
-        </div>
-      </div>
-    );
+  function rowMenu(assignment: InstructorAssignment): { items: InstructorMenuItem[]; note?: string } {
+    const items: InstructorMenuItem[] = [];
+    if (assignment.status === "draft") {
+      items.push({ label: t("assignmentPublish"), onClick: () => transition(assignment, "publish") });
+    }
+    if (assignment.status === "published") {
+      items.push({ label: t("assignmentArchive"), onClick: () => transition(assignment, "archive") });
+    }
+    if (assignment.status === "archived") {
+      items.push({ label: t("assignmentReopen"), onClick: () => transition(assignment, "reopen") });
+    }
+    const locked = assignment.has_submissions ?? assignment.submissions_count > 0;
+    if (!locked) {
+      items.push({ label: t("assignmentDelete"), danger: true, onClick: () => setDeleteTarget(assignment) });
+    }
+    return { items, note: locked ? t("assignmentDeleteBlocked") : undefined };
   }
+
+  const fromQuery = `section=assignments${courseId ? `&course=${courseId}` : ""}${filter !== "all" ? `&filter=${filter}` : ""}`;
 
   return (
     <section aria-label={t("assignmentsTitle")}>
@@ -1094,47 +414,59 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
           <h2 className="text-xl font-bold text-navy">{t("assignmentsTitle")}</h2>
           <p className="mt-1 text-sm text-ink/60">{t("assignmentsSubtitle")}</p>
           {!canManage ? (
-            <p className="mt-2 inline-block rounded-full bg-mist px-3 py-1 text-xs font-bold text-navy">{t("workspaceViewOnly")}</p>
+            <p className="mt-2 inline-block rounded-full bg-white px-3 py-1 text-xs font-bold text-navy shadow-[0_2px_16px_rgba(18,59,109,0.07)]">
+              {t("workspaceViewOnly")}
+            </p>
           ) : null}
         </div>
         {canManage ? (
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white"
+          <Link
+            href={`/me/instructor/assignments/new${courseId ? `?course=${courseId}` : ""}`}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-navy px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-navy/90"
           >
             <PlusIcon className="h-4 w-4" /> {t("assignmentCreate")}
-          </button>
+          </Link>
         ) : null}
       </div>
       {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
-
       {!canManage ? <p className="mt-3 text-sm text-ink/60">{t("workspaceViewOnlyNote")}</p> : null}
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("filterStatus")}>
+          {(
+            [
+              ["all", t("filterAll")],
+              ["needs-grading", t("filterNeedsGrading")],
+              ["due-soon", t("filterDueSoon")],
+              ["draft", t("assignmentStatus.draft")],
+              ["archived", t("assignmentStatus.archived")],
+            ] as Array<[AssignmentFilter, string]>
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filter === value}
+              onClick={() => setFilter(value)}
+              className={`min-h-11 cursor-pointer rounded-full px-4 py-2 text-sm font-semibold transition ${
+                filter === value
+                  ? "bg-navy text-white"
+                  : "bg-white text-navy shadow-[0_2px_16px_rgba(18,59,109,0.07)] hover:bg-mist"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <Select
           value={courseId}
           ariaLabel={t("filterCourse")}
           onChange={setCourseId}
           options={[{ value: "", label: t("allCourses") }, ...courses.map((course) => ({ value: String(course.id), label: course.title }))]}
         />
-        <Select
-          value={status}
-          ariaLabel={t("filterStatus")}
-          onChange={setStatus}
-          options={[
-            { value: "", label: t("filterAll") },
-            { value: "draft", label: t("assignmentStatus.draft") },
-            { value: "published", label: t("assignmentStatus.published") },
-            { value: "archived", label: t("assignmentStatus.archived") },
-          ]}
-        />
       </div>
 
-      {formTarget === "new" ? renderAssignmentForm() : null}
-
       {loadError ? (
-        <div className="mt-5 rounded-3xl bg-white px-5 py-6 text-center">
+        <div className={`${instructorCard} mt-5 px-5 py-6 text-center`}>
           <p className="text-sm font-medium text-ink/70">{t("assignmentsLoadError")}</p>
           <button type="button" onClick={load} className="mt-3 cursor-pointer rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">
             {t("retry")}
@@ -1143,194 +475,85 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
       ) : assignments === null ? (
         <AssignmentsSkeleton />
       ) : grouped.length === 0 ? (
-        <p className="mt-5 rounded-3xl bg-white px-5 py-6 text-center text-sm font-medium text-ink/65">{t("assignmentsEmpty")}</p>
+        <p className={`${instructorCard} mt-5 px-5 py-6 text-center text-sm font-medium text-ink/65`}>
+          {t("assignmentsEmpty")}
+        </p>
       ) : (
         grouped.map((course) => (
-          <div key={course.pathId} className="mt-6">
-            <h3 className="text-sm font-bold uppercase tracking-wide text-ink/50">{course.pathTitle}</h3>
-            {status ? <p className="mt-2 text-sm text-ink/60">{t("reorderDisabledFiltered")}</p> : null}
-            <div className="mt-3 space-y-4">
-              {course.chapters.map((chapter, chapterIndex) => (
-                <section
-                  key={chapter.module.id}
-                  {...dropProps("chapter", course.pathId, chapterIndex, course.chapters.map((item) => item.module.id), (ids) => applyChapterOrder(course.pathId, ids))}
-                  className={`rounded-3xl bg-white p-5 ${dragItem?.kind === "chapter" && dragItem.id === chapter.module.id ? "opacity-50" : ""} ${dragOverId === chapter.module.id && dragItem?.kind === "chapter" && dragItem.id !== chapter.module.id ? "outline-2 outline-dashed outline-navy/50" : ""}`}
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    {dragHandle("chapter", course.pathId, chapter.module.id, chapter.module.title)}
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-navy text-sm font-extrabold text-white">
-                      {chapterIndex + 1}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <h4 className="font-bold text-ink">{chapter.module.title}</h4>
-                      <p className="text-xs text-ink/55">{t("chapterAssignmentsHint")}</p>
-                    </div>
-                    {positionSelect(course.chapters.map((item) => item.module), chapter.module.id, (ids) => applyChapterOrder(course.pathId, ids))}
-                  </div>
-
-                  <h5 className="mt-5 text-xs font-bold uppercase tracking-wide text-ink/45">{t("chapterLessons")}</h5>
-                  {chapter.lessons.length === 0 ? (
-                    <p className="mt-2 rounded-2xl bg-mist px-4 py-3 text-sm text-ink/60">{t("chapterEmptyLessons")}</p>
-                  ) : (
-                    <div className="mt-2 space-y-2">
-                      {chapter.lessons.map((lesson, lessonIndex) => (
-                        <div
-                          key={lesson.id}
-                          {...dropProps("lesson", chapter.module.id, lessonIndex, chapter.lessons.map((item) => item.id), (ids) => applyLessonOrder(chapter.module.id, ids))}
-                          className={`flex flex-wrap items-center gap-2 rounded-2xl bg-mist px-3 py-2 ${dragItem?.kind === "lesson" && dragItem.id === lesson.id ? "opacity-50" : ""} ${dragOverId === lesson.id && dragItem?.kind === "lesson" && dragItem.id !== lesson.id ? "outline-2 outline-dashed outline-navy/50" : ""}`}
-                        >
-                          {dragHandle("lesson", chapter.module.id, lesson.id, lesson.title)}
-                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-navy text-xs font-extrabold text-white">{lessonIndex + 1}</span>
-                          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{lesson.title}</span>
-                          {positionSelect(chapter.lessons, lesson.id, (ids) => applyLessonOrder(chapter.module.id, ids))}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  <h5 className="mt-5 text-xs font-bold uppercase tracking-wide text-ink/45">{t("chapterAssignments")}</h5>
-                  {chapter.assignments.length === 0 ? (
-                    <p className="mt-2 rounded-2xl bg-mist px-4 py-3 text-sm text-ink/60">{t("chapterEmptyAssignments")}</p>
-                  ) : (
-                    <div className="mt-2 space-y-3">
-              {chapter.assignments.map((assignment, assignmentIndex) => {
-                const manage = assignment.can_manage ?? canManage;
-                return (
-                  <article
-                      key={assignment.id}
-                      {...dropProps("assignment", chapter.module.id, assignmentIndex, chapter.assignments.map((item) => item.id), (ids) => applyAssignmentOrder(chapter.module.id, ids))}
-                      className={`rounded-3xl bg-mist p-5 ${dragItem?.kind === "assignment" && dragItem.id === assignment.id ? "opacity-50" : ""} ${dragOverId === assignment.id && dragItem?.id !== assignment.id ? "outline-2 outline-dashed outline-navy/50" : ""}`}
-                    >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      {dragHandle("assignment", chapter.module.id, assignment.id, assignment.title)}
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-navy text-sm font-extrabold text-white" aria-label={t("positionCurrent", { position: assignmentIndex + 1 })}>
-                        {assignmentIndex + 1}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/me/instructor/assignments/${assignment.id}?tab=submissions&from=${encodeURIComponent(`section=assignments${courseId ? `&course=${courseId}` : ""}${status ? `&status=${status}` : ""}`)}`}
-                            className="cursor-pointer font-bold text-ink underline-offset-4 hover:text-navy hover:underline"
-                          >
-                            {assignment.title}
-                          </Link>
-                          <AssignmentStatusBadge status={assignment.status} />
-                          <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${assignment.required ? "bg-navy/10 text-navy" : "bg-mist text-ink/55"}`}>
-                            {assignment.required ? t("requiredBadge") : t("optionalBadge")}
-                          </span>
-                        </p>
-                        <p className="mt-1 text-sm text-ink/60">
-                          {assignment.module.title} · {t("submissionsCount", { count: assignment.submissions_count })}
-                        </p>
-                        <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-ink/60">
-                          <span className="inline-flex items-center gap-1">
-                            <ClockIcon className="h-4 w-4" />
-                            {t("dueLabel")}: {formatDateTime(assignment.due_at) ?? t("noDeadline")}
-                          </span>
-                          <span>{assignment.late_policy === "lock_after_due" ? t("latePolicyBlock") : t("latePolicyAllow")}</span>
-                          <span>
-                            {assignment.max_attempts === null
-                              ? t("unlimitedAttempts")
-                              : t("maxAttemptsLabel", { count: assignment.max_attempts })}
-                          </span>
-                        </p>
-                        <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-ink/60">
-                          <span>
-                            {t("submissionModesSummary", {
-                              modes: assignmentModes(assignment)
-                                .map((mode) =>
-                                  mode === "text" ? t("submissionModeText") : mode === "file" ? t("submissionModeFile") : t("submissionModeUrl"),
-                                )
-                                .join(" · "),
-                            })}
-                          </span>
-                          {assignmentModes(assignment).includes("file") ? (
-                            <span>
-                              {t("submissionFileLimitsSummary", {
-                                count: assignmentMaxFiles(assignment),
-                                size: assignmentMaxFileSizeMb(assignment),
-                                types: assignmentFileTypes(assignment).join(", "),
+          <section key={course.pathId} className={`${instructorCard} mt-5 p-5 sm:p-6`} aria-label={course.pathTitle}>
+            <h3 className="text-base font-bold text-navy">{course.pathTitle}</h3>
+            {course.chapters.map((chapter) => (
+              <div key={chapter.moduleId} className="mt-4">
+                <h4 className="text-xs font-bold uppercase tracking-wide text-ink/45">{chapter.moduleTitle}</h4>
+                <ul className="mt-1 divide-y divide-navy/5">
+                  {chapter.assignments.map((assignment) => {
+                    const deadline = assignmentDeadlineSummary(assignment);
+                    const pending = pendingReviews(assignment);
+                    const manage = assignment.can_manage ?? canManage;
+                    const menu = rowMenu(assignment);
+                    const deadlineTitle = deadline.entries
+                      .map(
+                        (entry) =>
+                          `${entry.className}: ${formatInstructorDateTime(entry.date, locale) ?? t("noDeadline")}`,
+                      )
+                      .join("\n");
+                    return (
+                      <li key={assignment.id} className="flex items-center gap-2 py-2.5">
+                        <div className="min-w-0 flex-1">
+                          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <Link
+                              href={`/me/instructor/assignments/${assignment.id}?tab=submissions&from=${encodeURIComponent(fromQuery)}`}
+                              className="min-w-0 cursor-pointer truncate font-semibold text-ink underline-offset-4 hover:text-navy hover:underline"
+                            >
+                              {assignment.title}
+                            </Link>
+                            {assignment.status === "draft" || assignment.status === "archived" ? (
+                              <AssignmentStatusBadge status={assignment.status} />
+                            ) : null}
+                            {!assignment.required ? (
+                              <span className="rounded-full bg-mist px-2.5 py-1 text-xs font-bold text-ink/55">
+                                {t("optionalBadge")}
+                              </span>
+                            ) : null}
+                          </p>
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-ink/60">
+                            <span
+                              className="inline-flex items-center gap-1"
+                              title={deadline.entries.length > 1 ? deadlineTitle : undefined}
+                            >
+                              <ClockIcon className="h-4 w-4 shrink-0" />
+                              {deadline.date
+                                ? `${deadline.className ? `${deadline.className}: ` : ""}${formatInstructorDateTime(deadline.date, locale)}${deadline.otherClasses > 0 ? ` · ${t("assignmentDeadlineMoreClasses", { count: deadline.otherClasses })}` : ""}`
+                                : t("noDeadline")}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <UsersIcon className="h-4 w-4 shrink-0" />
+                              {t("assignmentSubmittedOf", {
+                                submitted: submittedLearners(assignment),
+                                total: totalLearners(assignment),
                               })}
                             </span>
-                          ) : null}
-                        </p>
-                        {assignment.instructions ? (
-                          <p className="mt-2 line-clamp-2 text-sm leading-6 text-ink/70">{assignment.instructions}</p>
+                            {pending > 0 ? (
+                              <span className="rounded-full bg-navy/10 px-2.5 py-0.5 text-xs font-bold text-navy">
+                                {t("detailPendingCount", { count: pending })}
+                              </span>
+                            ) : null}
+                          </p>
+                        </div>
+                        {manage ? (
+                          <InstructorMenu
+                            label={`${t("detailMoreActions")}: ${assignment.title}`}
+                            items={menu.items}
+                            note={menu.note}
+                          />
                         ) : null}
-                      </div>
-                      {positionSelect(chapter.assignments, assignment.id, (ids) => applyAssignmentOrder(chapter.module.id, ids))}
-                    </div>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setLearnersFor(learnersFor === assignment.id ? null : assignment.id)}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy"
-                      >
-                        <UsersIcon className="h-4 w-4" />
-                        {learnersFor === assignment.id ? t("hideLearners") : t("viewLearners")}
-                      </button>
-                      {manage ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => openEdit(assignment)}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy"
-                          >
-                            <PencilIcon className="h-4 w-4" /> {t("assignmentEdit")}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeadlinesFor(deadlinesFor === assignment.id ? null : assignment.id)}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy"
-                          >
-                            <ClockIcon className="h-4 w-4" /> {t("cohortDeadlines")}
-                          </button>
-                          {assignment.status === "draft" ? (
-                            <button type="button" onClick={() => transition(assignment, "publish")} className="cursor-pointer rounded-full bg-teal-brand px-4 py-2 text-sm font-semibold text-white">
-                              {t("assignmentPublish")}
-                            </button>
-                          ) : null}
-                          {assignment.status === "published" ? (
-                            <button type="button" onClick={() => transition(assignment, "archive")} className="cursor-pointer rounded-full bg-mist px-4 py-2 text-sm font-semibold text-navy">
-                              {t("assignmentArchive")}
-                            </button>
-                          ) : null}
-                          {assignment.status === "archived" ? (
-                            <button type="button" onClick={() => transition(assignment, "reopen")} className="cursor-pointer rounded-full bg-teal-brand px-4 py-2 text-sm font-semibold text-white">
-                              {t("assignmentReopen")}
-                            </button>
-                          ) : null}
-                          {assignment.submissions_count === 0 ? (
-                            <button type="button" onClick={() => setDeleteTarget(assignment)} className="cursor-pointer rounded-full bg-mist px-4 py-2 text-sm font-semibold text-red-700">
-                              {t("assignmentDelete")}
-                            </button>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-mist px-4 py-2 text-sm font-medium text-ink/50">
-                              <FileIcon className="h-4 w-4" /> {t("assignmentDeleteBlocked")}
-                            </span>
-                          )}
-                        </>
-                      ) : null}
-                    </div>
-                    {formTarget !== "new" && formTarget?.id === assignment.id ? renderAssignmentForm() : null}
-                    {deadlinesFor === assignment.id && manage ? (
-                      <CohortDeadlinesEditor
-                        key={assignment.id}
-                        assignment={assignment}
-                        onUpdated={replaceAssignment}
-                        notify={setToast}
-                      />
-                    ) : null}
-                    {learnersFor === assignment.id ? <AssignmentLearnersPanel assignment={assignment} /> : null}
-                  </article>
-                );
-                      })}
-                    </div>
-                  )}
-                </section>
-              ))}
-            </div>
-          </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </section>
         ))
       )}
 

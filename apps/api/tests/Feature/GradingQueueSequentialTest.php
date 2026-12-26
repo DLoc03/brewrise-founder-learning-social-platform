@@ -115,3 +115,53 @@ it('serves a global grading queue with tabs, filters, current attempt only, olde
     $this->getJson('/api/instructor/submissions')->assertOk()->assertJsonCount(0, 'submissions');
     $this->getJson('/api/instructor/submissions?status=revision_requested')->assertOk()->assertJsonCount(1, 'submissions');
 });
+
+it('includes instructions and attempt history in the queue and lets org admins view only', function () {
+    $t = makeGradingTenant();
+    $old = $t['enrollment']->submissions()->create([
+        'organization_id' => $t['organization']->id, 'assignment_id' => $t['assignment1']->id,
+        'user_id' => $t['learner']->id, 'version' => 1, 'content' => 'First attempt.',
+        'status' => 'revision_requested', 'submitted_at' => now()->subDays(2),
+    ]);
+    $old->reviews()->create([
+        'organization_id' => $t['organization']->id,
+        'instructor_user_id' => $t['instructor']->id,
+        'decision' => 'revision_requested', 'feedback' => 'Add quotes.',
+    ]);
+    $current = $t['enrollment']->submissions()->create([
+        'organization_id' => $t['organization']->id, 'assignment_id' => $t['assignment1']->id,
+        'user_id' => $t['learner']->id, 'version' => 2, 'content' => 'Revised attempt.',
+        'status' => 'submitted', 'submitted_at' => now(),
+    ]);
+
+    $this->actingAs($t['instructor'])
+        ->postJson('/api/auth/context', ['type' => 'organization', 'organization_id' => $t['organization']->id, 'membership_role' => 'instructor'])
+        ->assertOk();
+    $queue = $this->getJson('/api/instructor/submissions')->assertOk()
+        ->assertJsonPath('can_manage', true)
+        ->assertJsonPath('submissions.0.id', $current->id)
+        ->assertJsonPath('submissions.0.assignment.instructions', 'Do it.')
+        ->assertJsonPath('submissions.0.attempts_used', 2)
+        ->assertJsonPath('submissions.0.can_grade', true)
+        ->assertJsonCount(2, 'submissions.0.attempt_history')
+        ->assertJsonPath('submissions.0.attempt_history.0.id', $old->id)
+        ->assertJsonPath('submissions.0.attempt_history.0.reviews.0.feedback', 'Add quotes.')
+        ->assertJsonPath('submissions.0.attempt_history.0.reviews.0.instructor.name', 'Instructor')
+        ->assertJsonPath('submissions.0.attempt_history.1.id', $current->id);
+
+    // Organization admin: whole-organization queue, view-only.
+    $orgAdmin = User::create(['name' => 'Org Admin', 'email' => 'admin@brewrise.test', 'password' => Hash::make('password'), 'locale' => 'en', 'status' => 'active']);
+    $orgAdmin->profile()->create([]);
+    $orgAdmin->roleProfiles()->create(['role' => 'organization_admin', 'status' => 'active', 'verification_status' => 'confirmed']);
+    $orgAdmin->organizationMemberships()->create(['organization_id' => $t['organization']->id, 'membership_role' => 'organization_admin', 'status' => 'active']);
+    $this->actingAs($orgAdmin)
+        ->postJson('/api/auth/context', ['type' => 'organization', 'organization_id' => $t['organization']->id, 'membership_role' => 'organization_admin'])
+        ->assertOk();
+    $this->getJson('/api/instructor/submissions')->assertOk()
+        ->assertJsonPath('can_manage', false)
+        ->assertJsonPath('counts.pending', 1)
+        ->assertJsonPath('submissions.0.can_grade', false)
+        ->assertJsonPath('submissions.0.assignment.instructions', 'Do it.');
+    $this->postJson("/api/instructor/submissions/{$current->id}/review", ['decision' => 'approved'])
+        ->assertForbidden();
+});
