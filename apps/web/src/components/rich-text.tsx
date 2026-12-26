@@ -214,16 +214,18 @@ export function RichTextEditor({
     }
   }
 
-  function toggleHeading() {
+  // Major-section headings carry a level (H1/H2/H3) so a lesson mini
+  // table of contents can be derived from the block tree later.
+  function toggleHeading(level: 1 | 2 | 3) {
     saveSelection();
     const selection = window.getSelection();
     let node: Node | null = selection?.anchorNode ?? null;
-    let isHeading = false;
+    let currentTag = "";
     while (node && node !== editorRef.current) {
-      if (node instanceof HTMLElement && /^H[1-3]$/.test(node.tagName)) isHeading = true;
+      if (node instanceof HTMLElement && /^H[1-3]$/.test(node.tagName)) currentTag = node.tagName;
       node = node.parentNode;
     }
-    exec("formatBlock", isHeading ? "p" : "h2");
+    exec("formatBlock", currentTag === `H${level}` ? "p" : `h${level}`);
   }
 
   function applyLink() {
@@ -282,7 +284,7 @@ export function RichTextEditor({
   return (
     <div>
       <div
-        className={`overflow-hidden rounded-2xl bg-white ${error ? "ring-2 ring-red-500/50" : "focus-within:ring-2 focus-within:ring-navy/25"}`}
+        className={`overflow-hidden rounded-2xl border bg-white ${error ? "border-red-400 ring-2 ring-red-500/40" : "border-navy/15 focus-within:border-navy/35 focus-within:ring-2 focus-within:ring-navy/15"}`}
       >
         <div className="flex flex-wrap items-center gap-1.5 bg-mist px-2.5 py-2" role="toolbar" aria-label={ariaLabel}>
           {/* onMouseDown preventDefault keeps the text selection alive. */}
@@ -290,7 +292,9 @@ export function RichTextEditor({
           <button type="button" title={t("editorItalic")} aria-label={t("editorItalic")} className={`${toolButton} italic`} onMouseDown={(e) => e.preventDefault()} onClick={() => exec("italic")}>I</button>
           <button type="button" title={t("editorUnderline")} aria-label={t("editorUnderline")} className={`${toolButton} underline`} onMouseDown={(e) => e.preventDefault()} onClick={() => exec("underline")}>U</button>
           <span className="mx-0.5 h-6 w-px bg-navy/15" aria-hidden />
-          <button type="button" title={t("editorHeading")} aria-label={t("editorHeading")} className={toolButton} onMouseDown={(e) => e.preventDefault()} onClick={toggleHeading}>H</button>
+          {([1, 2, 3] as const).map((level) => (
+            <button key={level} type="button" title={t("editorHeadingLevel", { level })} aria-label={t("editorHeadingLevel", { level })} className={toolButton} onMouseDown={(e) => e.preventDefault()} onClick={() => toggleHeading(level)}>H{level}</button>
+          ))}
           <button type="button" title={t("editorBulletList")} aria-label={t("editorBulletList")} className={toolButton} onMouseDown={(e) => e.preventDefault()} onClick={() => exec("insertUnorderedList")}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-4.5 w-4.5" aria-hidden><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1" fill="currentColor" /><circle cx="4.5" cy="12" r="1" fill="currentColor" /><circle cx="4.5" cy="18" r="1" fill="currentColor" /></svg>
           </button>

@@ -520,7 +520,19 @@
     "toastDraftDiscardedTitle": "Đã xóa nháp",
     "toastDraftDiscardedMessage": "Nháp tự lưu của bài tập này đã bị xóa.",
     "toastDraftDiscardFailedTitle": "Chưa xóa được nháp",
-    "toastDraftDiscardFailedMessage": "Nháp vẫn còn được lưu. Hãy thử xóa lại."
+    "toastDraftDiscardFailedMessage": "Nháp vẫn còn được lưu. Hãy thử xóa lại.",
+    "workspaceGroupOperate": "Vận hành",
+    "workspaceGroupTeachingWork": "Giảng dạy",
+    "workspaceGroupPeople": "Con người",
+    "fileGroupDocuments": "Tài liệu",
+    "fileGroupData": "Bảng tính & dữ liệu",
+    "fileGroupMedia": "Đa phương tiện",
+    "fileGroupArchive": "Nén",
+    "fileSelectAll": "Chọn tất cả",
+    "continueLearning": "Tiếp tục học",
+    "lessonOutline": "Mục lục bài học",
+    "lessonSummary": "Mô tả ngắn",
+    "editorHeadingLevel": "Mục lớn cấp {level}"
   },
   "projects": {
     "title": "Dự án & Pitch",

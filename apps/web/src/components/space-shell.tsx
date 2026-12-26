@@ -56,6 +56,12 @@ const TEACHING_SECTION_ICONS: Record<TeachingSection, ReactNode> = {
   learners: <UsersIcon className="h-4.5 w-4.5 shrink-0" />,
 };
 
+const TEACHING_GROUPS: Array<{ key: string; labelKey: string; icon: ReactNode; sections: TeachingSection[] }> = [
+  { key: "operate", labelKey: "workspaceGroupOperate", icon: <ChartIcon className="h-5 w-5 shrink-0" />, sections: ["overview", "courses"] },
+  { key: "teaching-work", labelKey: "workspaceGroupTeachingWork", icon: <GraduationIcon className="h-5 w-5 shrink-0" />, sections: ["assignments", "queue"] },
+  { key: "people", labelKey: "workspaceGroupPeople", icon: <UsersIcon className="h-5 w-5 shrink-0" />, sections: ["learners"] },
+];
+
 /**
  * Protected layout (docs/UI_GUIDELINES.md, Layout layers): role-only
  * management spaces under /me/{role}. Alibaba-style centered frame:
@@ -99,7 +105,7 @@ export function SpaceShell({
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [toast, setToast] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [openGroup, setOpenGroup] = useState<"spaces" | "teaching" | null>(null);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [section, setSection] = useState<TeachingSection>("overview");
 
   useEffect(() => {
@@ -276,13 +282,13 @@ export function SpaceShell({
   // Flyout wrapper: `contents` on mobile so group header + items join
   // the horizontal menu row; a positioned anchor on desktop.
   const flyoutPanelClass = (open: boolean) =>
-    `contents lg:absolute lg:left-full lg:top-0 lg:z-30 lg:block lg:w-64 lg:pl-3 lg:transition-all lg:duration-150 ${
+    `contents lg:absolute lg:left-full lg:top-0 lg:z-50 lg:block lg:w-64 lg:pl-3 lg:transition-all lg:duration-150 ${
       open
         ? "lg:visible lg:translate-x-0 lg:opacity-100"
         : "lg:pointer-events-none lg:invisible lg:-translate-x-1 lg:opacity-0"
     }`;
   const flyoutCardClass =
-    "contents lg:block lg:max-h-[70dvh] lg:overflow-y-auto lg:rounded-3xl lg:bg-white lg:p-2 lg:ring-1 lg:ring-navy/10";
+    "contents lg:block lg:max-h-[70dvh] lg:overflow-y-auto lg:rounded-3xl lg:bg-white lg:p-2 lg:shadow-xl lg:shadow-navy/15 lg:ring-1 lg:ring-navy/10";
 
   const teachingSectionLabel: Record<TeachingSection, string> = {
     overview: learning("workspaceTabOverview"),
@@ -292,28 +298,16 @@ export function SpaceShell({
     learners: learning("workspaceTabLearners"),
   };
 
-  const quickItems: QuickSearchItem[] = [
-    ...(inTeachingSpace
-      ? TEACHING_SECTIONS.map((item) => ({
-          label: teachingSectionLabel[item],
-          desc: t(`spaceName.${routeRole}`),
-          icon: TEACHING_SECTION_ICONS[item],
-          onSelect: () => selectTeachingSection(item),
-        }))
-      : []),
-    ...spaces
-      .filter((role) => role !== routeRole)
-      .map((role) => ({
-        label: t(`spaceName.${role}`),
-        desc: t("mySpaces"),
-        icon: <RoleIcon role={role} className="h-5 w-5" />,
-        onSelect: () => void openSpace(role),
-      })),
-    { label: nav("learning"), desc: nav("learningDesc"), href: "/learning", icon: <BookIcon className="h-5 w-5" /> },
-    { label: nav("projects"), desc: nav("projectsDesc"), href: "/projects", icon: <ChartIcon className="h-5 w-5" /> },
-    { label: nav("switchRole"), desc: nav("switchRoleDesc"), href: "/me/switch", icon: <UsersIcon className="h-5 w-5" /> },
-    { label: t("backToPlatform"), href: "/", icon: <ArrowLeftIcon className="h-5 w-5" /> },
-  ];
+  // Quick search is scoped to this private role space only: no other
+  // roles, platform pages, switcher, or back links leak into it.
+  const quickItems: QuickSearchItem[] = inTeachingSpace
+    ? TEACHING_SECTIONS.map((item) => ({
+        label: teachingSectionLabel[item],
+        desc: t(`spaceName.${routeRole}`),
+        icon: TEACHING_SECTION_ICONS[item],
+        onSelect: () => selectTeachingSection(item),
+      }))
+    : [{ label: t(`spaceName.${routeRole}`), href: roleDashboardHref(routeRole), icon: <RoleIcon role={routeRole} className="h-5 w-5" /> }];
 
   return (
     <div className="min-h-dvh bg-mist">
@@ -359,7 +353,7 @@ export function SpaceShell({
         <div className="lg:grid lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:items-start lg:gap-5 xl:grid-cols-[16rem_minmax(0,1fr)] xl:gap-6">
           {/* One sticky sidebar inside the container; grouped menus
               fly out to the right instead of pushing content down. */}
-          <aside className="mt-3 rounded-3xl bg-navy text-white lg:sticky lg:top-[6.25rem] lg:my-5 lg:flex lg:h-[calc(100dvh-7.75rem)] lg:flex-col lg:rounded-[1.75rem]">
+          <aside className="relative z-40 mt-3 rounded-3xl bg-navy text-white lg:sticky lg:top-[6.25rem] lg:my-5 lg:flex lg:h-[calc(100dvh-7.75rem)] lg:flex-col lg:rounded-[1.75rem]">
             <nav
               aria-label={nav("dashboard")}
               onKeyDown={(event) => {
@@ -406,40 +400,38 @@ export function SpaceShell({
                 </div>
               </div>
 
-              {inTeachingSpace ? (
+              {inTeachingSpace ? TEACHING_GROUPS.map((group) => (
                 <div
+                  key={group.key}
                   className="contents lg:relative lg:block"
-                  onMouseEnter={() => setOpenGroup("teaching")}
-                  onMouseLeave={() => setOpenGroup((open) => (open === "teaching" ? null : open))}
+                  onMouseEnter={() => setOpenGroup(group.key)}
+                  onMouseLeave={() => setOpenGroup((open) => (open === group.key ? null : open))}
                 >
                   <button
                     type="button"
                     aria-haspopup="true"
-                    aria-expanded={openGroup === "teaching"}
-                    onClick={() => setOpenGroup((open) => (open === "teaching" ? null : "teaching"))}
-                    className={groupHeaderClass(openGroup === "teaching")}
+                    aria-expanded={openGroup === group.key}
+                    onClick={() => setOpenGroup((open) => (open === group.key ? null : group.key))}
+                    className={groupHeaderClass(openGroup === group.key || group.sections.includes(section))}
                   >
-                    <GraduationIcon className="h-5 w-5 shrink-0" />
+                    {group.icon}
                     <span className="min-w-0 flex-1 text-left">
-                      <span className="block truncate">{t(`spaceName.${routeRole}`)}</span>
-                      <span className="hidden truncate text-xs font-medium text-white/60 lg:block">{teachingSectionLabel[section]}</span>
+                      <span className="block truncate">{learning(group.labelKey)}</span>
+                      <span className="hidden truncate text-xs font-medium text-white/60 lg:block">
+                        {group.sections.includes(section) ? teachingSectionLabel[section] : group.sections.map((item) => teachingSectionLabel[item]).join(" · ")}
+                      </span>
                     </span>
                     <ChevronDownIcon className="h-4 w-4 shrink-0 -rotate-90" />
                   </button>
-                  <div className={flyoutPanelClass(openGroup === "teaching")}>
+                  <div className={flyoutPanelClass(openGroup === group.key)}>
                     <div className={flyoutCardClass}>
-                      <p className="hidden px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-ink/45 lg:block">
-                        {t(`spaceName.${routeRole}`)}
-                      </p>
-                      {TEACHING_SECTIONS.map((item) => (
+                      <p className="hidden px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-ink/45 lg:block">{learning(group.labelKey)}</p>
+                      {group.sections.map((item) => (
                         <button
                           key={item}
                           type="button"
                           aria-current={section === item ? "page" : undefined}
-                          onClick={() => {
-                            setOpenGroup(null);
-                            selectTeachingSection(item);
-                          }}
+                          onClick={() => { setOpenGroup(null); selectTeachingSection(item); }}
                           className={panelItemClass(section === item)}
                         >
                           {TEACHING_SECTION_ICONS[item]}
@@ -449,7 +441,7 @@ export function SpaceShell({
                     </div>
                   </div>
                 </div>
-              ) : null}
+              )) : null}
 
               <Link href="/me/switch" className={itemClass(false)}>
                 <UsersIcon className="h-5 w-5 shrink-0" />
@@ -464,7 +456,7 @@ export function SpaceShell({
               </Link>
             </div>
           </aside>
-          <div className="min-w-0">{children}</div>
+          <div className="relative z-0 min-w-0">{children}</div>
         </div>
       </div>
     </div>

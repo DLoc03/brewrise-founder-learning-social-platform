@@ -167,3 +167,11 @@ Inputs, content cards, and interface items must contrast clearly with the surfac
 ### Borders and shadows
 
 Separation comes from background tint, spacing and rounded corners. Decorative borders, rings and shadows are limited system-wide; borders remain only where functional: focus and error states, selected state, and faint table/section dividers. Inputs keep contrast through a white or light-gray background against their surface, never by relying on a border alone.
+
+## A2 feedback batch (2026-12-26)
+- Sidebar menus split into smaller groups (Operations / Teaching work / People); flyouts stack above content and search.
+- Light borders are allowed on inputs/elements; never nested bordered cards. Selects stay visible on white and mist.
+- Quick-search dropdowns are scoped to the current private role/page and carry a light shadow over white content.
+- Lesson viewed item is in the URL (`?lesson=` / `?assignment=`); reload reopens the viewed item. Continue goes to the item after the furthest completed lesson. No manual bookmark; Learners tab hidden until social features.
+- Rich editor headings have levels H1/H2/H3 for a future in-lesson mini TOC; editor has a light border.
+- Allowed file types are grouped (documents, spreadsheets/data, media, archives) with group quick-select and select-all.

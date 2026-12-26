@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A2 feedback batch: sidebar menus split into smaller groups with flyout stacking fixed; light input/element borders with visible selects; private quick search scoped to the current role/page with light dropdown shadow; lesson viewed item in URL with continue-from-furthest-completed, short description and mini outline, no manual bookmark or Learners tab; rich editor H1/H2/H3 major-section levels and light border; grouped file-type quick-select with select-all. Assignment ordering preview only, awaiting owner choice.
+
 
 - Guest header cleanup: exactly one language switcher is visible (owned by the account slot — compact beside Log in for guests, inside the avatar dropdown when signed in); quick menu search is removed from the Public guest header entirely (header box and mega-menu in-menu search) and lives only on Private/Protected surfaces after a user is confirmed, never on a bare session hint; mega menu and mobile app bar list only public destinations for guests (showcase, learning, projects, explore paths) and reveal private destinations (my courses, profile, Brewrise Space, create project, switch role) only after confirmation.
 

@@ -29,7 +29,7 @@ h1, h2, h3 { font-family: var(--font-heading); }
   select,
   textarea {
     background-color: #fff;
-    border: 1px solid rgb(18 59 109 / 0.28);
+    border: 1px solid rgb(18 59 109 / 0.18);
     color: var(--color-ink);
   }
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]):focus,
@@ -41,8 +41,9 @@ h1, h2, h3 { font-family: var(--font-heading); }
 
 /* Rich-text editor + read-only blocks share one look (components/rich-text.tsx). */
 .rich-content h1, .rich-content h2, .rich-content h3 { font-weight: 700; color: var(--color-ink); margin-top: 0.75rem; }
-.rich-content h1 { font-size: 1.25rem; }
-.rich-content h2 { font-size: 1.125rem; }
+.rich-content { font-size: .9375rem; line-height: 1.65; }
+.rich-content h1 { font-size: 1.15rem; }
+.rich-content h2 { font-size: 1.05rem; }
 .rich-content h3 { font-size: 1rem; }
 .rich-content p { margin-top: 0.5rem; }
 .rich-content > :first-child { margin-top: 0; }

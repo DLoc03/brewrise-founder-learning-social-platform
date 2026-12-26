@@ -520,7 +520,19 @@
     "toastDraftDiscardedTitle": "Draft discarded",
     "toastDraftDiscardedMessage": "The autosaved draft for this assignment was deleted.",
     "toastDraftDiscardFailedTitle": "Could not discard the draft",
-    "toastDraftDiscardFailedMessage": "The draft is still saved. Try discarding it again."
+    "toastDraftDiscardFailedMessage": "The draft is still saved. Try discarding it again.",
+    "workspaceGroupOperate": "Operations",
+    "workspaceGroupTeachingWork": "Teaching work",
+    "workspaceGroupPeople": "People",
+    "fileGroupDocuments": "Documents",
+    "fileGroupData": "Spreadsheets & data",
+    "fileGroupMedia": "Media",
+    "fileGroupArchive": "Archives",
+    "fileSelectAll": "Select all",
+    "continueLearning": "Continue learning",
+    "lessonOutline": "Lesson outline",
+    "lessonSummary": "Short description",
+    "editorHeadingLevel": "Major section level {level}"
   },
   "projects": {
     "title": "Projects & Pitch",

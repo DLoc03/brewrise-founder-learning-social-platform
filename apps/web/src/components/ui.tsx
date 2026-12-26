@@ -74,7 +74,7 @@ export function Select({
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => setOpen((state) => !state)}
-        className="flex cursor-pointer items-center gap-2 rounded-full bg-mist py-2.5 pl-4 pr-3 text-sm font-semibold text-navy transition hover:bg-navy/10"
+        className="flex cursor-pointer items-center gap-2 rounded-full border border-navy/20 bg-white py-2.5 pl-4 pr-3 text-sm font-semibold text-navy shadow-sm shadow-navy/5 transition hover:bg-mist"
       >
         <span className="max-w-44 truncate">{current?.label}</span>
         <ChevronDownIcon className={`h-4 w-4 shrink-0 transition ${open ? "rotate-180" : ""}`} />
@@ -83,7 +83,7 @@ export function Select({
         <div
           role="listbox"
           aria-label={ariaLabel}
-          className="scroll-area absolute left-0 top-12 z-30 max-h-72 w-60 overflow-y-auto rounded-3xl bg-white p-1.5 shadow-xl shadow-navy/10"
+          className="scroll-area absolute left-0 top-12 z-50 max-h-72 w-60 overflow-y-auto rounded-3xl bg-white p-1.5 shadow-xl shadow-navy/10"
         >
           {options.map((option) => {
             const active = option.value === value;

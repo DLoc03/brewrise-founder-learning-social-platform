@@ -27,11 +27,18 @@ import { FieldError, Toast, inputErrorRing } from "./feedback";
 import { ClockIcon, FileIcon, PencilIcon, PlusIcon, SearchIcon, UsersIcon } from "./icons";
 import { ConfirmDialog, Select } from "./ui";
 
+const FILE_TYPE_GROUPS: Array<{ labelKey: string; types: string[] }> = [
+  { labelKey: "fileGroupDocuments", types: ["pdf", "doc", "docx", "txt", "md"] },
+  { labelKey: "fileGroupData", types: ["xls", "xlsx", "ppt", "pptx", "csv"] },
+  { labelKey: "fileGroupMedia", types: ["png", "jpg", "jpeg", "webp"] },
+  { labelKey: "fileGroupArchive", types: ["zip"] },
+];
+
 type ToastState = { title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null;
 
 export function toLocalInputValue(iso: string | null | undefined): string {
   if (!iso) return "";
-  const date = new Date(iso);
+const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
@@ -763,33 +770,66 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
               <div className="sm:col-span-2">
                 <span className="text-sm font-semibold text-ink">{t("fieldAllowedFileTypes")}</span>
                 <p className="mt-1 text-xs leading-5 text-ink/55">{t("fieldAllowedFileTypesHint")}</p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {FILE_TYPE_WHITELIST.map((type) => {
-                    const active = form.allowedFileTypes.includes(type);
+                <div className="mt-2 space-y-2.5">
+                  {FILE_TYPE_GROUPS.map((group) => {
+                    const allActive = group.types.every((type) => form.allowedFileTypes.includes(type));
                     return (
-                      <button
-                        key={type}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => {
-                          setForm((current) => ({
-                            ...current,
-                            allowedFileTypes: active
-                              ? current.allowedFileTypes.filter((item) => item !== type)
-                              : [...current.allowedFileTypes, type],
-                          }));
-                          setFieldErrors((current) => ({ ...current, allowed_file_types: null }));
-                        }}
-                        className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold uppercase transition ${
-                          active
-                            ? "bg-navy text-white"
-                            : "bg-mist text-ink/50 hover:bg-navy/5"
-                        }`}
-                      >
-                        {type}
-                      </button>
+                      <div key={group.labelKey} className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-pressed={allActive}
+                          onClick={() => {
+                            setForm((current) => ({
+                              ...current,
+                              allowedFileTypes: allActive
+                                ? current.allowedFileTypes.filter((item) => !group.types.includes(item))
+                                : [...new Set([...current.allowedFileTypes, ...group.types])],
+                            }));
+                            setFieldErrors((current) => ({ ...current, allowed_file_types: null }));
+                          }}
+                          className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold transition ${allActive ? "bg-teal-brand text-white" : "bg-navy/10 text-navy hover:bg-navy/15"}`}
+                        >
+                          {t(group.labelKey)}
+                        </button>
+                        {group.types.map((type) => {
+                          const active = form.allowedFileTypes.includes(type);
+                          return (
+                            <button
+                              key={type}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => {
+                                setForm((current) => ({
+                                  ...current,
+                                  allowedFileTypes: active
+                                    ? current.allowedFileTypes.filter((item) => item !== type)
+                                    : [...current.allowedFileTypes, type],
+                                }));
+                                setFieldErrors((current) => ({ ...current, allowed_file_types: null }));
+                              }}
+                              className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold uppercase transition ${active ? "bg-navy text-white" : "bg-mist text-ink/50 hover:bg-navy/5"}`}
+                            >
+                              {type}
+                            </button>
+                          );
+                        })}
+                      </div>
                     );
                   })}
+                  <button
+                    type="button"
+                    aria-pressed={form.allowedFileTypes.length === FILE_TYPE_WHITELIST.length}
+                    onClick={() => {
+                      setForm((current) => ({
+                        ...current,
+                        allowedFileTypes: current.allowedFileTypes.length === FILE_TYPE_WHITELIST.length ? [] : [...FILE_TYPE_WHITELIST],
+                      }));
+                      setFieldErrors((current) => ({ ...current, allowed_file_types: null }));
+                    }}
+                    className="cursor-pointer rounded-full bg-navy/10 px-3.5 py-1.5 text-xs font-bold text-navy hover:bg-navy/15"
+                  >
+                    {t("fileSelectAll")}
+                  </button>
                 </div>
                 <FieldError id="assignment-allowed-file-types-error" message={fieldErrors.allowed_file_types} />
               </div>
