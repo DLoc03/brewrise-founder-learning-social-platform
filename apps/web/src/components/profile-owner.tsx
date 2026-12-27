@@ -11,7 +11,7 @@ import { FieldError, Toast, inputErrorRing } from "./feedback";
 import { fieldErrorsOf } from "@/lib/api-error";
 
 const inputClass =
-  "mt-1.5 w-full rounded-2xl bg-mist px-4 py-3 text-sm text-ink outline-none ring-navy/30 placeholder:text-ink/45 focus:ring-2";
+  "mt-1.5 w-full rounded-2xl bg-white px-4 py-3 text-sm text-ink outline-none ring-navy/30 placeholder:text-ink/45 focus:ring-2";
 
 /**
  * Owner-only edit island (headline / introduction / visibility).

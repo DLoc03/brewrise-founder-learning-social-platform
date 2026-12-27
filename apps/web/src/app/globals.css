@@ -18,6 +18,63 @@ body {
 
 h1, h2, h3 { font-family: var(--font-heading); }
 
+/* Contrast convention (A2 audit): every text input/select/textarea is a
+   white field with a visible navy border, so it never sinks into a white
+   card or the mist page background. Utility classes may still restyle a
+   field deliberately (e.g. transparent search inputs inside a pill add
+   border-0). Cards: white on mist, tinted/mist panels inside white cards —
+   never white-on-white. */
+@layer base {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]),
+  select,
+  textarea {
+    background-color: #fff;
+    border: 1px solid rgb(18 59 109 / 0.18);
+    color: var(--color-ink);
+  }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]):focus,
+  select:focus,
+  textarea:focus {
+    border-color: rgb(18 59 109 / 0.55);
+  }
+}
+
+/* Rich-text editor + read-only blocks share one look (components/rich-text.tsx). */
+.rich-content h1, .rich-content h2, .rich-content h3 { font-weight: 700; color: var(--color-ink); margin-top: 0.75rem; }
+.rich-content { font-size: .9375rem; line-height: 1.65; }
+.rich-content h1 { font-size: 1.15rem; }
+.rich-content h2 { font-size: 1.05rem; }
+.rich-content h3 { font-size: 1rem; }
+.rich-content p { margin-top: 0.5rem; }
+.rich-content > :first-child { margin-top: 0; }
+.rich-content ul, .rich-content ol { margin-top: 0.5rem; padding-left: 1.5rem; }
+.rich-content ul { list-style: disc; }
+.rich-content ol { list-style: decimal; }
+.rich-content blockquote {
+  margin-top: 0.75rem;
+  border-left: 4px solid rgb(242 163 60 / 0.6);
+  background: rgb(255 255 255 / 0.6);
+  padding: 0.5rem 1rem;
+  font-style: italic;
+}
+.rich-content table { margin-top: 0.75rem; width: 100%; border-collapse: collapse; background: #fff; }
+.rich-content td, .rich-content th {
+  border: 1px solid rgb(18 59 109 / 0.14);
+  padding: 0.5rem 0.75rem;
+  vertical-align: top;
+  min-width: 3rem;
+}
+.rich-content img {
+  max-width: 100%;
+  max-height: 24rem;
+  width: auto;
+  object-fit: contain;
+  border-radius: 1rem;
+  border: 1px solid rgb(18 59 109 / 0.12);
+  background: #fff;
+}
+.rich-content a { color: var(--color-navy); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+
 /* Thin rounded scrollbars; secondary containers reveal on hover without layout jump. */
 .scroll-area { scrollbar-gutter: stable; }
 @supports selector(::-webkit-scrollbar) {

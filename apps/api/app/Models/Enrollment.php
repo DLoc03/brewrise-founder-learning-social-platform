@@ -11,4 +11,5 @@ class Enrollment extends Model
     public function user(): BelongsTo { return $this->belongsTo(User::class); }
     public function lessonProgress(): HasMany { return $this->hasMany(LessonProgress::class); }
     public function submissions(): HasMany { return $this->hasMany(Submission::class); }
+    public function drafts(): HasMany { return $this->hasMany(SubmissionDraft::class); }
 }

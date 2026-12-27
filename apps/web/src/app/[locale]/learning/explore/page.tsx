@@ -117,7 +117,7 @@ function ExplorePaths() {
       <div className="mt-4 flex flex-wrap items-center gap-3 rounded-[1.75rem] bg-white p-4">
         <label className="flex min-w-0 sm:min-w-56 flex-1 items-center gap-2 rounded-full bg-mist px-3.5 py-2.5 text-ink/50">
           <SearchIcon className="h-4 w-4 shrink-0" />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("searchPathsPlaceholder")} className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink/45" />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("searchPathsPlaceholder")} className="w-full border-0 bg-transparent text-sm text-ink outline-none placeholder:text-ink/45" />
         </label>
         <label className="flex items-center gap-2 text-sm font-medium text-ink/70">
           {t("organization")}

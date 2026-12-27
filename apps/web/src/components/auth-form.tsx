@@ -86,7 +86,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   }
 
   const inputClass =
-    "mt-1.5 w-full rounded-2xl bg-mist px-4 py-3 text-sm text-ink outline-none ring-navy/30 focus:ring-2";
+    "mt-1.5 w-full rounded-2xl bg-white px-4 py-3 text-sm text-ink outline-none ring-navy/30 focus:ring-2";
 
   return (
     <main className="mx-auto max-w-md px-4 py-12">
