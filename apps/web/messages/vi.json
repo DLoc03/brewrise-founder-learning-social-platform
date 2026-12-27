@@ -627,6 +627,7 @@
     "classLoadError": "Chưa tải được lớp. Hãy thử lại.",
     "classDetailBack": "Về Lớp học",
     "classTabLearners": "Học viên",
+    "classTabGrading": "Chấm bài",
     "classTabAssignments": "Bài tập",
     "classAssignmentsEmpty": "Khóa học của lớp này chưa có bài tập nào.",
     "classLearnersEmpty": "Lớp này chưa có học viên nào.",

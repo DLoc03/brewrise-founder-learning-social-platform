@@ -80,10 +80,13 @@ function ReviewsList({ submission }: { submission: Submission }) {
 export function InstructorQueue({
   user,
   controlledOrganizationId,
+  fixedClassId,
 }: {
   user: CurrentUser;
   /** When set by the instructor workspace, the queue follows that organization and hides its own picker. */
   controlledOrganizationId?: number | null;
+  /** Option B: embedded in Lớp học hub, pinned to one class; same queue/data as the cross-class shortcut. */
+  fixedClassId?: number;
 }) {
   const t = useTranslations("learning");
   const tv = useTranslations("validation");
@@ -111,7 +114,7 @@ export function InstructorQueue({
     async (filters: { status: Tab; courseId: string; assignmentId: string; search: string }) => {
       setQueue(
         await fetchInstructorQueue({
-          status: filters.status,
+          status: fixedClassId ? "all" : filters.status,
           courseId: filters.courseId || undefined,
           assignmentId: filters.assignmentId || undefined,
           search: filters.search.trim() || undefined,
@@ -119,7 +122,7 @@ export function InstructorQueue({
       );
       setLoadError(false);
     },
-    [],
+    [fixedClassId],
   );
 
   useEffect(() => {
@@ -170,7 +173,7 @@ export function InstructorQueue({
       return;
     }
     setFeedbackError(null);
-    const currentList = queue?.submissions ?? [];
+    const currentList = (queue?.submissions ?? []).filter((item) => !fixedClassId || item.enrollment?.cohort?.id === fixedClassId);
     const index = currentList.findIndex((item) => item.id === reviewing.id);
     setBusy(true);
     try {
@@ -220,10 +223,29 @@ export function InstructorQueue({
         .sort((a, b) => a.version - b.version)
     : [];
 
+  const classSubmissions = fixedClassId
+    ? (queue?.submissions ?? []).filter((item) => item.enrollment?.cohort?.id === fixedClassId)
+    : (queue?.submissions ?? []);
+  const visibleSubmissions = fixedClassId
+    ? classSubmissions.filter((item) => tab === "all" || item.status === (tab === "pending" ? "submitted" : tab))
+    : classSubmissions;
+  const displayCounts = fixedClassId
+    ? {
+        pending: classSubmissions.filter((item) => item.status === "submitted").length,
+        approved: classSubmissions.filter((item) => item.status === "approved").length,
+        revision_requested: classSubmissions.filter((item) => item.status === "revision_requested").length,
+        all: classSubmissions.length,
+      }
+    : queue?.counts;
+
   return (
     <section aria-label={t("gradingQueue")}>
-      <h2 className="text-xl font-bold text-navy">{t("gradingQueue")}</h2>
-      <p className="mt-1 text-sm text-ink/60">{t("gradingSubtitle")}</p>
+      {fixedClassId ? null : (
+        <>
+          <h2 className="text-xl font-bold text-navy">{t("gradingQueue")}</h2>
+          <p className="mt-1 text-sm text-ink/60">{t("gradingSubtitle")}</p>
+        </>
+      )}
       {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
 
       {controlledOrganizationId === undefined ? (
@@ -276,12 +298,12 @@ export function InstructorQueue({
                 className={`min-h-11 cursor-pointer rounded-full px-4 py-2 text-sm font-semibold transition ${
                   tab === item
                     ? "bg-navy text-white"
-                    : "bg-white text-navy shadow-[0_2px_16px_rgba(18,59,109,0.07)] hover:bg-mist"
+                    : "bg-white text-navy hover:bg-mist"
                 }`}
               >
                 {tabLabel[item]}
                 <span className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold ${tab === item ? "bg-white/20" : "bg-mist text-ink/55"}`}>
-                  {queue.counts[item]}
+                  {displayCounts?.[item] ?? 0}
                 </span>
               </button>
             ))}
@@ -295,9 +317,10 @@ export function InstructorQueue({
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder={t("searchLearner")}
                 aria-label={t("searchLearner")}
-                className="min-h-11 w-full rounded-full bg-white py-2.5 pl-10 pr-4 text-sm text-ink shadow-[0_2px_16px_rgba(18,59,109,0.07)] outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2"
+                className="min-h-11 w-full rounded-full border border-navy/15 bg-white py-2.5 pl-10 pr-4 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2"
               />
             </label>
+            {fixedClassId ? null : (
             <Select
               value={courseId}
               ariaLabel={t("filterCourse")}
@@ -307,6 +330,7 @@ export function InstructorQueue({
               }}
               options={[{ value: "", label: t("allCourses") }, ...queue.courses.map((c) => ({ value: String(c.id), label: c.title }))]}
             />
+            )}
             <Select
               value={assignmentId}
               ariaLabel={t("filterAssignment")}
@@ -315,7 +339,7 @@ export function InstructorQueue({
             />
           </div>
 
-          {queue.submissions.length === 0 ? (
+          {visibleSubmissions.length === 0 ? (
             <p className={`${instructorCard} mt-6 px-5 py-6 text-center text-sm font-medium text-ink/65`}>
               {tab === "pending" ? t("queueDone") : t("queueEmpty")}
             </p>
@@ -333,7 +357,7 @@ export function InstructorQueue({
                   </tr>
                 </thead>
                 <tbody>
-                  {queue.submissions.map((submission) => {
+                  {visibleSubmissions.map((submission) => {
                     const gradeable = canGradeSubmission(submission, queue.can_manage);
                     return (
                       <tr key={submission.id} className="border-t border-navy/5 hover:bg-mist/60">

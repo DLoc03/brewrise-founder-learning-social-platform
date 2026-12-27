@@ -279,7 +279,7 @@ export function InstructorCourseDetail({ courseId }: { courseId: number }) {
   return (
     <section aria-label={course.title}>
       {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
-      <nav aria-label="breadcrumb" className="text-sm text-ink/60">
+      <nav aria-label="breadcrumb" className="mt-4 text-sm text-ink/60">
         <Link
           href="/me/instructor?section=courses"
           className="cursor-pointer font-semibold text-navy underline-offset-4 hover:underline"

@@ -627,6 +627,7 @@
     "classLoadError": "Could not load the class. Try again.",
     "classDetailBack": "Back to Classes",
     "classTabLearners": "Learners",
+    "classTabGrading": "Grading",
     "classTabAssignments": "Assignments",
     "classAssignmentsEmpty": "This class's course has no assignments yet.",
     "classLearnersEmpty": "This class has no learners yet.",

@@ -25,7 +25,7 @@
 
 Elements use almost no borders and no shadows. Separation comes from three background layers — page, tinted panel, white card — plus spacing and rounded corners. Borders remain only where function requires them: inputs, focus states, and essential row hairlines.
 
-**Instructor area exception (scoped):** Bento cards in the instructor workspace (`/me/instructor...`) are borderless white cards with a light shadow only. This exception applies nowhere else; other areas keep the no-shadow rule. In Vietnamese instructor screens, cohorts are labelled "Lớp" (English keeps "Cohort") via instructor-specific i18n keys; code, API and database names stay `cohort`. Instructor dates in Vietnamese render `dd/MM/yyyy HH:mm` (24h) through `lib/instructor-datetime.ts`.
+**Instructor area exception (scoped):** Bento cards in the instructor workspace (`/me/instructor...`) are borderless white cards with no shadow, like the rest of the platform; only dropdown menus carry a light shadow so they lift over white content. Inputs and selects use a light border for contrast. Instructor sidebar order is Tổng quan, Khóa học, Lớp học, Bài tập, Chấm bài; Lớp học is the per-class hub (Học viên/Bài tập/Chấm bài/Hạn nộp) while outer Bài tập/Chấm bài remain cross-class shortcuts showing the same data. In Vietnamese instructor screens, cohorts are labelled "Lớp" (English keeps "Cohort") via instructor-specific i18n keys; code, API and database names stay `cohort`. Instructor dates in Vietnamese render `dd/MM/yyyy HH:mm` (24h) through `lib/instructor-datetime.ts`.
 
 Pastel tints carry fixed semantic meaning. They are not decorative rainbow fills.
 

@@ -52,7 +52,7 @@ function spaceRoleFromPath(pathname: string): RoleKey {
 }
 
 // Flat instructor sidebar (Bước 5), in this order, no groups:
-// Tổng quan / Chấm bài (pending badge) / Lớp học / Bài tập / Khóa học.
+// Tổng quan / Khóa học / Lớp học / Bài tập / Chấm bài (pending badge).
 const TEACHING_SECTION_ICONS: Record<TeachingSection, ReactNode> = {
   overview: <ChartIcon className="h-5 w-5 shrink-0" />,
   queue: <GraduationIcon className="h-5 w-5 shrink-0" />,
@@ -71,8 +71,8 @@ const TEACHING_SECTION_ICONS: Record<TeachingSection, ReactNode> = {
  * as flyout panels to the right on hover/click instead of expanding
  * downward and pushing content. The flyout holds the role spaces
  * (Không gian của tôi); the teaching/organization sections are a
- * flat list under it — Tổng quan, Chấm bài with a pending badge,
- * Lớp học, Bài tập, Khóa học — with no groups and no Chuyển vai trò
+ * flat list under it — Tổng quan, Khóa học, Lớp học, Bài tập,
+ * Chấm bài with a pending badge — with no groups and no Chuyển vai trò
  * entry (role switching lives in the avatar menu only). On mobile the
  * sidebar becomes a horizontal scrolling menu row. No second inner
  * sidebar and no title topbar repeating what the sidebar already

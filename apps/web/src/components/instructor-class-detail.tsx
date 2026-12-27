@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * One class, one URL (Bước 4): tabs Học viên / Bài tập / Hạn nộp.
+ * One class, one URL (Bước 4): tabs Học viên / Bài tập / Chấm bài / Hạn nộp (Option B hub).
  * Bài tập shows submitted vs not-submitted for this class and can
  * expand the shared submitted/not learner list pinned to this class.
  * Hạn nộp edits this class's deadline override per assignment via
@@ -9,8 +9,9 @@
  */
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ApiError } from "@/lib/api-error";
+import { fetchMe, type CurrentUser } from "@/lib/auth";
 import {
   formatInstructorDateTime,
   fromInstructorLocalInput,
@@ -23,16 +24,17 @@ import {
   type InstructorClassDetail as ClassDetailPayload,
 } from "@/lib/learning";
 import { FieldError, Toast, inputErrorRing } from "./feedback";
-import { BookIcon, ClockIcon, UsersIcon } from "./icons";
+import { BookIcon, ClockIcon, FileIcon, GraduationIcon, UsersIcon } from "./icons";
 import {
   AssignmentLearnersPanel,
   AssignmentStatusBadge,
   instructorCard,
 } from "./instructor-assignments";
 import { SlowLearnerBadge } from "./instructor-learners";
+import { InstructorQueue } from "./instructor-queue";
 import { btnOutline } from "./ui";
 
-type Tab = "learners" | "assignments" | "deadlines";
+type Tab = "learners" | "assignments" | "grading" | "deadlines";
 type ToastState = { title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null;
 
 const inputClass =
@@ -58,13 +60,15 @@ export function InstructorClassDetail({ classId }: { classId: number }) {
   const [tab, setTab] = useState<Tab>(() => {
     if (typeof window === "undefined") return "learners";
     const value = new URLSearchParams(window.location.search).get("tab");
-    return value === "assignments" || value === "deadlines" ? value : "learners";
+    return value === "assignments" || value === "grading" || value === "deadlines" ? value : "learners";
   });
   const [expandedAssignmentId, setExpandedAssignmentId] = useState<number | null>(null);
   const [deadlineInputs, setDeadlineInputs] = useState<Record<number, string>>({});
   const [deadlineErrors, setDeadlineErrors] = useState<Record<number, string>>({});
   const [savingId, setSavingId] = useState<number | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
+  const [user, setUser] = useState<CurrentUser | null>(null);
+  useEffect(() => { fetchMe().then(setUser).catch(() => setUser(null)); }, []);
 
   const load = useCallback(async () => {
     setLoadState("loading");
@@ -172,7 +176,7 @@ export function InstructorClassDetail({ classId }: { classId: number }) {
   return (
     <section aria-label={item.name}>
       {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
-      <nav aria-label="breadcrumb" className="text-sm text-ink/60">
+      <nav aria-label="breadcrumb" className="mt-4 text-sm text-ink/60">
         <Link href="/me/instructor/classes" className="cursor-pointer font-semibold text-navy underline-offset-4 hover:underline">
           {t("classesTitle")}
         </Link>
@@ -220,24 +224,29 @@ export function InstructorClassDetail({ classId }: { classId: number }) {
       <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label={item.name}>
         {(
           [
-            ["learners", t("classTabLearners")],
-            ["assignments", t("classTabAssignments")],
-            ["deadlines", t("detailTabDeadline")],
-          ] as Array<[Tab, string]>
-        ).map(([value, label]) => (
+            ["learners", t("classTabLearners"), <UsersIcon key="i" className="h-4 w-4 shrink-0" />],
+            ["assignments", t("classTabAssignments"), <FileIcon key="i" className="h-4 w-4 shrink-0" />],
+            ["grading", t("classTabGrading"), <GraduationIcon key="i" className="h-4 w-4 shrink-0" />],
+            ["deadlines", t("detailTabDeadline"), <ClockIcon key="i" className="h-4 w-4 shrink-0" />],
+          ] as Array<[Tab, string, ReactNode]>
+        ).map(([value, label, icon]) => (
           <button
             key={value}
             type="button"
             role="tab"
             aria-selected={tab === value}
             onClick={() => setTab(value)}
-            className={`min-h-11 cursor-pointer rounded-full px-4 py-2 text-sm font-semibold transition ${
+            className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition ${
               tab === value
                 ? "bg-navy text-white"
-                : "bg-white text-navy shadow-[0_2px_16px_rgba(18,59,109,0.07)] hover:bg-mist"
+                : "bg-white text-navy hover:bg-mist"
             }`}
           >
+            {icon}
             {label}
+            {value === "grading" && pending ? (
+              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${tab === value ? "bg-white/20" : "bg-mist text-ink/55"}`}>{pending}</span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -340,9 +349,10 @@ export function InstructorClassDetail({ classId }: { classId: number }) {
                         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <Link
                             href={`/me/instructor/assignments/${assignment.id}?tab=submissions&from=${encodeURIComponent("section=assignments")}`}
-                            className="min-w-0 cursor-pointer truncate font-semibold text-ink underline-offset-4 hover:text-navy hover:underline"
+                            className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 truncate text-sm font-semibold text-ink underline-offset-4 hover:text-navy hover:underline"
                           >
-                            {assignment.title}
+                            <FileIcon className="h-4 w-4 shrink-0 text-navy" />
+                            <span className="truncate">{assignment.title}</span>
                           </Link>
                           {assignment.status === "draft" || assignment.status === "archived" ? (
                             <AssignmentStatusBadge status={assignment.status} />
@@ -386,6 +396,14 @@ export function InstructorClassDetail({ classId }: { classId: number }) {
             </ul>
           </section>
         )
+      ) : tab === "grading" ? (
+        <div className="mt-4">
+          {user ? (
+            <InstructorQueue user={user} controlledOrganizationId={item.organization_id} fixedClassId={classId} />
+          ) : (
+            <div className={`${instructorCard} h-32 animate-pulse`} aria-busy="true" />
+          )}
+        </div>
       ) : (
         <section className={`${instructorCard} mt-4 p-5 sm:p-6`} aria-label={t("detailTabDeadline")}>
           <p className="text-sm text-ink/60">{t("classDeadlineHint")}</p>

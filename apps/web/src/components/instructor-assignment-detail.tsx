@@ -2,12 +2,12 @@
 
 /**
  * Bước 1: assignment detail page. One assignment, one URL, four tabs
- * (submissions / content / deadline / settings) recorded on the URL.
- * Each tab saves only its own fields. Bento cards with a light shadow
- * apply to the instructor area only (docs/UI_GUIDELINES.md).
+ * (content / submissions / deadline / settings) recorded on the URL.
+ * Each tab saves only its own fields. Bento cards carry no shadow;
+ * only dropdown menus do (docs/UI_GUIDELINES.md).
  */
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiError, fieldErrorsOf } from "@/lib/api-error";
 import {
@@ -34,10 +34,10 @@ import {
 } from "@/lib/learning";
 import { FieldError, Toast, inputErrorRing } from "./feedback";
 import { AssignmentLearnersPanel, AssignmentStatusBadge } from "./instructor-assignments";
-import { ClockIcon } from "./icons";
+import { ClockIcon, FileIcon, SettingsIcon, UsersIcon } from "./icons";
 import { ConfirmDialog, Select, btnOutline, btnPrimary, useDismiss } from "./ui";
 
-const TABS = ["submissions", "content", "deadline", "settings"] as const;
+const TABS = ["content", "submissions", "deadline", "settings"] as const;
 type Tab = (typeof TABS)[number];
 type ToastState = { title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null;
 
@@ -48,14 +48,14 @@ const FILE_TYPE_GROUPS: Array<{ labelKey: string; types: string[] }> = [
   { labelKey: "fileGroupArchive", types: ["zip"] },
 ];
 
-const card = "rounded-3xl bg-white p-5 shadow-[0_2px_16px_rgba(18,59,109,0.07)] sm:p-6";
+const card = "rounded-3xl bg-white p-5 sm:p-6";
 const inputClass =
   "w-full rounded-2xl border border-navy/15 bg-white px-4 py-2.5 text-sm text-ink outline-none placeholder:text-ink/45 focus:border-navy focus:ring-2 focus:ring-navy/20 disabled:cursor-not-allowed disabled:bg-mist disabled:text-ink/55";
 
 function tabFromLocation(): Tab {
-  if (typeof window === "undefined") return "submissions";
+  if (typeof window === "undefined") return "content";
   const tab = new URLSearchParams(window.location.search).get("tab");
-  return (TABS as readonly string[]).includes(tab ?? "") ? (tab as Tab) : "submissions";
+  return (TABS as readonly string[]).includes(tab ?? "") ? (tab as Tab) : "content";
 }
 
 export function InstructorAssignmentDetail({ assignmentId }: { assignmentId: number }) {
@@ -377,17 +377,23 @@ export function InstructorAssignmentDetail({ assignmentId }: { assignmentId: num
 
   const locked = assignment.has_submissions ?? assignment.submissions_count > 0;
   const tabLabel: Record<Tab, string> = {
-    submissions: t("detailTabSubmissions"),
     content: t("detailTabContent"),
+    submissions: t("detailTabSubmissions"),
     deadline: t("detailTabDeadline"),
     settings: t("detailTabSettings"),
+  };
+  const tabIcon: Record<Tab, ReactNode> = {
+    content: <FileIcon className="h-4 w-4 shrink-0" />,
+    submissions: <UsersIcon className="h-4 w-4 shrink-0" />,
+    deadline: <ClockIcon className="h-4 w-4 shrink-0" />,
+    settings: <SettingsIcon className="h-4 w-4 shrink-0" />,
   };
 
   return (
     <section aria-label={assignment.title}>
       {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
 
-      <nav aria-label="breadcrumb" className="text-sm text-ink/60">
+      <nav aria-label="breadcrumb" className="mt-4 text-sm text-ink/60">
         <Link href={backHref} className="cursor-pointer font-semibold text-navy underline-offset-4 hover:underline">
           {t("detailBreadcrumbAssignments")}
         </Link>
@@ -480,10 +486,11 @@ export function InstructorAssignmentDetail({ assignmentId }: { assignmentId: num
               role="tab"
               aria-selected={tab === item}
               onClick={() => selectTab(item)}
-              className={`min-h-11 cursor-pointer rounded-full px-4 py-2 text-sm font-semibold transition ${
+              className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition ${
                 tab === item ? "bg-navy text-white" : "bg-mist text-navy hover:bg-navy/10"
               }`}
             >
+              {tabIcon[item]}
               {tabLabel[item]}
             </button>
           ))}

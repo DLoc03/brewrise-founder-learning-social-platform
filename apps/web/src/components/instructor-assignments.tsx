@@ -30,14 +30,14 @@ import {
   type InstructorAssignment,
 } from "@/lib/learning";
 import { Toast } from "./feedback";
-import { ClockIcon, PlusIcon, SearchIcon, UsersIcon } from "./icons";
+import { ClockIcon, FileIcon, PlusIcon, SearchIcon, UsersIcon } from "./icons";
 import { InstructorMenu, type InstructorMenuItem } from "./instructor-menu";
 import { ConfirmDialog, Select } from "./ui";
 
 type ToastState = { title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null;
 
 export const instructorCard =
-  "rounded-3xl bg-white shadow-[0_2px_16px_rgba(18,59,109,0.07)]";
+  "rounded-3xl bg-white";
 
 export function toLocalInputValue(iso: string | null | undefined): string {
   if (!iso) return "";
@@ -108,7 +108,7 @@ export function AssignmentLearnersPanel({
   }, [load]);
 
   return (
-    <div className="mt-4 border-t border-navy/10 pt-4">
+    <div>
       {toast ? <Toast title={toast.title} message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative min-w-52 flex-1 sm:max-w-72">
@@ -118,7 +118,7 @@ export function AssignmentLearnersPanel({
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t("searchLearner")}
             aria-label={t("searchLearner")}
-            className="w-full rounded-full bg-white py-2.5 pl-10 pr-4 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2"
+            className="w-full rounded-full border border-navy/15 bg-white py-2.5 pl-10 pr-4 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2"
           />
         </label>
         <Select
@@ -414,7 +414,7 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
           <h2 className="text-xl font-bold text-navy">{t("assignmentsTitle")}</h2>
           <p className="mt-1 text-sm text-ink/60">{t("assignmentsSubtitle")}</p>
           {!canManage ? (
-            <p className="mt-2 inline-block rounded-full bg-white px-3 py-1 text-xs font-bold text-navy shadow-[0_2px_16px_rgba(18,59,109,0.07)]">
+            <p className="mt-2 inline-block rounded-full bg-white px-3 py-1 text-xs font-bold text-navy">
               {t("workspaceViewOnly")}
             </p>
           ) : null}
@@ -450,7 +450,7 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
               className={`min-h-11 cursor-pointer rounded-full px-4 py-2 text-sm font-semibold transition ${
                 filter === value
                   ? "bg-navy text-white"
-                  : "bg-white text-navy shadow-[0_2px_16px_rgba(18,59,109,0.07)] hover:bg-mist"
+                  : "bg-white text-navy hover:bg-mist"
               }`}
             >
               {label}
@@ -483,9 +483,9 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
           <section key={course.pathId} className={`${instructorCard} mt-5 p-5 sm:p-6`} aria-label={course.pathTitle}>
             <h3 className="text-base font-bold text-navy">{course.pathTitle}</h3>
             {course.chapters.map((chapter) => (
-              <div key={chapter.moduleId} className="mt-4">
+              <div key={chapter.moduleId} className="mt-4 rounded-3xl bg-mist p-3 sm:p-4">
                 <h4 className="text-xs font-bold uppercase tracking-wide text-ink/45">{chapter.moduleTitle}</h4>
-                <ul className="mt-1 divide-y divide-navy/5">
+                <ul className="mt-2 space-y-2">
                   {chapter.assignments.map((assignment) => {
                     const deadline = assignmentDeadlineSummary(assignment);
                     const pending = pendingReviews(assignment);
@@ -498,14 +498,15 @@ export function InstructorAssignments({ canManageHint }: { canManageHint: boolea
                       )
                       .join("\n");
                     return (
-                      <li key={assignment.id} className="flex items-center gap-2 py-2.5">
+                      <li key={assignment.id} className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2.5">
                         <div className="min-w-0 flex-1">
                           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <Link
-                              href={`/me/instructor/assignments/${assignment.id}?tab=submissions&from=${encodeURIComponent(fromQuery)}`}
-                              className="min-w-0 cursor-pointer truncate font-semibold text-ink underline-offset-4 hover:text-navy hover:underline"
+                              href={`/me/instructor/assignments/${assignment.id}?from=${encodeURIComponent(fromQuery)}`}
+                              className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 truncate text-sm font-semibold text-ink underline-offset-4 hover:text-navy hover:underline"
                             >
-                              {assignment.title}
+                              <FileIcon className="h-4 w-4 shrink-0 text-navy" />
+                              <span className="truncate">{assignment.title}</span>
                             </Link>
                             {assignment.status === "draft" || assignment.status === "archived" ? (
                               <AssignmentStatusBadge status={assignment.status} />

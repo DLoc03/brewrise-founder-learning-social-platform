@@ -97,7 +97,7 @@ export function InstructorWorkspace({ user }: { user: CurrentUser }) {
     <section aria-label={t("workspaceTitle")}>
       {!isInstructor && selectedOrg ? (
         <p className="mb-4">
-          <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-navy shadow-[0_2px_16px_rgba(18,59,109,0.07)]">
+          <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-navy">
             {t("workspaceViewOnly")}
           </span>
         </p>

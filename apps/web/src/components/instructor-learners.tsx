@@ -99,7 +99,7 @@ export function InstructorAllLearners({
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t("searchLearner")}
             aria-label={t("searchLearner")}
-            className="min-h-11 w-full rounded-full bg-white py-2.5 pl-10 pr-4 text-sm text-ink shadow-[0_2px_16px_rgba(18,59,109,0.07)] outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2"
+            className="min-h-11 w-full rounded-full border border-navy/15 bg-white py-2.5 pl-10 pr-4 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2"
           />
         </label>
         <Select
@@ -148,7 +148,7 @@ export function InstructorAllLearners({
           className={`min-h-11 cursor-pointer rounded-full px-4 py-2 text-sm font-semibold transition ${
             slowOnly
               ? "bg-amber-brand/30 text-amber-900"
-              : "bg-white text-navy shadow-[0_2px_16px_rgba(18,59,109,0.07)] hover:bg-mist"
+              : "bg-white text-navy hover:bg-mist"
           }`}
         >
           {t("learnersSlowOnly")}

@@ -1,8 +1,8 @@
 /**
  * Teaching-space sections live in the single Protected sidebar (see
  * docs/UI_GUIDELINES.md, Layout layers) — never in a second inner
- * sidebar. Flat order (Bước 5): Tổng quan / Chấm bài / Lớp học /
- * Bài tập / Khóa học, no groups.
+ * sidebar. Flat order (Bước 5): Tổng quan / Khóa học / Lớp học /
+ * Bài tập / Chấm bài, no groups.
  *
  * Overview, queue, assignments and courses are sections of the
  * workspace page chosen through `?section=` (deep-linkable,
@@ -10,7 +10,7 @@
  * its own route (/me/instructor/classes and /classes/[id]); the
  * legacy `?section=learners` (and `?section=classes`) maps onto it.
  */
-export const TEACHING_SECTIONS = ["overview", "queue", "classes", "assignments", "courses"] as const;
+export const TEACHING_SECTIONS = ["overview", "courses", "classes", "assignments", "queue"] as const;
 export type TeachingSection = (typeof TEACHING_SECTIONS)[number];
 
 export const TEACHING_SECTION_EVENT = "brewrise:teaching-section";

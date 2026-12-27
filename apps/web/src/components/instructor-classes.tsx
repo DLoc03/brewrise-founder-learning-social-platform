@@ -88,7 +88,7 @@ export function InstructorClasses() {
       <p className="mt-1 text-sm text-ink/60">{t("classesSubtitle")}</p>
       {!canManage ? (
         <p className="mt-2">
-          <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-navy shadow-[0_2px_16px_rgba(18,59,109,0.07)]">
+          <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-navy">
             {t("workspaceViewOnly")}
           </span>
         </p>
@@ -111,7 +111,7 @@ export function InstructorClasses() {
             className={`min-h-11 cursor-pointer rounded-full px-4 py-2 text-sm font-semibold transition ${
               tab === value
                 ? "bg-navy text-white"
-                : "bg-white text-navy shadow-[0_2px_16px_rgba(18,59,109,0.07)] hover:bg-mist"
+                : "bg-white text-navy hover:bg-mist"
             }`}
           >
             {label}
@@ -133,7 +133,7 @@ export function InstructorClasses() {
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder={t("classesSearchPlaceholder")}
                 aria-label={t("classesSearchPlaceholder")}
-                className="min-h-11 w-full rounded-full bg-white py-2.5 pl-10 pr-4 text-sm text-ink shadow-[0_2px_16px_rgba(18,59,109,0.07)] outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2"
+                className="min-h-11 w-full rounded-full border border-navy/15 bg-white py-2.5 pl-10 pr-4 text-sm text-ink outline-none ring-navy/20 placeholder:text-ink/45 focus:ring-2"
               />
             </label>
             <Select
