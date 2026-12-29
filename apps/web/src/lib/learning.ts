@@ -17,6 +17,59 @@ export const DEFAULT_MAX_FILES = 5;
 /** Approved system ceiling, even if an instructor asks for more. */
 export const SYSTEM_MAX_FILE_SIZE_MB = 25;
 
+/** A3 grading: pass/fail only, or a 0-100 score with a passing threshold. */
+export type GradingMode = "pass_fail" | "score";
+export const GRADING_MAX_SCORE = 100;
+export const DEFAULT_PASSING_SCORE = 50;
+export type RubricCriterion = { title: string; description?: string | null; max_score: number };
+export type RubricScore = { title: string; max_score: number; score: number; comment?: string | null };
+export type ReviewDecision = "approved" | "revision_requested";
+
+/** One published grading (snapshot: later config edits never rewrite it). */
+export type SubmissionReview = {
+  id: number;
+  decision: string;
+  feedback: string | null;
+  created_at?: string;
+  instructor?: { id: number; name: string };
+  /** A3 snapshot fields; absent/null on pre-A3 or pass_fail reviews. */
+  score?: number | null;
+  max_score?: number | null;
+  passing_score?: number | null;
+  rubric_scores?: RubricScore[] | null;
+  override_reason?: string | null;
+  regrade_reason?: string | null;
+};
+
+/** Grading config carried by an assignment payload (older payloads omit it). */
+export type GradingConfig = {
+  grading_mode?: GradingMode | null;
+  max_score?: number | null;
+  passing_score?: number | null;
+  rubric?: RubricCriterion[] | null;
+};
+
+export function gradingModeOf(assignment: GradingConfig | null | undefined): GradingMode {
+  return assignment?.grading_mode === "score" ? "score" : "pass_fail";
+}
+export function passingScoreOf(assignment: GradingConfig | null | undefined): number {
+  const value = assignment?.passing_score;
+  return typeof value === "number" && value >= 0 && value <= GRADING_MAX_SCORE ? value : DEFAULT_PASSING_SCORE;
+}
+export function rubricOf(assignment: GradingConfig | null | undefined): RubricCriterion[] {
+  return (assignment?.rubric ?? []).filter(
+    (item) => item && typeof item.title === "string" && typeof item.max_score === "number" && item.max_score > 0,
+  );
+}
+export function rubricSum(rubric: RubricCriterion[]): number {
+  return rubric.reduce((sum, item) => sum + (Number.isFinite(item.max_score) ? item.max_score : 0), 0);
+}
+
+/** Decision the score preselects; the instructor may override with a reason. */
+export function suggestedDecision(score: number, passingScore: number): ReviewDecision {
+  return score >= passingScore ? "approved" : "revision_requested";
+}
+
 export type Assignment = {
   id: number;
   title: string;
@@ -36,6 +89,11 @@ export type Assignment = {
   allowed_file_types?: string[] | null;
   max_file_size_mb?: number | null;
   max_files?: number | null;
+  /** A3 grading config; absent means pass_fail. */
+  grading_mode?: GradingMode | null;
+  max_score?: number | null;
+  passing_score?: number | null;
+  rubric?: RubricCriterion[] | null;
 };
 
 export function assignmentModes(assignment: Pick<Assignment, "submission_modes">): SubmissionMode[] {
@@ -125,6 +183,16 @@ export type Progress = {
   assignments_approved: number;
   percent: number;
   completed: boolean;
+  /**
+   * A3 completion integrity: a completion already recognized stays
+   * recognized when new required content is added afterwards.
+   * `current_percent` is coverage of today's curriculum (may be < 100)
+   * and must be shown with the preserved completion, never alone.
+   */
+  completion_preserved?: boolean;
+  new_required_count?: number;
+  current_percent?: number;
+  completed_at?: string | null;
   next_missing: { kind: string; id: number; title: string; module_title: string; submission_status?: string | null } | null;
 };
 export type Submission = {
@@ -155,11 +223,15 @@ export type Submission = {
     allowed_file_types?: string[] | null;
     max_file_size_mb?: number | null;
     max_files?: number | null;
+    grading_mode?: GradingMode | null;
+    max_score?: number | null;
+    passing_score?: number | null;
+    rubric?: RubricCriterion[] | null;
     module?: { id: number; title: string; learning_path_id: number; learning_path?: { id: number; title: string } };
   };
   user?: { id: number; name: string; email: string };
   enrollment?: { id: number; cohort?: { id: number; name: string; learning_path_id: number; learning_path?: { id: number; title: string } } };
-  reviews?: Array<{ id: number; decision: string; feedback: string | null; created_at?: string; instructor?: { id: number; name: string } }>;
+  reviews?: SubmissionReview[];
   /** Grading queue: every attempt for this learner+assignment, oldest first, each with reviews. */
   attempt_history?: Submission[];
   attempts_used?: number;
@@ -216,6 +288,10 @@ export type InstructorAssignment = {
   allowed_file_types?: string[] | null;
   max_file_size_mb?: number | null;
   max_files?: number | null;
+  grading_mode?: GradingMode | null;
+  max_score?: number | null;
+  passing_score?: number | null;
+  rubric?: RubricCriterion[] | null;
   published_at: string | null;
   archived_at: string | null;
   module: { id: number; title: string; learning_path_id: number; learning_path: { id: number; title: string } };
@@ -284,6 +360,11 @@ export type AssignmentInput = {
   allowed_file_types: string[];
   max_file_size_mb: number;
   max_files: number;
+  /** A3 grading config; rubric criteria must sum to max_score (100). */
+  grading_mode?: GradingMode;
+  max_score?: number;
+  passing_score?: number | null;
+  rubric?: RubricCriterion[] | null;
 };
 export type CourseLearner = {
   enrollment_id: number;
@@ -297,6 +378,10 @@ export type CourseLearner = {
   assignments_approved: number;
   assignments_total: number;
   completed: boolean;
+  completion_preserved?: boolean;
+  new_required_count?: number;
+  current_percent?: number;
+  completed_at?: string | null;
   enrolled_at?: string | null;
   days_enrolled?: number | null;
   last_activity_at?: string | null;
@@ -353,6 +438,10 @@ export type InstructorLearner = {
   assignments_approved: number;
   assignments_total: number;
   completed: boolean;
+  completion_preserved?: boolean;
+  new_required_count?: number;
+  current_percent?: number;
+  completed_at?: string | null;
   is_slow: boolean;
   slow_reasons: SlowReason[];
   overdue_assignments: OverdueAssignment[];
@@ -762,11 +851,140 @@ export async function fetchInstructorQueue(filters: GradingFilters = { status: "
   return request<GradingQueue>(`/api/instructor/submissions?${params.toString()}`);
 }
 
-export async function reviewSubmission(submissionId: number, decision: string, feedback: string): Promise<void> {
+export type ReviewSubmissionInput = {
+  decision: ReviewDecision;
+  feedback: string;
+  /** Score mode only; omit/null for pass_fail. */
+  score?: number | null;
+  rubricScores?: RubricScore[] | null;
+  /** Required when the decision contradicts the score threshold. */
+  overrideReason?: string | null;
+  /** Required when re-grading an already graded submission. */
+  regradeReason?: string | null;
+  /** Stable per publish attempt until it succeeds (double-submit guard). */
+  idempotencyKey?: string;
+};
+
+export async function reviewSubmission(submissionId: number, input: ReviewSubmissionInput): Promise<void> {
   await request(`/api/instructor/submissions/${submissionId}/review`, {
     method: "POST",
-    body: JSON.stringify({ decision, feedback: feedback || null }),
+    body: JSON.stringify({
+      decision: input.decision,
+      feedback: input.feedback || null,
+      score: input.score ?? null,
+      rubric_scores: input.rubricScores ?? null,
+      override_reason: input.overrideReason?.trim() || null,
+      regrade_reason: input.regradeReason?.trim() || null,
+      idempotency_key: input.idempotencyKey ?? null,
+    }),
   });
+}
+
+/** A3 grading draft: private to its instructor, version-checked on save. */
+export type ReviewDraft = {
+  decision: ReviewDecision | null;
+  feedback: string | null;
+  score: number | null;
+  rubric_scores: RubricScore[] | null;
+  override_reason: string | null;
+  version?: number;
+  updated_at?: string | null;
+};
+
+function unwrapReviewDraft(data: unknown): ReviewDraft | null {
+  if (!data || typeof data !== "object") return null;
+  const record = data as Record<string, unknown>;
+  const draft = (record.draft ?? record.review_draft ?? record) as Record<string, unknown> | null;
+  if (!draft || typeof draft !== "object") return null;
+  if (
+    draft.decision === undefined && draft.feedback === undefined &&
+    draft.score === undefined && draft.rubric_scores === undefined
+  ) return null;
+  return {
+    decision: draft.decision === "approved" || draft.decision === "revision_requested" ? draft.decision : null,
+    feedback: typeof draft.feedback === "string" ? draft.feedback : null,
+    score: typeof draft.score === "number" ? draft.score : null,
+    rubric_scores: Array.isArray(draft.rubric_scores) ? (draft.rubric_scores as RubricScore[]) : null,
+    override_reason: typeof draft.override_reason === "string" ? draft.override_reason : null,
+    version: typeof draft.version === "number" ? draft.version : undefined,
+    updated_at: typeof draft.updated_at === "string" ? draft.updated_at : null,
+  };
+}
+
+/** Null when no draft exists yet (404 or an empty payload). */
+export async function fetchReviewDraft(submissionId: number): Promise<ReviewDraft | null> {
+  try {
+    return unwrapReviewDraft(await request<unknown>(`/api/instructor/submissions/${submissionId}/review-draft`));
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export type SaveReviewDraftInput = {
+  decision: ReviewDecision | null;
+  feedback: string;
+  score: number | null;
+  rubricScores: RubricScore[] | null;
+  overrideReason: string | null;
+  version?: number;
+};
+
+/** Autosave; throws ApiError 409 when another session saved first. */
+export async function saveReviewDraft(submissionId: number, input: SaveReviewDraftInput): Promise<ReviewDraft | null> {
+  const data = await request<unknown>(`/api/instructor/submissions/${submissionId}/review-draft`, {
+    method: "PUT",
+    body: JSON.stringify({
+      decision: input.decision,
+      feedback: input.feedback || null,
+      score: input.score,
+      rubric_scores: input.rubricScores,
+      override_reason: input.overrideReason?.trim() || null,
+      version: input.version ?? null,
+    }),
+  });
+  return unwrapReviewDraft(data);
+}
+
+export async function deleteReviewDraft(submissionId: number): Promise<void> {
+  await request(`/api/instructor/submissions/${submissionId}/review-draft`, { method: "DELETE" });
+}
+
+/** A3 class gradebook: learners x assignments, latest effective result. */
+export type GradebookResult = {
+  status: string;
+  score: number | null;
+  max_score: number | null;
+  passing_score: number | null;
+  attempts: number;
+};
+export type Gradebook = {
+  assignments: Array<{
+    id: number;
+    title: string;
+    grading_mode?: GradingMode | null;
+    max_score?: number | null;
+    passing_score?: number | null;
+    required?: boolean;
+    status?: AssignmentStatus;
+  }>;
+  learners: Array<{
+    user_id: number;
+    name: string;
+    email: string;
+    enrollment_id: number;
+    results: Record<string, GradebookResult>;
+  }>;
+  can_grade: boolean;
+};
+
+export async function fetchClassGradebook(cohortId: number): Promise<Gradebook> {
+  const data = await request<Gradebook>(`/api/instructor/classes/${cohortId}/gradebook`);
+  return {
+    assignments: Array.isArray(data?.assignments) ? data.assignments : [],
+    learners: Array.isArray(data?.learners) ? data.learners : [],
+    can_grade: data?.can_grade ?? false,
+  };
 }
 
 export async function fetchInstructorAssignments(): Promise<InstructorAssignmentsPayload> {

@@ -11,6 +11,8 @@ import { SOURCE_TARGETS, useNavigationSource } from "@/lib/navigation-context";
 import { ArrowLeftIcon, ArrowRightIcon, BuildingIcon, CheckIcon, ClockIcon, FileIcon, FlagIcon, GraduationIcon, LockIcon, MessageIcon, PlayIcon, SendIcon, } from "@/components/icons";
 import { Toast } from "@/components/feedback";
 import { RichBlocksView } from "@/components/rich-text";
+import { CompletionPreservedNote, coveragePercent, isCompletionPreserved } from "@/components/progress-note";
+import { ReviewScoreBreakdown } from "@/components/review-result";
 import { SubmissionForm } from "@/components/submission-form";
 import { AttachmentList, SubmissionContentView, SubmissionLinkList } from "@/components/submission-content";
 import { blocksOf } from "@/lib/rich-text";
@@ -213,10 +215,14 @@ export default function CourseWorkspacePage() {
               </div>
               <div className="min-w-0 flex-1 sm:min-w-48">
                 <div className="h-2.5 overflow-hidden rounded-full bg-mist">
-                  <div className="h-full rounded-full bg-navy" style={{ width: `${enrollment.progress.percent}%` }} />
+                  <div className="h-full rounded-full bg-navy" style={{ width: `${coveragePercent(enrollment.progress)}%` }} />
                 </div>
+                <CompletionPreservedNote progress={enrollment.progress} />
                 <p className="mt-1 text-xs text-ink/60">
-                  {enrollment.progress.percent}% · {t("lessonsCompletedOf", { done: enrollment.progress.lessons_completed, total: enrollment.progress.lessons_total })}
+                  {isCompletionPreserved(enrollment.progress)
+                    ? t("currentCoverage", { percent: coveragePercent(enrollment.progress) })
+                    : `${enrollment.progress.percent}%`}{" "}
+                  · {t("lessonsCompletedOf", { done: enrollment.progress.lessons_completed, total: enrollment.progress.lessons_total })}
                   {" · "}{t("assignments")} {enrollment.progress.assignments_approved}/{enrollment.progress.assignments_total}
                   {!enrollment.progress.completed ? ` · ${t("keepGoing")}` : ""}
                 </p>
@@ -548,6 +554,12 @@ export default function CourseWorkspacePage() {
                         </p>
                         {latest.status === "revision_requested" ? (
                           <p className="mt-1 text-sm font-medium text-amber-900">{t("revisionRequestedNote")}</p>
+                        ) : null}
+                        {latestReview && typeof latestReview.score === "number" ? (
+                          <>
+                            <p className="mt-1 text-xs font-bold uppercase tracking-wide text-ink/50">{t("yourScore")}</p>
+                            <ReviewScoreBreakdown review={latestReview} />
+                          </>
                         ) : null}
                         {latestReview?.feedback ? (
                           <p className="mt-1.5 whitespace-pre-wrap text-[15px] leading-7 text-ink">{latestReview.feedback}</p>

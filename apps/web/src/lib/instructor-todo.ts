@@ -59,6 +59,21 @@ export function canGradeSubmission(
   return true;
 }
 
+/**
+ * A3 re-grading: a graded submission may be graded again (new review,
+ * mandatory reason, history kept) by a viewer who may grade this class.
+ * Organization admins (can_grade=false) stay view-only.
+ */
+export function canRegradeSubmission(
+  submission: Pick<Submission, "status" | "can_grade">,
+  queueCanManage?: boolean,
+): boolean {
+  if (!isGradedSubmission(submission)) return false;
+  if (submission.can_grade === false) return false;
+  if (queueCanManage === false) return false;
+  return true;
+}
+
 export function isGradedSubmission(submission: Pick<Submission, "status">): boolean {
   return submission.status === "approved" || submission.status === "revision_requested";
 }

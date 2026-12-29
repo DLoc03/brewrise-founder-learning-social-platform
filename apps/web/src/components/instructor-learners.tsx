@@ -14,6 +14,7 @@ import { fetchCourseLearners, type CourseLearnersPayload } from "@/lib/learning"
 import { Toast } from "./feedback";
 import { SearchIcon } from "./icons";
 import { instructorCard } from "./instructor-assignments";
+import { CompletionPreservedNote } from "./progress-note";
 import { Select } from "./ui";
 
 export function SlowLearnerBadge({ reasons }: { reasons?: string[] }) {
@@ -226,7 +227,18 @@ export function InstructorAllLearners({
                         </span>
                       </td>
                       <td className="px-3 py-3">
-                        <span className="font-bold text-ink">{learner.progress_percent}%</span>
+                        <span className="font-bold text-ink">
+                          {learner.completion_preserved ? t("completionPreservedTitle") : `${learner.progress_percent}%`}
+                        </span>
+                        <CompletionPreservedNote
+                          progress={{
+                            percent: learner.progress_percent,
+                            completed: learner.completed,
+                            completion_preserved: learner.completion_preserved,
+                            new_required_count: learner.new_required_count,
+                            current_percent: learner.current_percent,
+                          }}
+                        />
                         <span className="block text-xs text-ink/50">
                           {t("learnersProgressDetail", {
                             lessonsDone: learner.lessons_completed,

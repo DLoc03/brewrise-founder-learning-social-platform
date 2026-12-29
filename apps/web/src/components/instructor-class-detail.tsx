@@ -24,17 +24,19 @@ import {
   type InstructorClassDetail as ClassDetailPayload,
 } from "@/lib/learning";
 import { FieldError, Toast, inputErrorRing } from "./feedback";
-import { BookIcon, ClockIcon, FileIcon, GraduationIcon, UsersIcon } from "./icons";
+import { BookIcon, ChartIcon, ClockIcon, FileIcon, GraduationIcon, UsersIcon } from "./icons";
 import {
   AssignmentLearnersPanel,
   AssignmentStatusBadge,
   instructorCard,
 } from "./instructor-assignments";
 import { SlowLearnerBadge } from "./instructor-learners";
+import { CompletionPreservedNote } from "./progress-note";
+import { InstructorGradebook } from "./instructor-gradebook";
 import { InstructorQueue } from "./instructor-queue";
 import { btnOutline } from "./ui";
 
-type Tab = "learners" | "assignments" | "grading" | "deadlines";
+type Tab = "learners" | "assignments" | "grading" | "gradebook" | "deadlines";
 type ToastState = { title: string; message: string; tone: "success" | "error" | "warning" | "info" } | null;
 
 const inputClass =
@@ -60,7 +62,7 @@ export function InstructorClassDetail({ classId }: { classId: number }) {
   const [tab, setTab] = useState<Tab>(() => {
     if (typeof window === "undefined") return "learners";
     const value = new URLSearchParams(window.location.search).get("tab");
-    return value === "assignments" || value === "grading" || value === "deadlines" ? value : "learners";
+    return value === "assignments" || value === "grading" || value === "gradebook" || value === "deadlines" ? value : "learners";
   });
   const [expandedAssignmentId, setExpandedAssignmentId] = useState<number | null>(null);
   const [deadlineInputs, setDeadlineInputs] = useState<Record<number, string>>({});
@@ -227,6 +229,7 @@ export function InstructorClassDetail({ classId }: { classId: number }) {
             ["learners", t("classTabLearners"), <UsersIcon key="i" className="h-4 w-4 shrink-0" />],
             ["assignments", t("classTabAssignments"), <FileIcon key="i" className="h-4 w-4 shrink-0" />],
             ["grading", t("classTabGrading"), <GraduationIcon key="i" className="h-4 w-4 shrink-0" />],
+            ["gradebook", t("classTabGradebook"), <ChartIcon key="i" className="h-4 w-4 shrink-0" />],
             ["deadlines", t("detailTabDeadline"), <ClockIcon key="i" className="h-4 w-4 shrink-0" />],
           ] as Array<[Tab, string, ReactNode]>
         ).map(([value, label, icon]) => (
@@ -304,7 +307,20 @@ export function InstructorClassDetail({ classId }: { classId: number }) {
                       ) : null}
                     </td>
                     <td className="px-3 py-3">
-                      <span className="font-bold text-ink">{learner.progress_percent}%</span>
+                      <span className="font-bold text-ink">
+                        {learner.completion_preserved
+                          ? t("completionPreservedTitle")
+                          : `${learner.progress_percent}%`}
+                      </span>
+                      <CompletionPreservedNote
+                        progress={{
+                          percent: learner.progress_percent,
+                          completed: learner.completed,
+                          completion_preserved: learner.completion_preserved,
+                          new_required_count: learner.new_required_count,
+                          current_percent: learner.current_percent, 
+                        }}
+                      />
                       <span className="block text-xs text-ink/50">
                         {t("learnersProgressDetail", {
                           lessonsDone: learner.lessons_completed,
@@ -396,6 +412,8 @@ export function InstructorClassDetail({ classId }: { classId: number }) {
             </ul>
           </section>
         )
+      ) : tab === "gradebook" ? (
+        <InstructorGradebook classId={classId} />
       ) : tab === "grading" ? (
         <div className="mt-4">
           {user ? (

@@ -11,6 +11,7 @@ import { AwardIcon, BookIcon, BuildingIcon, CompassIcon, FlagIcon, GraduationIco
 import { ExploreLink } from "@/components/ui";
 import { useGateLabel } from "@/components/learning-cards";
 import { EnrollmentCard, PathCard, SectionHeader } from "@/components/learning-cards";
+import { CompletionPreservedNote, coveragePercent, isCompletionPreserved } from "@/components/progress-note";
 import { fetchMe, type CurrentUser } from "@/lib/auth";
 import { enroll, fetchMyLearning, fetchPaths, type Enrollment, type LearningPath } from "@/lib/learning";
 
@@ -40,7 +41,10 @@ export default function LearningHubPage() {
     refresh().catch(() => setLoaded(true));
   }, [refresh]);
 
-  const continueEnrollment = enrollments.find((item) => !item.progress.completed) ?? null;
+  const continueEnrollment =
+    enrollments.find((item) => !item.progress.completed) ??
+    enrollments.find((item) => item.progress.completion_preserved && (item.progress.new_required_count ?? 0) > 0) ??
+    null;
   const enrolledPathIds = new Set(enrollments.map((item) => item.cohort.learning_path.id));
   const enrollmentByPath = new Map(enrollments.map((item) => [item.cohort.learning_path.id, item.id]));
   const openPaths = paths.filter((path) => path.cohorts?.some((cohort) => cohort.status === "open"));
@@ -124,10 +128,14 @@ export default function LearningHubPage() {
             </div>
             <div className="min-w-0 sm:min-w-48 flex-1">
               <div className="h-2.5 overflow-hidden rounded-full bg-mist">
-                <div className="h-full rounded-full bg-navy" style={{ width: `${continueEnrollment.progress.percent}%` }} />
+                <div className="h-full rounded-full bg-navy" style={{ width: `${coveragePercent(continueEnrollment.progress)}%` }} />
               </div>
+              <CompletionPreservedNote progress={continueEnrollment.progress} />
               <p className="mt-1.5 text-xs text-ink/60">
-                {continueEnrollment.progress.percent}% · {t("lessons")} {continueEnrollment.progress.lessons_completed}/{continueEnrollment.progress.lessons_total}
+                {isCompletionPreserved(continueEnrollment.progress)
+                  ? t("currentCoverage", { percent: coveragePercent(continueEnrollment.progress) })
+                  : `${continueEnrollment.progress.percent}%`}{" "}
+                · {t("lessons")} {continueEnrollment.progress.lessons_completed}/{continueEnrollment.progress.lessons_total}
                 {" · "}{t("assignments")} {continueEnrollment.progress.assignments_approved}/{continueEnrollment.progress.assignments_total}
               </p>
               {continueEnrollment.progress.next_missing ? (

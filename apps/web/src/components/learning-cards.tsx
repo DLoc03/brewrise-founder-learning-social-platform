@@ -6,6 +6,7 @@ import { Link } from "@/i18n/navigation";
 import type { Enrollment, LearningPath } from "@/lib/learning";
 import { withSource, type NavigationSource } from "@/lib/navigation-context";
 import { ArrowRightIcon, BuildingIcon, CheckIcon, FlagIcon, LayersIcon, PlayIcon, TagIcon } from "./icons";
+import { CompletionPreservedNote, coveragePercent, isCompletionPreserved } from "./progress-note";
 import { ConfirmDialog, ExploreLink, btnPrimary, linkButton } from "./ui";
 
 /** Localized display text for a gate key; raw keys never reach the screen. */
@@ -51,10 +52,14 @@ export function EnrollmentCard({ enrollment, source }: { enrollment: Enrollment;
       </p>
       <h3 className="mt-2 text-lg font-bold text-ink">{path.title}</h3>
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-mist">
-        <div className="h-full rounded-full bg-navy" style={{ width: `${enrollment.progress.percent}%` }} />
+        <div className="h-full rounded-full bg-navy" style={{ width: `${coveragePercent(enrollment.progress)}%` }} />
       </div>
+      <CompletionPreservedNote progress={enrollment.progress} className="mt-1.5 text-xs font-medium text-teal-brand" />
       <p className="mt-1.5 text-xs text-ink/60">
-        {enrollment.progress.percent}% · {t("lessons")} {enrollment.progress.lessons_completed}/
+        {isCompletionPreserved(enrollment.progress)
+          ? t("currentCoverage", { percent: coveragePercent(enrollment.progress) })
+          : `${enrollment.progress.percent}%`}{" "}
+        · {t("lessons")} {enrollment.progress.lessons_completed}/
         {enrollment.progress.lessons_total}
         {" · "}
         {t("assignments")} {enrollment.progress.assignments_approved}/{enrollment.progress.assignments_total}
