@@ -388,7 +388,7 @@ export function SpaceShell({
         <div className="lg:grid lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:items-start lg:gap-5 xl:grid-cols-[16rem_minmax(0,1fr)] xl:gap-6">
           {/* One sticky sidebar inside the container; grouped menus
               fly out to the right instead of pushing content down. */}
-          <aside className="relative z-40 mt-3 rounded-3xl bg-navy text-white lg:sticky lg:top-[6.25rem] lg:my-5 lg:flex lg:h-[calc(100dvh-7.75rem)] lg:flex-col lg:rounded-[1.75rem]">
+          <aside className="relative z-40 mt-3 min-h-16 rounded-3xl bg-navy text-white lg:sticky lg:top-[6.25rem] lg:my-5 lg:flex lg:h-[calc(100dvh-7.75rem)] lg:min-h-[calc(100dvh-7.75rem)] lg:shrink-0 lg:self-start lg:flex-col lg:rounded-[1.75rem]">
             <nav
               aria-label={nav("dashboard")}
               onKeyDown={(event) => {

@@ -11,7 +11,8 @@ class Submission extends Model
     public function enrollment(): BelongsTo { return $this->belongsTo(Enrollment::class); }
     public function assignment(): BelongsTo { return $this->belongsTo(Assignment::class); }
     public function user(): BelongsTo { return $this->belongsTo(User::class); }
-    public function reviews(): HasMany { return $this->hasMany(InstructorReview::class); }
+    public function reviews(): HasMany { return $this->hasMany(InstructorReview::class)->orderBy('id'); }
+    public function reviewDrafts(): HasMany { return $this->hasMany(InstructorReviewDraft::class); }
     public function attachments(): HasMany { return $this->hasMany(SubmissionAttachment::class)->orderBy('id'); }
     public function links(): HasMany { return $this->hasMany(SubmissionLink::class)->orderBy('sort_order')->orderBy('id'); }
 }

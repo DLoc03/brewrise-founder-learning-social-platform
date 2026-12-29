@@ -25,6 +25,12 @@ import {
 import { FieldError, Toast, inputErrorRing } from "./feedback";
 import { ChevronDownIcon } from "./icons";
 import { instructorCard } from "./instructor-assignments";
+import {
+  GradingConfigFields,
+  emptyGradingConfig,
+  gradingConfigPayload,
+  validateGradingConfig,
+} from "./grading-config-fields";
 import { Select, btnOutline, btnPrimary } from "./ui";
 
 const FILE_TYPE_GROUPS: Array<{ labelKey: string; types: string[] }> = [
@@ -63,6 +69,7 @@ export function InstructorAssignmentNew() {
     allowedFileTypes: [...FILE_TYPE_WHITELIST] as string[],
     maxFileSizeMb: "10",
     maxFiles: "5",
+    grading: emptyGradingConfig(),
   });
 
   const params = useMemo(
@@ -111,6 +118,7 @@ export function InstructorAssignmentNew() {
       errors.max_attempts = tv("assignmentMaxAttemptsInvalid");
     }
     if (form.submissionModes.length === 0) errors.submission_modes = tv("chooseSubmissionMode");
+    Object.assign(errors, validateGradingConfig(form.grading, tv));
     if (form.submissionModes.includes("file")) {
       if (form.allowedFileTypes.length === 0) errors.allowed_file_types = tv("chooseAllowedFileType");
       const size = Number(form.maxFileSizeMb);
@@ -150,6 +158,7 @@ export function InstructorAssignmentNew() {
       allowed_file_types: form.allowedFileTypes,
       max_file_size_mb: Number(form.maxFileSizeMb) || 10,
       max_files: Number(form.maxFiles) || 5,
+      ...gradingConfigPayload(form.grading),
     };
     setSaving(true);
     try {
@@ -170,6 +179,13 @@ export function InstructorAssignmentNew() {
       if (fieldKeys.some((key) => key.startsWith("allowed_file_types"))) mapped.allowed_file_types = tv("chooseAllowedFileType");
       if (fields.max_file_size_mb) mapped.max_file_size_mb = tv("maxFileSizeMbInvalid");
       if (fields.max_files) mapped.max_files = tv("maxFilesInvalid");
+      if (fields.passing_score) mapped.passing_score = tv("passingScoreInvalid");
+      if (fieldKeys.some((key) => key === "rubric" || key.startsWith("rubric."))) {
+        Object.assign(mapped, validateGradingConfig(form.grading, tv));
+        if (!Object.keys(mapped).some((key) => key.startsWith("rubric"))) {
+          mapped.rubric = tv("rubricSumInvalid", { sum: form.grading.rubric.reduce((sum, item) => sum + (Number(item.maxScore) || 0), 0) });
+        }
+      }
       if (Object.keys(mapped).length > 0) {
         setFieldErrors(mapped);
         if (Object.keys(mapped).some((field) => ADVANCED_FIELDS.includes(field))) setAdvancedOpen(true);
@@ -309,6 +325,13 @@ export function InstructorAssignmentNew() {
               <p className="mt-1 text-xs text-ink/55">{t("detailDueDefaultHint")}</p>
               <FieldError id="new-assignment-due-at-error" message={fieldErrors.due_at} />
             </div>
+
+            <GradingConfigFields
+              value={form.grading}
+              onChange={(grading) => setForm((current) => ({ ...current, grading }))}
+              errors={fieldErrors}
+              idPrefix="new-assignment"
+            />
 
             <div className="rounded-3xl bg-mist p-4 sm:p-5">
               <button

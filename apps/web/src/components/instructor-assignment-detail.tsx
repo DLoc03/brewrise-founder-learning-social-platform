@@ -35,6 +35,13 @@ import {
 import { FieldError, Toast, inputErrorRing } from "./feedback";
 import { AssignmentLearnersPanel, AssignmentStatusBadge } from "./instructor-assignments";
 import { ClockIcon, FileIcon, SettingsIcon, UsersIcon } from "./icons";
+import {
+  GradingConfigFields,
+  gradingConfigFromAssignment,
+  gradingConfigPayload,
+  validateGradingConfig,
+  type GradingConfigForm,
+} from "./grading-config-fields";
 import { ConfirmDialog, Select, btnOutline, btnPrimary, useDismiss } from "./ui";
 
 const TABS = ["content", "submissions", "deadline", "settings"] as const;
@@ -86,6 +93,7 @@ export function InstructorAssignmentDetail({ assignmentId }: { assignmentId: num
     maxFiles: "5",
     maxAttempts: "",
     required: true,
+    grading: gradingConfigFromAssignment(null) as GradingConfigForm,
   });
   const baseline = useRef("");
 
@@ -107,6 +115,7 @@ export function InstructorAssignmentDetail({ assignmentId }: { assignmentId: num
       maxFiles: String(assignmentMaxFiles(item)),
       maxAttempts: item.max_attempts === null ? "" : String(item.max_attempts),
       required: item.required,
+      grading: gradingConfigFromAssignment(item),
     };
     setContent(nextContent);
     setDeadline(nextDeadline);
@@ -264,6 +273,7 @@ export function InstructorAssignmentDetail({ assignmentId }: { assignmentId: num
     if (settings.maxAttempts && (!Number.isInteger(Number(settings.maxAttempts)) || Number(settings.maxAttempts) < 1)) {
       next.max_attempts = tv("assignmentMaxAttemptsInvalid");
     }
+    Object.assign(next, validateGradingConfig(settings.grading, tv));
     setErrors(next);
     if (Object.values(next).some(Boolean)) return;
     await saveTab({
@@ -273,6 +283,7 @@ export function InstructorAssignmentDetail({ assignmentId }: { assignmentId: num
       max_files: files,
       max_attempts: settings.maxAttempts ? Number(settings.maxAttempts) : null,
       required: settings.required,
+      ...gradingConfigPayload(settings.grading),
     });
   }
 
@@ -860,6 +871,14 @@ export function InstructorAssignmentDetail({ assignmentId }: { assignmentId: num
                 <p className="text-xs text-ink/55">{t("fieldMaxAttemptsHint")}</p>
               </div>
             </div>
+
+            <GradingConfigFields
+              value={settings.grading}
+              onChange={(grading) => setSettings((current) => ({ ...current, grading }))}
+              errors={errors}
+              disabled={!canManage}
+              idPrefix="detail"
+            />
 
             <div>
               <label className={`flex items-start gap-3 ${locked || !canManage ? "" : "cursor-pointer"}`}>

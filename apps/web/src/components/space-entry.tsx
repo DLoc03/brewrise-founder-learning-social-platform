@@ -10,6 +10,7 @@ import { directEntry, needsOrganizationPicker, organizationPickerHref, roleGroup
 import { ArrowRightIcon, BookIcon, BuildingIcon, ChartIcon, PlayIcon, RocketIcon } from "./icons";
 import { RoleAvatar, membershipRoleKey, roleDashboardHref, type RoleKey } from "./role-avatar";
 import { Toast } from "./feedback";
+import { CompletionPreservedNote, coveragePercent, isCompletionPreserved } from "./progress-note";
 
 /**
  * Không gian Brewrise (common space, /me): an overview dashboard with
@@ -113,7 +114,11 @@ export function SpaceEntry() {
   }
 
   const spaces = roleGroups(user).filter((group) => group.role !== "personal");
-  const current = enrollments.find((item) => !item.progress.completed) ?? enrollments[0] ?? null;
+  const current =
+    enrollments.find((item) => !item.progress.completed) ??
+    enrollments.find((item) => item.progress.completion_preserved && (item.progress.new_required_count ?? 0) > 0) ??
+    enrollments[0] ??
+    null;
   const completed = enrollments.filter((item) => item.progress.completed).length;
   const stats = [
     { label: t("joinedCourses"), value: enrollments.length },
@@ -144,13 +149,21 @@ export function SpaceEntry() {
                 <BookIcon className="h-4 w-4" />
                 {t("currentPathProgress")}: {current.cohort.learning_path.title}
               </span>
-              <span>{current.progress.percent}%</span>
+              <span>
+                {isCompletionPreserved(current.progress)
+                  ? learning("completionPreservedTitle")
+                  : `${current.progress.percent}%`}
+              </span>
             </p>
-            <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/20" role="progressbar" aria-valuenow={current.progress.percent} aria-valuemin={0} aria-valuemax={100}>
-              <div className="h-full rounded-full bg-amber-brand" style={{ width: `${Math.min(100, Math.max(0, current.progress.percent))}%` }} />
+            <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/20" role="progressbar" aria-valuenow={coveragePercent(current.progress)} aria-valuemin={0} aria-valuemax={100}>
+              <div className="h-full rounded-full bg-amber-brand" style={{ width: `${coveragePercent(current.progress)}%` }} />
             </div>
+            <CompletionPreservedNote progress={current.progress} className="mt-2 text-xs font-medium text-white" />
             <p className="mt-2 text-xs text-white/75">
               {current.cohort.name} · {learning("progress")}: {current.progress.lessons_completed}/{current.progress.lessons_total}
+              {isCompletionPreserved(current.progress)
+                ? ` · ${learning("currentCoverage", { percent: coveragePercent(current.progress) })}`
+                : ""}
             </p>
             <Link
               href={`/learning/${current.id}?from=brewrise-space`}

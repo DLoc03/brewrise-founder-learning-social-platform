@@ -19,7 +19,15 @@ class LearningProgress
             ->where('required', true)
             ->where('status', 'published');
         $completedLessonIds = $enrollment->lessonProgress()->where('status', 'completed')->pluck('lesson_id');
-        $approvedAssignmentIds = $enrollment->submissions()->where('status', 'approved')->pluck('assignment_id')->unique();
+        // Approved means the learner's latest attempt for the assignment
+        // is approved; a regrade of that attempt to revision_requested
+        // therefore drops current progress (completion itself, below,
+        // is never revoked).
+        $approvedAssignmentIds = $enrollment->submissions()
+            ->orderBy('version')->orderBy('id')
+            ->get(['assignment_id', 'status', 'version'])
+            ->groupBy('assignment_id')->map->last()
+            ->where('status', 'approved')->pluck('assignment_id')->unique();
 
         $total = $lessons->count() + $assignments->count();
         $done = $lessons->whereIn('id', $completedLessonIds)->count()
@@ -48,14 +56,35 @@ class LearningProgress
             }
         }
 
+        $percent = $total > 0 ? (int) round($done * 100 / $total) : 0;
+        $currentCompleted = $total > 0 && $done === $total;
+        // Completion integrity: a completed enrollment stays completed
+        // even when the curriculum grows afterwards (new required
+        // assignment, optional -> required, archived -> reopened) or a
+        // regrade drops an approval. Course completion (the historical
+        // achievement) is reported separately from current curriculum
+        // progress so the UI never shows a bare "completed - 92%".
+        $enrollmentCompleted = $enrollment->status === 'completed';
+        $completionPreserved = $enrollmentCompleted && $percent < 100;
+
         return [
             'lessons_total' => $lessons->count(),
             'lessons_completed' => $lessons->whereIn('id', $completedLessonIds)->count(),
             'assignments_total' => $assignments->count(),
             'assignments_approved' => $assignments->whereIn('id', $approvedAssignmentIds)->count(),
-            'percent' => $total > 0 ? (int) round($done * 100 / $total) : 0,
+            'percent' => $percent,
+            'current_percent' => $percent,
+            'done' => $done,
+            'total' => $total,
             'next_missing' => $nextMissing,
-            'completed' => $total > 0 && $done === $total,
+            'completed' => $enrollmentCompleted || $currentCompleted,
+            'current_completed' => $currentCompleted,
+            'status' => $enrollment->status,
+            'enrollment_status' => $enrollment->status,
+            'completed_at' => $enrollment->completed_at?->toJSON(),
+            'completed_percent' => $enrollmentCompleted ? 100 : null,
+            'completion_preserved' => $completionPreserved,
+            'new_required_count' => $completionPreserved ? max(0, $total - $done) : 0,
         ];
     }
 
@@ -83,6 +112,9 @@ class LearningProgress
                 ]
             );
             app(BadgeAwarder::class)->backfill();
+            // Recompute so completed_at/status in the payload reflect
+            // the completion just recorded.
+            $summary = $this->summary($enrollment->fresh());
         }
 
         return $summary;

@@ -4,6 +4,7 @@ import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { notFound } from "next/navigation";
 import { PlatformChrome } from "@/components/platform-chrome";
+import { ScrollTopOnNavigate } from "@/components/scroll-top";
 import { Providers } from "@/components/providers";
 import { routing } from "@/i18n/routing";
 import { rootMetadata } from "@/lib/metadata";
@@ -41,6 +42,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
       <body>
         <NextIntlClientProvider>
           <Providers>
+            <ScrollTopOnNavigate />
             <PlatformChrome initialSnapshot={initialSnapshot} sessionHint={sessionHint}>
               {children}
             </PlatformChrome>

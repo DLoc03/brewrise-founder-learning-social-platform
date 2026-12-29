@@ -10,7 +10,6 @@ use App\Models\CohortAssignmentDeadline;
 use App\Models\CohortInstructor;
 use App\Models\Submission;
 use App\Models\Enrollment;
-use App\Models\InstructorReview;
 use App\Models\Lesson;
 use App\Models\LessonProgress;
 use App\Models\LearningPath;
@@ -110,6 +109,12 @@ class AssignmentController extends Controller
             'allowed_file_types' => $validated['allowed_file_types'] ?? Assignment::SYSTEM_FILE_TYPES,
             'max_file_size_mb' => $validated['max_file_size_mb'] ?? Assignment::DEFAULT_MAX_FILE_SIZE_MB,
             'max_files' => $validated['max_files'] ?? Assignment::DEFAULT_MAX_FILES,
+            // A3 grading config: fixed 100-point scale; omitted mode
+            // keeps the legacy pass/fail behaviour.
+            'grading_mode' => $validated['grading_mode'] ?? 'pass_fail',
+            'max_score' => Assignment::MAX_SCORE,
+            'passing_score' => $validated['passing_score'] ?? Assignment::DEFAULT_PASSING_SCORE,
+            'rubric' => $validated['rubric'] ?? null,
             // New assignments start as drafts; learners see them only
             // after an explicit publish.
             'status' => 'draft',
@@ -131,7 +136,7 @@ class AssignmentController extends Controller
 
         // Nullable fields may be explicitly cleared with null; validated()
         // drops absent keys, so re-attach present-but-null values.
-        foreach (['instructions', 'due_at', 'max_attempts'] as $field) {
+        foreach (['instructions', 'due_at', 'max_attempts', 'rubric'] as $field) {
             if ($request->exists($field)) {
                 $validated[$field] = $request->input($field);
             }
@@ -140,7 +145,10 @@ class AssignmentController extends Controller
         $hasSubmissions = $assignment->submissions()->exists();
         if ($hasSubmissions) {
             // Title/instructions/sort order stay free; deadline, late
-            // policy, attempt cap and the A2 submission configuration
+            // policy, attempt cap, the A3 grading configuration (mode,
+            // passing score, rubric - applies to future reviews only,
+            // published reviews keep their snapshot) and the A2
+            // submission configuration
             // (modes, file types, size/count caps) may change (audited
             // below, applies to future submissions only, never
             // invalidating earlier ones). Required flag and containing
@@ -168,7 +176,7 @@ class AssignmentController extends Controller
             abort_unless($module->organization_id === $organizationId, 403, 'The module scope is not available.');
         }
 
-        $before = $assignment->only(['title', 'instructions', 'required', 'sort_order', 'path_module_id', 'due_at', 'late_policy', 'max_attempts', 'submission_modes', 'allowed_file_types', 'max_file_size_mb', 'max_files']);
+        $before = $assignment->only(['title', 'instructions', 'required', 'sort_order', 'path_module_id', 'due_at', 'late_policy', 'max_attempts', 'submission_modes', 'allowed_file_types', 'max_file_size_mb', 'max_files', 'grading_mode', 'max_score', 'passing_score', 'rubric']);
         $assignment->fill($validated)->save();
 
         AuditLog::record($request->user(), $contexts->current($request), 'assignment.updated', 'assignment', $assignment->id, [
@@ -310,17 +318,10 @@ class AssignmentController extends Controller
         }
         $enrollments = $query->get();
 
-        // Revision grants per enrollment in one query (see
-        // Assignment::revisionGrantsFor for the grant rule).
-        $grants = InstructorReview::query()
-            ->where('decision', 'revision_requested')
-            ->whereHas('submission', fn ($q) => $q
-                ->where('assignment_id', $assignment->id)
-                ->whereIn('enrollment_id', $enrollments->pluck('id')))
-            ->with('submission:id,enrollment_id')
-            ->get()
-            ->groupBy(fn (InstructorReview $review) => $review->submission->enrollment_id)
-            ->map->count();
+        // Effective revision grants per enrollment (see
+        // Assignment::revisionGrantsFor for the grant rule; regrades do
+        // not grant duplicates).
+        $grants = Assignment::revisionGrantsByEnrollment($assignment->id, $enrollments->pluck('id'));
 
         $assignment->loadMissing('cohortDeadlines');
         // can_grade per learner/class: only an instructor assigned to
@@ -371,6 +372,102 @@ class AssignmentController extends Controller
         ]);
     }
 
+
+    /**
+     * A3 gradebook for one class: assignment columns (published and
+     * archived, never drafts) and one row per active/completed learner
+     * with the latest attempt's status and effective score per
+     * assignment. Scores come from the latest review's snapshot, so
+     * later grading-config edits do not rewrite the book. The cohort's
+     * instructor may grade (can_grade=true); organization admins view
+     * only. Cross-organization cohorts look nonexistent (404).
+     */
+    public function gradebook(Request $request, Cohort $cohort, ActingContext $contexts): JsonResponse
+    {
+        [$organizationId, $role] = $this->readContext($request, $contexts);
+        abort_unless($cohort->organization_id === $organizationId, 404, 'The class was not found.');
+        $canGrade = $role === 'instructor'
+            && $cohort->instructors()->where('user_id', $request->user()->id)->exists();
+        abort_unless($canGrade || $role === 'organization_admin', 403, 'The class scope is not available.');
+
+        $assignments = Assignment::query()
+            ->where('organization_id', $organizationId)
+            ->whereIn('status', ['published', 'archived'])
+            ->whereHas('module', fn ($q) => $q->where('learning_path_id', $cohort->learning_path_id))
+            ->orderBy('path_module_id')->orderBy('sort_order')->orderBy('id')
+            ->get();
+        $enrollments = Enrollment::query()
+            ->where('organization_id', $organizationId)
+            ->where('cohort_id', $cohort->id)
+            ->whereIn('status', ['active', 'completed'])
+            ->with('user:id,name,email')
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (Enrollment $enrollment) => $enrollment->user !== null)
+            ->values();
+
+        $submissions = Submission::query()
+            ->whereIn('enrollment_id', $enrollments->pluck('id'))
+            ->whereIn('assignment_id', $assignments->pluck('id'))
+            ->with(['reviews' => fn ($q) => $q->orderBy('id')])
+            ->orderBy('version')->orderBy('id')
+            ->get()
+            ->groupBy(fn (Submission $submission) => $submission->enrollment_id.':'.$submission->assignment_id);
+
+        $learners = $enrollments->map(function (Enrollment $enrollment) use ($assignments, $submissions) {
+            $results = [];
+            $scores = [];
+            foreach ($assignments as $assignment) {
+                $attempts = $submissions[$enrollment->id.':'.$assignment->id] ?? collect();
+                $latest = $attempts->last();
+                $review = $latest?->reviews->last();
+                $score = $review?->score === null ? null : (float) $review->score;
+                if ($score !== null) {
+                    $scores[] = $score;
+                }
+                $results[$assignment->id] = [
+                    'status' => $latest?->status ?? 'not_submitted',
+                    'score' => $score,
+                    'max_score' => $review?->max_score_snapshot === null
+                        ? Assignment::MAX_SCORE : (float) $review->max_score_snapshot,
+                    'passing_score' => $review?->passing_score_snapshot === null
+                        ? $assignment->passingScore() : (float) $review->passing_score_snapshot,
+                    'decision' => $review?->decision,
+                    'attempts' => $attempts->count(),
+                    'submitted_at' => $latest?->submitted_at?->toJSON(),
+                    'submission_id' => $latest?->id,
+                    'review_id' => $review?->id,
+                ];
+            }
+
+            return [
+                'user_id' => $enrollment->user_id,
+                'name' => $enrollment->user->name,
+                'email' => $enrollment->user->email,
+                'enrollment_id' => $enrollment->id,
+                'enrollment_status' => $enrollment->status,
+                'average_score' => $scores === [] ? null : round(array_sum($scores) / count($scores), 2),
+                'results' => (object) $results,
+            ];
+        })->values();
+
+        return response()->json([
+            'cohort' => [
+                'id' => $cohort->id,
+                'name' => $cohort->name,
+                'learning_path_id' => $cohort->learning_path_id,
+            ],
+            'assignments' => $assignments->map(fn (Assignment $assignment) => array_merge([
+                'id' => $assignment->id,
+                'title' => $assignment->title,
+                'status' => $assignment->status,
+                'required' => (bool) $assignment->required,
+            ], $assignment->gradingConfig()))->values(),
+            'learners' => $learners,
+            'can_grade' => $canGrade,
+            'acting_role' => $role,
+        ]);
+    }
 
     /**
      * Learner statistics by course/cohort for the teaching space.
@@ -827,7 +924,8 @@ class AssignmentController extends Controller
 
             $completedLessonIds = $progressRows->where('status', 'completed')->pluck('lesson_id')
                 ->intersect($lessonIds)->unique();
-            $approvedAssignmentIds = $submissionRows->where('status', 'approved')->pluck('assignment_id')
+            $approvedAssignmentIds = $submissionRows->groupBy('assignment_id')->map->last()
+                ->where('status', 'approved')->pluck('assignment_id')
                 ->intersect($requiredAssignments->pluck('id'))->unique();
             $total = $lessonIds->count() + $requiredAssignments->count();
             $done = $completedLessonIds->count() + $approvedAssignmentIds->count();
@@ -1260,7 +1358,7 @@ class AssignmentController extends Controller
             }
         }
 
-        return $request->validate([
+        $validated = $request->validate([
             'path_module_id' => [...($creating ? ['required'] : $sometimes), 'integer'],
             'title' => [...($creating ? ['required'] : $sometimes), 'string', 'max:255'],
             'instructions' => ['nullable', 'string'],
@@ -1280,7 +1378,58 @@ class AssignmentController extends Controller
             'allowed_file_types.*' => ['in:'.implode(',', Assignment::SYSTEM_FILE_TYPES)],
             'max_file_size_mb' => ['sometimes', 'integer', 'min:1', 'max:1024'],
             'max_files' => ['sometimes', 'integer', 'min:1', 'max:50'],
+            // A3 grading configuration. The scale is fixed at 100
+            // (max_score is stored, never client-set); the passing
+            // threshold and the optional rubric are configurable.
+            'grading_mode' => ['sometimes', 'in:'.implode(',', Assignment::GRADING_MODES)],
+            'passing_score' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'rubric' => ['sometimes', 'nullable', 'array', 'min:1'],
+            'rubric.*.id' => ['sometimes', 'nullable'],
+            'rubric.*.title' => ['required', 'string', 'max:255'],
+            'rubric.*.description' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'rubric.*.max_score' => ['required', 'numeric', 'gt:0', 'max:100'],
         ]);
+
+        if (array_key_exists('passing_score', $validated)) {
+            $validated['passing_score'] = round((float) $validated['passing_score'], 2);
+        }
+        if (array_key_exists('rubric', $validated)) {
+            $validated['rubric'] = $this->validateRubric($validated['rubric']);
+        }
+
+        return $validated;
+    }
+
+    /**
+     * Rubric criteria must have unique non-empty titles and sum to the
+     * fixed 100-point scale. Returns the normalized criteria (or null
+     * for an explicitly cleared rubric).
+     */
+    private function validateRubric(mixed $rubric): ?array
+    {
+        if ($rubric === null) {
+            return null;
+        }
+        $criteria = Assignment::normalizeRubric($rubric);
+        if ($criteria === null || count($criteria) !== count((array) $rubric)) {
+            throw ValidationException::withMessages([
+                'rubric' => ['Every rubric criterion needs a title and a maximum score above 0.'],
+            ]);
+        }
+        $titles = array_map(fn ($criterion) => mb_strtolower($criterion['title']), $criteria);
+        if (count($titles) !== count(array_unique($titles))) {
+            throw ValidationException::withMessages([
+                'rubric' => ['Rubric criterion titles must be unique.'],
+            ]);
+        }
+        $sum = round(array_sum(array_column($criteria, 'max_score')), 2);
+        if (abs($sum - Assignment::MAX_SCORE) > 0.01) {
+            throw ValidationException::withMessages([
+                'rubric' => ['Rubric criterion scores must add up to 100.'],
+            ]);
+        }
+
+        return $criteria;
     }
 
     /** Assignment array with module/path, cohort overrides and learner counts. */

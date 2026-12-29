@@ -10,6 +10,7 @@ use App\Models\CohortAssignmentDeadline;
 use App\Models\Enrollment;
 use App\Models\EvidenceItem;
 use App\Models\InstructorReview;
+use App\Models\InstructorReviewDraft;
 use App\Models\LearningPath;
 use App\Models\Lesson;
 use App\Models\Submission;
@@ -401,7 +402,7 @@ class LearningController extends Controller
         $submissions = $query
             ->with([
                 // Submission rows carry is_late/applied_due_at columns.
-                'assignment:id,title,instructions,path_module_id,status,due_at,late_policy,required,max_attempts,submission_modes,allowed_file_types,max_file_size_mb,max_files',
+                'assignment:id,title,instructions,path_module_id,status,due_at,late_policy,required,max_attempts,submission_modes,allowed_file_types,max_file_size_mb,max_files,grading_mode,max_score,passing_score,rubric',
                 'assignment.module:id,title,learning_path_id',
                 'assignment.module.learningPath:id,title',
                 'user:id,name,email',
@@ -458,6 +459,21 @@ class LearningController extends Controller
         ]);
     }
 
+    /**
+     * Publish a review (A3). The decision stays the business outcome
+     * (approved / revision_requested); in score mode the score preselects
+     * it (score >= passing_score suggests approved) and a decision that
+     * differs from the suggestion needs an override_reason. Reviewing an
+     * already-reviewed current attempt is a regrade: it needs a
+     * regrade_reason and creates a new review version, never editing
+     * history. The submission row is locked inside a transaction and an
+     * idempotency_key replay returns the original review, so double
+     * submits and two instructors racing cannot create duplicates.
+     * Regrading approved -> revision_requested keeps the historical
+     * evidence (marked superseded), badge and course completion; only
+     * current progress drops. Extra attempts are derived from the
+     * effective review per submission, so regrades never grant twice.
+     */
     public function reviewSubmission(Request $request, Submission $submission, ActingContext $contexts, LearningProgress $progress): JsonResponse
     {
         $organizationId = $this->instructorOrganizationId($request, $contexts);
@@ -471,58 +487,413 @@ class LearningController extends Controller
         $validated = $request->validate([
             'decision' => ['required', 'in:approved,revision_requested'],
             'feedback' => ['required_if:decision,revision_requested', 'nullable', 'string', 'min:3'],
+            'score' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
+            'rubric_scores' => ['sometimes', 'nullable', 'array'],
+            'rubric_scores.*.title' => ['required', 'string', 'max:255'],
+            'rubric_scores.*.max_score' => ['required', 'numeric', 'gt:0', 'max:100'],
+            'rubric_scores.*.score' => ['required', 'numeric', 'min:0'],
+            'rubric_scores.*.comment' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'override_reason' => ['sometimes', 'nullable', 'string'],
+            'regrade_reason' => ['sometimes', 'nullable', 'string'],
+            'idempotency_key' => ['sometimes', 'nullable', 'string', 'max:128'],
+            'expected_status' => ['sometimes', 'nullable', 'in:submitted,approved,revision_requested'],
         ]);
-        abort_unless($submission->status === 'submitted', 422, 'This submission is not awaiting review.');
-        $isCurrent = ! Submission::where('enrollment_id', $submission->enrollment_id)
-            ->where('assignment_id', $submission->assignment_id)
-            ->where('version', '>', $submission->version)->exists();
-        abort_unless($isCurrent, 422, 'A newer attempt exists; review the current attempt.');
 
-        $review = InstructorReview::create([
-            'organization_id' => $submission->organization_id,
-            'submission_id' => $submission->id,
-            'instructor_user_id' => $request->user()->id,
-            'decision' => $validated['decision'],
-            'feedback' => $validated['feedback'] ?? null,
-        ]);
-        $submission->update(['status' => $validated['decision']]);
+        $result = DB::transaction(function () use ($request, $submission, $validated, $contexts) {
+            // Lock the submission row: concurrent reviews of the same
+            // attempt serialize here and re-read the fresh status.
+            $locked = Submission::query()->whereKey($submission->id)->lockForUpdate()->firstOrFail();
 
-        if ($validated['decision'] === 'approved') {
-            EvidenceItem::updateOrCreate(
-                [
-                    'user_id' => $submission->user_id,
-                    'kind' => 'assignment_approved',
-                    'subject_type' => 'assignment',
-                    'subject_id' => $submission->assignment_id,
-                ],
-                [
-                    'organization_id' => $submission->organization_id,
-                    'title' => 'Assignment approved: '.$submission->assignment->title,
-                    'trust_label' => 'confirmed_by_related_party',
-                    'status' => 'recorded',
-                    'confirmed_by_user_id' => $request->user()->id,
-                    'occurred_at' => now(),
-                    'metadata' => ['submission_id' => $submission->id, 'enrollment_id' => $submission->enrollment_id],
-                ]
-            );
-        }
+            $idempotencyKey = $validated['idempotency_key'] ?? null;
+            if ($idempotencyKey !== null && $idempotencyKey !== '') {
+                $existing = InstructorReview::query()
+                    ->where('instructor_user_id', $request->user()->id)
+                    ->where('submission_id', $locked->id)
+                    ->where('idempotency_key', $idempotencyKey)
+                    ->first();
+                if ($existing) {
+                    return [
+                        'review' => $existing,
+                        'submission' => $locked,
+                        'idempotent_replay' => true,
+                        'suggested_decision' => $this->suggestedDecision($existing),
+                        'extra_attempt_granted' => false,
+                    ];
+                }
+            }
 
-        // A revision request grants the learner one extra attempt beyond
-        // max_attempts; the grant itself is derived by counting these
-        // reviews (Assignment::revisionGrantsFor) and recorded here.
-        AuditLog::record($request->user(), $contexts->current($request), 'learning.submission_reviewed', 'submission', $submission->id, [
-            'decision' => $validated['decision'],
-            'extra_attempt_granted' => $validated['decision'] === 'revision_requested',
-            'enrollment_id' => $submission->enrollment_id,
-            'assignment_id' => $submission->assignment_id,
-        ]);
+            $isCurrent = ! Submission::where('enrollment_id', $locked->enrollment_id)
+                ->where('assignment_id', $locked->assignment_id)
+                ->where('version', '>', $locked->version)->exists();
+            abort_unless($isCurrent, 422, 'A newer attempt exists; review the current attempt.');
+
+            if (! empty($validated['expected_status']) && $validated['expected_status'] !== $locked->status) {
+                abort(409, 'This submission changed since it was loaded. Reload before reviewing.');
+            }
+
+            $isRegrade = in_array($locked->status, ['approved', 'revision_requested'], true);
+            abort_unless($locked->status === 'submitted' || $isRegrade, 422, 'This submission is not awaiting review.');
+            $regradeReason = $this->cleanReason($validated['regrade_reason'] ?? null);
+            if ($isRegrade && $regradeReason === null) {
+                throw ValidationException::withMessages([
+                    'regrade_reason' => ['Give a reason for changing this published result.'],
+                ]);
+            }
+
+            $assignment = $locked->assignment()->firstOrFail();
+            $grading = $this->gradingForReview($assignment, $validated);
+            $previousReview = InstructorReview::query()->where('submission_id', $locked->id)->orderByDesc('id')->first();
+            $wasEffectiveRevision = $previousReview?->decision === 'revision_requested';
+
+            $review = InstructorReview::create([
+                'organization_id' => $locked->organization_id,
+                'submission_id' => $locked->id,
+                'instructor_user_id' => $request->user()->id,
+                'decision' => $validated['decision'],
+                'feedback' => $validated['feedback'] ?? null,
+                'score' => $grading['score'],
+                'max_score_snapshot' => $grading['max_score_snapshot'],
+                'passing_score_snapshot' => $grading['passing_score_snapshot'],
+                'rubric_snapshot' => $grading['rubric_snapshot'],
+                'rubric_scores' => $grading['rubric_scores'],
+                'override_reason' => $grading['override_reason'],
+                'regrade_reason' => $isRegrade ? $regradeReason : null,
+                'is_regrade' => $isRegrade,
+                'review_version' => $locked->reviews()->count() + 1,
+                'idempotency_key' => $idempotencyKey !== '' ? $idempotencyKey : null,
+            ]);
+            $locked->update(['status' => $validated['decision']]);
+
+            // Publishing consumes this instructor's private draft.
+            InstructorReviewDraft::query()
+                ->where('instructor_user_id', $request->user()->id)
+                ->where('submission_id', $locked->id)
+                ->delete();
+
+            $this->recordReviewEvidence($locked, $assignment, $review, $request->user()->id);
+
+            // A revision request grants one extra attempt only when this
+            // submission newly becomes an effective revision (derived in
+            // Assignment::revisionGrantsFor); regrading revision ->
+            // revision grants nothing new.
+            $extraAttemptGranted = $validated['decision'] === 'revision_requested' && ! $wasEffectiveRevision;
+            AuditLog::record($request->user(), $contexts->current($request), 'learning.submission_reviewed', 'submission', $locked->id, [
+                'decision' => $validated['decision'],
+                'score' => $grading['score'],
+                'suggested_decision' => $grading['suggested_decision'],
+                'is_regrade' => $isRegrade,
+                'review_id' => $review->id,
+                'review_version' => $review->review_version,
+                'extra_attempt_granted' => $extraAttemptGranted,
+                'enrollment_id' => $locked->enrollment_id,
+                'assignment_id' => $locked->assignment_id,
+            ], $grading['override_reason'] ?? ($isRegrade ? $regradeReason : null));
+
+            return [
+                'review' => $review,
+                'submission' => $locked,
+                'idempotent_replay' => false,
+                'suggested_decision' => $grading['suggested_decision'],
+                'extra_attempt_granted' => $extraAttemptGranted,
+            ];
+        });
+
+        $freshSubmission = $result['submission']->fresh();
 
         return response()->json([
-            'review' => $review,
-            'submission' => $submission->fresh()->load('attachments', 'links'),
-            'progress' => $progress->refreshCompletion($submission->enrollment),
+            'review' => $result['review'],
+            'submission' => $freshSubmission->load('attachments', 'links', 'reviews.instructor:id,name'),
+            'progress' => $progress->refreshCompletion($freshSubmission->enrollment),
+            'idempotent_replay' => $result['idempotent_replay'],
+            'suggested_decision' => $result['suggested_decision'],
+            'extra_attempt_granted' => $result['extra_attempt_granted'],
         ]);
     }
+
+    /**
+     * Resolve score/rubric/override for a review against the assignment's
+     * current grading configuration (snapshotted onto the review).
+     * Pass/fail assignments ignore any sent score. In score mode the
+     * score is required; with a rubric it is the server-computed sum of
+     * the criterion scores, which must match the configured criteria.
+     */
+    private function gradingForReview(Assignment $assignment, array $validated): array
+    {
+        $maxScore = Assignment::MAX_SCORE;
+        $passingScore = $assignment->passingScore();
+        if ($assignment->gradingMode() !== 'score') {
+            return [
+                'score' => null,
+                'max_score_snapshot' => $maxScore,
+                'passing_score_snapshot' => $passingScore,
+                'rubric_snapshot' => null,
+                'rubric_scores' => null,
+                'override_reason' => null,
+                'suggested_decision' => null,
+            ];
+        }
+
+        $rubric = $assignment->rubricCriteria();
+        $rubricScores = null;
+        if ($rubric !== null) {
+            $sent = $validated['rubric_scores'] ?? null;
+            if (! is_array($sent) || $sent === []) {
+                throw ValidationException::withMessages([
+                    'rubric_scores' => ['Score every rubric criterion for this assignment.'],
+                ]);
+            }
+            $byTitle = [];
+            foreach ($sent as $row) {
+                $title = trim((string) ($row['title'] ?? ''));
+                if (isset($byTitle[$title])) {
+                    throw ValidationException::withMessages([
+                        'rubric_scores' => ['Each rubric criterion can be scored only once.'],
+                    ]);
+                }
+                $byTitle[$title] = $row;
+            }
+            if (count($byTitle) !== count($rubric)) {
+                throw ValidationException::withMessages([
+                    'rubric_scores' => ['Score every rubric criterion for this assignment, and no others.'],
+                ]);
+            }
+            $rubricScores = [];
+            $score = 0.0;
+            foreach ($rubric as $criterion) {
+                $row = $byTitle[$criterion['title']] ?? null;
+                if ($row === null || abs((float) $row['max_score'] - (float) $criterion['max_score']) > 0.01) {
+                    throw ValidationException::withMessages([
+                        'rubric_scores' => ['Rubric scores must match the current rubric criteria and their maximum scores. Reload and score again.'],
+                    ]);
+                }
+                $criterionScore = round((float) $row['score'], 2);
+                if ($criterionScore < 0 || $criterionScore > (float) $criterion['max_score'] + 0.001) {
+                    throw ValidationException::withMessages([
+                        'rubric_scores' => ["The score for \"{$criterion['title']}\" must be between 0 and {$criterion['max_score']}."],
+                    ]);
+                }
+                $score += $criterionScore;
+                $rubricScores[] = [
+                    'title' => $criterion['title'],
+                    'max_score' => (float) $criterion['max_score'],
+                    'score' => $criterionScore,
+                    'comment' => isset($row['comment']) && trim((string) $row['comment']) !== ''
+                        ? trim((string) $row['comment']) : null,
+                ];
+            }
+            $score = round($score, 2);
+            if (isset($validated['score']) && $validated['score'] !== null
+                && abs(round((float) $validated['score'], 2) - $score) > 0.01) {
+                throw ValidationException::withMessages([
+                    'score' => ['The total score must equal the sum of the rubric criterion scores.'],
+                ]);
+            }
+        } else {
+            if (! empty($validated['rubric_scores'])) {
+                throw ValidationException::withMessages([
+                    'rubric_scores' => ['This assignment has no rubric; send a single score instead.'],
+                ]);
+            }
+            if (! isset($validated['score']) || $validated['score'] === null) {
+                throw ValidationException::withMessages([
+                    'score' => ['Enter a score between 0 and 100 for this assignment.'],
+                ]);
+            }
+            $score = round((float) $validated['score'], 2);
+        }
+
+        $suggested = $score >= $passingScore ? 'approved' : 'revision_requested';
+        $overrideReason = $this->cleanReason($validated['override_reason'] ?? null);
+        if ($validated['decision'] !== $suggested && $overrideReason === null) {
+            throw ValidationException::withMessages([
+                'override_reason' => ['Give a reason when the result differs from the score threshold.'],
+            ]);
+        }
+
+        return [
+            'score' => $score,
+            'max_score_snapshot' => $maxScore,
+            'passing_score_snapshot' => $passingScore,
+            'rubric_snapshot' => $rubric,
+            'rubric_scores' => $rubricScores,
+            'override_reason' => $validated['decision'] !== $suggested ? $overrideReason : null,
+            'suggested_decision' => $suggested,
+        ];
+    }
+
+    /** Suggested decision for an already-published review (idempotent replay). */
+    private function suggestedDecision(InstructorReview $review): ?string
+    {
+        if ($review->score === null || $review->passing_score_snapshot === null) {
+            return null;
+        }
+
+        return (float) $review->score >= (float) $review->passing_score_snapshot
+            ? 'approved' : 'revision_requested';
+    }
+
+    /** Trimmed reason of at least 3 characters, or null when absent/too short. */
+    private function cleanReason(mixed $reason): ?string
+    {
+        $reason = is_string($reason) ? trim($reason) : '';
+
+        return mb_strlen($reason) >= 3 ? $reason : null;
+    }
+
+    /**
+     * Evidence for an approved review. A regrade to revision_requested
+     * never revokes the historical evidence/badge/completion: the item
+     * stays recorded and is only marked superseded in metadata (scores
+     * are never stored on evidence, so public profiles cannot leak
+     * them). Regrading back to approved clears the superseded mark.
+     */
+    private function recordReviewEvidence(Submission $submission, Assignment $assignment, InstructorReview $review, int $instructorId): void
+    {
+        $keys = [
+            'user_id' => $submission->user_id,
+            'kind' => 'assignment_approved',
+            'subject_type' => 'assignment',
+            'subject_id' => $submission->assignment_id,
+        ];
+        if ($review->decision === 'approved') {
+            EvidenceItem::updateOrCreate($keys, [
+                'organization_id' => $submission->organization_id,
+                'title' => 'Assignment approved: '.$assignment->title,
+                'trust_label' => 'confirmed_by_related_party',
+                'status' => 'recorded',
+                'confirmed_by_user_id' => $instructorId,
+                'occurred_at' => now(),
+                'metadata' => [
+                    'submission_id' => $submission->id,
+                    'enrollment_id' => $submission->enrollment_id,
+                    'review_id' => $review->id,
+                    'superseded' => false,
+                    'effective_decision' => 'approved',
+                ],
+            ]);
+
+            return;
+        }
+
+        $evidence = EvidenceItem::query()->where($keys)->first();
+        if ($evidence) {
+            $evidence->update([
+                'metadata' => array_merge((array) $evidence->metadata, [
+                    'superseded' => true,
+                    'superseded_by_review_id' => $review->id,
+                    'effective_decision' => 'revision_requested',
+                ]),
+            ]);
+        }
+    }
+
+    /** The instructor's own private review draft for a submission. */
+    public function showReviewDraft(Request $request, Submission $submission, ActingContext $contexts): JsonResponse
+    {
+        $this->authorizeReviewDraft($request, $submission, $contexts);
+        $draft = InstructorReviewDraft::query()
+            ->where('instructor_user_id', $request->user()->id)
+            ->where('submission_id', $submission->id)
+            ->first();
+
+        return response()->json(['draft' => $draft]);
+    }
+
+    /**
+     * Autosave the instructor's review draft. Optimistic locking like
+     * learner submission drafts: the client sends the version it loaded
+     * (0 or null to create); a mismatch is a 409 carrying the current
+     * version and draft so the client can reconcile.
+     */
+    public function saveReviewDraft(Request $request, Submission $submission, ActingContext $contexts): JsonResponse
+    {
+        $organizationId = $this->authorizeReviewDraft($request, $submission, $contexts);
+        $validated = $request->validate([
+            'decision' => ['sometimes', 'nullable', 'in:approved,revision_requested'],
+            'feedback' => ['sometimes', 'nullable', 'string'],
+            'score' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
+            'rubric_scores' => ['sometimes', 'nullable', 'array'],
+            'rubric_scores.*.title' => ['required', 'string', 'max:255'],
+            'rubric_scores.*.max_score' => ['required', 'numeric', 'gt:0', 'max:100'],
+            'rubric_scores.*.score' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'rubric_scores.*.comment' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'override_reason' => ['sometimes', 'nullable', 'string'],
+            'version' => ['sometimes', 'nullable', 'integer', 'min:0'],
+        ]);
+
+        return DB::transaction(function () use ($request, $submission, $organizationId, $validated) {
+            $draft = InstructorReviewDraft::query()
+                ->where('instructor_user_id', $request->user()->id)
+                ->where('submission_id', $submission->id)
+                ->lockForUpdate()
+                ->first();
+            // Create sends version 0/null; updates send the loaded
+            // version. Anything else is a stale tab.
+            $clientVersion = $validated['version'] ?? null;
+            $currentVersion = $draft?->version ?? 0;
+            if (($clientVersion === null ? 0 : (int) $clientVersion) !== $currentVersion) {
+                return response()->json([
+                    'message' => 'This grading draft was saved from another tab or device. Reload the latest draft before saving again.',
+                    'draft' => $draft,
+                    'current_version' => $currentVersion,
+                ], 409);
+            }
+
+            $values = [
+                'organization_id' => $organizationId,
+                'submission_id' => $submission->id,
+                'instructor_user_id' => $request->user()->id,
+            ];
+            foreach (['decision', 'feedback', 'score', 'rubric_scores', 'override_reason'] as $field) {
+                if (array_key_exists($field, $validated)) {
+                    $values[$field] = $field === 'score' && $validated[$field] !== null
+                        ? round((float) $validated[$field], 2)
+                        : $validated[$field];
+                }
+            }
+
+            if ($draft) {
+                $values['version'] = $draft->version + 1;
+                $draft->update($values);
+            } else {
+                $values['version'] = 1;
+                $draft = InstructorReviewDraft::create($values);
+            }
+
+            return response()->json(['draft' => $draft->fresh()]);
+        });
+    }
+
+    public function deleteReviewDraft(Request $request, Submission $submission, ActingContext $contexts): JsonResponse
+    {
+        $this->authorizeReviewDraft($request, $submission, $contexts);
+        $deleted = InstructorReviewDraft::query()
+            ->where('instructor_user_id', $request->user()->id)
+            ->where('submission_id', $submission->id)
+            ->delete();
+
+        return response()->json(['deleted' => $deleted > 0]);
+    }
+
+    /**
+     * Review drafts are private to a cohort instructor acting in the
+     * submission's organization. Everyone else (organization admins,
+     * learners, other cohorts, other organizations) is refused without
+     * leaking the draft: 403 for a wrong acting context, 404 for a
+     * submission outside the instructor's scope.
+     */
+    private function authorizeReviewDraft(Request $request, Submission $submission, ActingContext $contexts): int
+    {
+        $organizationId = $this->instructorOrganizationId($request, $contexts);
+        abort_unless($submission->organization_id === $organizationId, 404);
+        abort_unless(
+            $submission->enrollment->cohort->instructors()->where('user_id', $request->user()->id)->exists(),
+            404
+        );
+
+        return $organizationId;
+    }
+
 
     private function enrollmentPayload(Enrollment $enrollment, LearningProgress $progress): array
     {
@@ -590,17 +961,9 @@ class LearningController extends Controller
             ->selectRaw('assignment_id, count(*) as total')
             ->groupBy('assignment_id')
             ->pluck('total', 'assignment_id');
-        // One granted attempt per revision_requested review (see
-        // Assignment::revisionGrantsFor).
-        $grants = InstructorReview::query()
-            ->where('decision', 'revision_requested')
-            ->whereHas('submission', fn ($q) => $q
-                ->where('enrollment_id', $enrollment->id)
-                ->whereIn('assignment_id', $assignmentIds))
-            ->with('submission:id,assignment_id')
-            ->get()
-            ->groupBy(fn (InstructorReview $review) => $review->submission->assignment_id)
-            ->map->count();
+        // Effective revision grants per assignment (see
+        // Assignment::revisionGrantsFor; regrades grant no duplicates).
+        $grants = Assignment::revisionGrantsByAssignment($enrollment->id, $assignmentIds);
 
         $configByAssignment = Assignment::query()
             ->whereIn('id', $assignmentIds)

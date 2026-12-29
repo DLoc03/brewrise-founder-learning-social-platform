@@ -102,6 +102,9 @@ a { cursor: pointer; }
 
 /* Mobile app feel: no tap flash, comfortable touch, content clears app bar. */
 html { -webkit-tap-highlight-color: transparent; }
+/* Reserve the scrollbar gutter so tab/route changes never shift the
+   layout (or the sticky sidebar) sideways when content height changes. */
+html { scrollbar-gutter: stable; }
 body { touch-action: manipulation; }
 @media (max-width: 767px) {
   html { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }

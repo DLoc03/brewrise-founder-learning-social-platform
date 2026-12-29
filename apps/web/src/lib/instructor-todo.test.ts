@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canGradeSubmission, dueWithinDays, isDueWithinDays, isGradedSubmission } from "./instructor-todo";
+import { canGradeSubmission, canRegradeSubmission, dueWithinDays, isDueWithinDays, isGradedSubmission } from "./instructor-todo";
 import { teachingSectionFromPathSearch, teachingSectionHref } from "./space-sections";
 
 const now = new Date("2026-12-26T10:00:00.000Z");
@@ -24,10 +24,15 @@ describe("dueWithinDays (overview: 7 days from the 14-day todo list)", () => {
 });
 
 describe("queue read-only rules", () => {
-  it("graded submissions cannot be graded again", () => {
+  it("graded submissions open read-only but may be re-graded with a reason (A3)", () => {
     expect(canGradeSubmission({ status: "approved", can_grade: true })).toBe(false);
     expect(canGradeSubmission({ status: "revision_requested", can_grade: true })).toBe(false);
     expect(isGradedSubmission({ status: "approved" })).toBe(true);
+    expect(canRegradeSubmission({ status: "approved", can_grade: true })).toBe(true);
+    expect(canRegradeSubmission({ status: "revision_requested", can_grade: true })).toBe(true);
+    expect(canRegradeSubmission({ status: "approved", can_grade: false })).toBe(false);
+    expect(canRegradeSubmission({ status: "approved" }, false)).toBe(false);
+    expect(canRegradeSubmission({ status: "submitted", can_grade: true })).toBe(false);
   });
   it("pending is gradeable only when can_grade allows it (org-admin view-only)", () => {
     expect(canGradeSubmission({ status: "submitted", can_grade: true })).toBe(true);
