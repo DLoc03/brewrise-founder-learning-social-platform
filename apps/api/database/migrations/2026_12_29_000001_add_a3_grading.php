@@ -62,7 +62,7 @@ return new class extends Migration
             // One review per instructor + submission + idempotency key;
             // null keys stay unrestricted (double-submit protection is
             // opt-in per request, the row lock covers the rest).
-            $this->addIndexIfMissing('instructor_reviews', ['instructor_user_id', 'submission_id', 'idempotency_key'], unique: true);
+            $this->addIndexIfMissing('instructor_reviews', ['instructor_user_id', 'submission_id', 'idempotency_key'], unique: true, name: 'ir_idem_unique');
         }
 
         if (! Schema::hasTable('instructor_review_drafts')) {
@@ -81,8 +81,8 @@ return new class extends Migration
                 $table->timestamps();
                 // A draft is private to its instructor: one per
                 // instructor + submission, never shared.
-                $table->unique(['instructor_user_id', 'submission_id']);
-                $table->index(['organization_id', 'submission_id']);
+                $table->unique(['instructor_user_id', 'submission_id'], 'ird_owner_unique');
+                $table->index(['organization_id', 'submission_id'], 'ird_org_sub_idx');
             });
         }
     }
@@ -115,18 +115,18 @@ return new class extends Migration
     }
 
     /** Add an index only when no index already covers exactly these columns. */
-    private function addIndexIfMissing(string $table, array $columns, bool $unique = false): void
+    private function addIndexIfMissing(string $table, array $columns, bool $unique = false, ?string $name = null): void
     {
         foreach (Schema::getIndexes($table) as $index) {
             if (($index['columns'] ?? []) === $columns) {
                 return;
             }
         }
-        Schema::table($table, function (Blueprint $t) use ($columns, $unique) {
+        Schema::table($table, function (Blueprint $t) use ($columns, $unique, $name) {
             if ($unique) {
-                $t->unique($columns);
+                $t->unique($columns, $name);
             } else {
-                $t->index($columns);
+                $t->index($columns, $name);
             }
         });
     }
