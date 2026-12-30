@@ -118,7 +118,7 @@ return new class extends Migration
     private function addIndexIfMissing(string $table, array $columns, bool $unique = false, ?string $name = null): void
     {
         foreach (Schema::getIndexes($table) as $index) {
-            if (($index['columns'] ?? []) === $columns) {
+            if (($index['columns'] ?? []) === $columns || ($name !== null && ($index['name'] ?? null) === $name)) {
                 return;
             }
         }
